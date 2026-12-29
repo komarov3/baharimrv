@@ -34,10 +34,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.annotation.DrawableRes
 import ke.co.baharilink.baharimrv.R
@@ -62,6 +66,11 @@ import ke.co.baharilink.baharimrv.ui.credits.CreditsScreen
 import ke.co.baharilink.baharimrv.ui.home.HomeScreen
 import ke.co.baharilink.baharimrv.ui.moduleentry.ModuleEntryScreen
 import ke.co.baharilink.baharimrv.ui.monitor.MonitorScreen
+import ke.co.baharilink.baharimrv.ui.onboarding.OnboardingScreen
+import ke.co.baharilink.baharimrv.ui.onboarding.OnboardingStatus
+import ke.co.baharilink.baharimrv.ui.onboarding.OnboardingViewModel
+import ke.co.baharilink.baharimrv.ui.onboarding.TourRole
+import ke.co.baharilink.baharimrv.ui.onboarding.shouldShowTour
 import ke.co.baharilink.baharimrv.ui.planting.PlantingActivityScreen
 import ke.co.baharilink.baharimrv.ui.planting.PlantingDetailScreen
 import ke.co.baharilink.baharimrv.ui.planting.PlantingListScreen
@@ -117,10 +126,17 @@ fun AppRoot(
     onAuthCallbackHandled: () -> Unit,
     authViewModel: AuthViewModel = hiltViewModel(),
     shellViewModel: ShellViewModel = hiltViewModel(),
+    onboardingViewModel: OnboardingViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val session by authViewModel.session.collectAsStateWithLifecycle()
     val online by shellViewModel.online.collectAsStateWithLifecycle()
+    val onboardingStatus by onboardingViewModel.status.collectAsStateWithLifecycle()
+
+    // Where the tour sends the user when it ends. Held here rather than in the shell so the shell
+    // can keep HOME as its nav start destination, which the bottom bar's pop-to-start depends on.
+    // A blank value means "no detour", which keeps this saveable across a rotation.
+    var landingRoute by rememberSaveable { mutableStateOf("") }
 
     // The authorization URL is collected here because this composable outlives both
     // the signed-out and signed-in trees; a link started from Profile has nowhere else to land.
@@ -135,18 +151,61 @@ fun AppRoot(
             onAuthCallbackHandled()
         }
     }
+    // Signing out discards a pending landing screen; the next sign-in starts from the tour or home.
+    LaunchedEffect(session?.isAuthenticated) {
+        if (session?.isAuthenticated != true) landingRoute = ""
+    }
 
     CompositionLocalProvider(LocalSessionActive provides { authViewModel.hasLocalSession() }) {
         when {
             session == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingState("Restoring secure session…") }
             session?.isAuthenticated != true -> AuthScreen(authViewModel)
-            else -> AuthenticatedShell(online, authViewModel, shellViewModel)
+            // Wait for the stored preference before choosing between tour and shell, so a returning
+            // user never sees the walkthrough painted over their dashboard for a frame.
+            onboardingStatus is OnboardingStatus.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                LoadingState(stringResource(R.string.onboarding_restoring))
+            }
+            shouldShowTour(onboardingStatus, session) -> {
+                val subject = session?.subject.orEmpty()
+                OnboardingScreen(
+                    session = session,
+                    status = onboardingStatus,
+                    viewModel = onboardingViewModel,
+                    onFinish = { role ->
+                        landingRoute = landingRouteFor(role)
+                        onboardingViewModel.finish(subject, role)
+                    },
+                    // Skipping closes the tour without a detour: the user lands on the dashboard.
+                    onSkip = { role ->
+                        landingRoute = ""
+                        onboardingViewModel.finish(subject, role)
+                    },
+                )
+            }
+            else -> AuthenticatedShell(online, authViewModel, shellViewModel, landingRoute) { landingRoute = "" }
         }
     }
 }
 
+/**
+ * The screen each tour role actually works in. Manager stays on the dashboard, so it returns a
+ * blank route instead of pushing a second copy of the start destination onto the stack.
+ */
+private fun landingRouteFor(role: TourRole): String = when (role) {
+    TourRole.Manager -> ""
+    TourRole.Monitor -> Routes.MONITOR
+    TourRole.Verifier -> Routes.verification()
+    TourRole.Buyer -> Routes.CREDITS
+}
+
 @Composable
-private fun AuthenticatedShell(online: Boolean, authViewModel: AuthViewModel, shellViewModel: ShellViewModel) {
+private fun AuthenticatedShell(
+    online: Boolean,
+    authViewModel: AuthViewModel,
+    shellViewModel: ShellViewModel,
+    startRoute: String,
+    onConsumeStartRoute: () -> Unit,
+) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
@@ -302,6 +361,15 @@ private fun AuthenticatedShell(online: Boolean, authViewModel: AuthViewModel, sh
                     ) { VerificationScreen(onBack = { navController.popBackStack() }) }
                 }
             }
+        }
+    }
+
+    // Declared after the BoxWithConstraints so the NavHost has attached its graph before the tour's
+    // landing screen is pushed. Consumed immediately so a rotation or recomposition cannot replay it.
+    LaunchedEffect(startRoute) {
+        if (startRoute.isNotBlank()) {
+            runCatching { navController.navigate(startRoute) }
+            onConsumeStartRoute()
         }
     }
 }

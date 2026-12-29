@@ -41,4 +41,133 @@
     <string name="satellite_legend_moderate">Moderate vegetation</string>
     <string name="satellite_legend_dense">Dense vegetation</string>
     <string name="satellite_legend_generic">NDVI band</string>
+
+    <!-- First-run feature tour. The preview cards show illustrative values from the demo
+         seed, never live figures, and each one says so. -->
+    <string name="onboarding_restoring">Preparing your workspace…</string>
+    <string name="onboarding_subtitle">Conservation operations</string>
+    <string name="onboarding_your_stop">Your stop</string>
+    <string name="onboarding_signed_in_as">Signed in as %1$s</string>
+    <string name="onboarding_jump_to_stop">Jump to my stop</string>
+    <string name="onboarding_skip">Skip tour</string>
+    <string name="onboarding_continue">Continue</string>
+    <string name="onboarding_step_counter">Step %1$d of %2$d</string>
+    <string name="onboarding_example_note">Example values from the demo project, not your live records.</string>
+
+    <string name="onboarding_role_manager">Manager</string>
+    <string name="onboarding_role_manager_detail">Projects, plots, activities</string>
+    <string name="onboarding_role_monitor">Monitor</string>
+    <string name="onboarding_role_monitor_detail">Offline field capture</string>
+    <string name="onboarding_role_verifier">Verifier</string>
+    <string name="onboarding_role_verifier_detail">Independent review</string>
+    <string name="onboarding_role_buyer">Buyer</string>
+    <string name="onboarding_role_buyer_detail">Records and listings</string>
+
+    <string name="onboarding_finish_manager">Open project dashboard</string>
+    <string name="onboarding_finish_monitor">Open field monitoring</string>
+    <string name="onboarding_finish_verifier">Open verification queue</string>
+    <string name="onboarding_finish_buyer">Browse credit listings</string>
+
+    <string name="onboarding_step_role_eyebrow">Role</string>
+    <string name="onboarding_step_role_title">Choose how you work</string>
+    <string name="onboarding_step_role_body">BahariMRV opens the same conservation ledger from the angle you need. This choice sets what the tour highlights and which screen you land on first.</string>
+    <string name="onboarding_step_role_hint">Permissions come from your account, not from this screen. Change the focus later from Profile.</string>
+
+    <string name="onboarding_step_project_eyebrow">Projects</string>
+    <string name="onboarding_step_project_title">Open a conservation project</string>
+    <string name="onboarding_step_project_body">A project groups its sites, plots, monitors and activities under one dashboard, so the field team and the verifier read the same record.</string>
+    <string name="onboarding_step_project_hint">You switch projects from the dashboard header; each one keeps its own plots and evidence.</string>
+
+    <string name="onboarding_step_capture_eyebrow">Field capture</string>
+    <string name="onboarding_step_capture_title">Record evidence at the plot</string>
+    <string name="onboarding_step_capture_body">Planting and monitoring forms save on this device with GPS, counts and media attached, then sync when signal returns.</string>
+    <string name="onboarding_step_capture_hint">Queued records stay on the phone until the server accepts them. Nothing is discarded for being offline.</string>
+
+    <string name="onboarding_step_satellite_eyebrow">Satellite</string>
+    <string name="onboarding_step_satellite_title">Check satellite context</string>
+    <string name="onboarding_step_satellite_body">Compare the plot boundary and vegetation signal against the field notes before anything goes to verification. Recent tiles stay cached for offline use.</string>
+    <string name="onboarding_step_satellite_hint">NDVI is vegetation signal, not a seedling survival count or a carbon verification. Clouds, shadows and tides limit optical passes.</string>
+
+    <string name="onboarding_step_verification_eyebrow">Verification</string>
+    <string name="onboarding_step_verification_title">Review the evidence chain</string>
+    <string name="onboarding_step_verification_body">Verifiers work a queue of activities awaiting an independent decision, checking monitoring records, media and satellite context together.</string>
+    <string name="onboarding_step_verification_hint">A decision is recorded against the activity, not against this screen.</string>
+
+    <string name="onboarding_step_ledger_eyebrow">Proof ledger</string>
+    <string name="onboarding_step_ledger_title">Follow the record</string>
+    <string name="onboarding_step_ledger_body">After sync an activity moves through evidence upload, verifier decision and an anchored proof status on the ledger.</string>
+    <string name="onboarding_step_ledger_hint">Anchoring runs on IOTA testnet in this build. A pending anchor is shown as pending, never as confirmed.</string>
+
+    <string name="onboarding_chip_example">Example</string>
+    <string name="onboarding_chip_active">Active</string>
+    <string name="onboarding_chip_queued">Queued</string>
+    <string name="onboarding_chip_awaiting">Awaiting</string>
+    <string name="onboarding_chip_testnet">Testnet</string>
+
+    <string name="onboarding_project_name">Mikoko Park mangrove restoration</string>
+    <string name="onboarding_project_subtitle">Project dashboard · 1 site</string>
+    <string name="onboarding_stat_site">Site</string>
+    <string name="onboarding_stat_plots">Plots</string>
+    <string name="onboarding_stat_monitors">Monitors</string>
+    <string name="onboarding_action_planting">Planting</string>
+    <string name="onboarding_action_satellite">Satellite</string>
+    <string name="onboarding_action_verification">Verification</string>
+    <string name="onboarding_plots_title">Plots in this project</string>
+    <string name="onboarding_plot_one">MIKOKO-P1</string>
+    <string name="onboarding_plot_one_detail">2.5 ha · Rhizophora mucronata</string>
+    <string name="onboarding_plot_two">MIKOKO-P2</string>
+    <string name="onboarding_plot_two_detail">2.5 ha · Avicennia marina</string>
+
+    <string name="onboarding_capture_card_title">New monitoring record</string>
+    <string name="onboarding_field_plot">Plot</string>
+    <string name="onboarding_field_plot_value">MIKOKO-P1</string>
+    <string name="onboarding_field_gps">GPS</string>
+    <string name="onboarding_field_gps_value" formatted="false">-4.0532, 39.6741</string>
+    <string name="onboarding_field_species">Species</string>
+    <string name="onboarding_field_species_value">Rhizophora mucronata</string>
+    <string name="onboarding_field_planted">Planted</string>
+    <string name="onboarding_field_planted_value">420</string>
+    <string name="onboarding_field_alive">Alive</string>
+    <string name="onboarding_field_alive_value">388</string>
+    <string name="onboarding_field_height">Height</string>
+    <string name="onboarding_field_height_value">1.42 m</string>
+    <string name="onboarding_evidence_photo">Photo queued</string>
+    <string name="onboarding_evidence_voice">Voice queued</string>
+    <string name="onboarding_evidence_sync">Sync pending</string>
+
+    <string name="onboarding_satellite_plot_badge">Plot MIKOKO-P1</string>
+    <string name="onboarding_satellite_ndvi_value" formatted="false">0.62</string>
+    <string name="onboarding_satellite_ndvi_label">NDVI</string>
+    <string name="onboarding_satellite_cloud_value" formatted="false">18%</string>
+    <string name="onboarding_satellite_cloud_label">Cloud</string>
+    <string name="onboarding_satellite_tiles_value">Cached</string>
+    <string name="onboarding_satellite_tiles_label">Tiles</string>
+    <string name="onboarding_scenes_title">Vegetation signal scale</string>
+    <string name="onboarding_scenes_note">Same scale the satellite screen uses. It reads canopy greenness, not seedling counts.</string>
+
+    <string name="onboarding_verification_card_title">Planting activity · MIKOKO-P1</string>
+    <string name="onboarding_verification_card_subtitle">Amina Thurei · 388 alive of 420 planted</string>
+    <string name="onboarding_check_gps">GPS</string>
+    <string name="onboarding_check_species">Species</string>
+    <string name="onboarding_check_survival">Survival count</string>
+    <string name="onboarding_check_photo">Field photo</string>
+    <string name="onboarding_check_height">Height</string>
+    <string name="onboarding_check_satellite">Satellite</string>
+    <string name="onboarding_decision_approve">Approve</string>
+    <string name="onboarding_decision_request">Request more</string>
+    <string name="onboarding_decision_preview">Preview of the verifier actions</string>
+    <string name="onboarding_verification_also_waiting">Also waiting in the queue</string>
+    <string name="onboarding_verification_next_items">MIKOKO-P2 · GAZI-P1</string>
+
+    <string name="onboarding_ledger_card_title">Activity ledger</string>
+    <string name="onboarding_ledger_event_saved">Field record saved offline</string>
+    <string name="onboarding_ledger_event_saved_detail">Local queue · GPS and media attached</string>
+    <string name="onboarding_ledger_event_synced">Evidence synced</string>
+    <string name="onboarding_ledger_event_synced_detail">Monitoring record and photo hashes uploaded</string>
+    <string name="onboarding_ledger_event_decided">Verifier decision recorded</string>
+    <string name="onboarding_ledger_event_decided_detail">Independent review completed</string>
+    <string name="onboarding_ledger_event_anchored">IOTA testnet anchor</string>
+    <string name="onboarding_ledger_event_anchored_detail">Confirmation pending · no success state assumed</string>
+    <string name="onboarding_ledger_fingerprint">Record fingerprint</string>
+    <string name="onboarding_ledger_fingerprint_value">sha256:example-mikoko-p1-388of420</string>
 </resources>
