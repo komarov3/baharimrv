@@ -4,7 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import ke.co.baharilink.baharimrv.data.remote.HoldingDto
 import ke.co.baharilink.baharimrv.data.remote.ListingDto
+import ke.co.baharilink.baharimrv.data.remote.OrderDto
+import ke.co.baharilink.baharimrv.data.remote.ProjectRowDto
 import ke.co.baharilink.baharimrv.data.remote.PurchaseResultDto
 import ke.co.baharilink.baharimrv.data.remote.RetirementResultDto
 import ke.co.baharilink.baharimrv.data.repository.ProjectRepository
@@ -17,6 +20,9 @@ import kotlinx.coroutines.launch
 
 data class CreditsUiState(
     val listings: LoadState<List<ListingDto>>? = null,
+    val holdings: List<HoldingDto> = emptyList(),
+    val orders: List<OrderDto> = emptyList(),
+    val projects: List<ProjectRowDto> = emptyList(),
     val selectedListing: ListingDto? = null,
     val quantityTonnes: String = "",
     val password: String = "",
@@ -24,6 +30,20 @@ data class CreditsUiState(
     val retirementQuantity: String = "",
     val retirementReason: String = "",
     val retirementPassword: String = "",
+    val transferBatchId: String = "",
+    val transferRecipientEmail: String = "",
+    val transferQuantity: String = "",
+    val transferPassword: String = "",
+    val listProjectId: String = "",
+    val listRegistryName: String = "",
+    val listIssuanceId: String = "",
+    val listVintage: String = "2026",
+    val listSerialStart: String = "",
+    val listSerialEnd: String = "",
+    val listQuantity: String = "",
+    val listPrice: String = "",
+    val listCurrency: String = "USD",
+    val listProductType: String = "registry_issued",
     val working: Boolean = false,
     val purchase: PurchaseResultDto? = null,
     val retirement: RetirementResultDto? = null,
@@ -50,9 +70,103 @@ class CreditsViewModel @Inject constructor(private val repository: ProjectReposi
         viewModelScope.launch {
             _state.update { it.copy(listings = LoadState.Loading) }
             try {
-                _state.update { it.copy(listings = LoadState.Success(repository.listings().listings)) }
+                val listings = repository.listings().listings
+                val holdings = runCatching { repository.holdings() }.getOrDefault(emptyList())
+                val orders = runCatching { repository.orders() }.getOrDefault(emptyList())
+                val projects = runCatching { repository.projects().rows }.getOrDefault(emptyList())
+                _state.update {
+                    it.copy(
+                        listings = LoadState.Success(listings),
+                        holdings = holdings,
+                        orders = orders,
+                        projects = projects,
+                        listProjectId = it.listProjectId.ifBlank { projects.firstOrNull()?.id.orEmpty() },
+                    )
+                }
             } catch (error: Exception) {
                 _state.update { it.copy(listings = LoadState.Error(error.readableMessage())) }
+            }
+        }
+    }
+
+    fun prefillRetirement(holding: HoldingDto) = _state.update {
+        it.copy(
+            retirementBatchId = holding.batchId,
+            retirementQuantity = holding.ownedTonnes,
+            transferBatchId = holding.batchId,
+            transferQuantity = holding.ownedTonnes,
+            error = null,
+        )
+    }
+
+    fun transfer() {
+        val current = _state.value
+        viewModelScope.launch {
+            _state.update { it.copy(working = true, error = null, message = null) }
+            try {
+                val res = repository.transferCredits(
+                    password = current.transferPassword,
+                    creditBatchId = current.transferBatchId,
+                    recipientEmail = current.transferRecipientEmail,
+                    quantityTonnes = current.transferQuantity,
+                )
+                _state.update {
+                    it.copy(
+                        working = false,
+                        transferPassword = "",
+                        transferRecipientEmail = "",
+                        message = "Transferred ${res.quantityTonnes} tCO2e to ${res.recipientEmail}.",
+                    )
+                }
+                load()
+            } catch (error: Exception) {
+                _state.update { it.copy(working = false, error = error.readableMessage()) }
+            }
+        }
+    }
+
+    fun registerBatchAndList() {
+        val current = _state.value
+        viewModelScope.launch {
+            _state.update { it.copy(working = true, error = null, message = null) }
+            try {
+                val projectId = current.listProjectId.trim().ifBlank { error("Project ID is required.") }
+                val batch = repository.createCreditBatch(
+                    projectId,
+                    ke.co.baharilink.baharimrv.data.remote.CreateCreditBatchRequest(
+                        registryName = current.listRegistryName.trim(),
+                        registryIssuanceId = current.listIssuanceId.trim(),
+                        vintage = current.listVintage.toIntOrNull() ?: 2026,
+                        serialStart = current.listSerialStart.trim(),
+                        serialEnd = current.listSerialEnd.trim(),
+                        quantityTonnes = current.listQuantity.trim(),
+                    ),
+                )
+                if (current.listPrice.isNotBlank()) {
+                    repository.createListing(
+                        ke.co.baharilink.baharimrv.data.remote.CreateListingRequest(
+                            batchId = batch.id,
+                            productType = current.listProductType,
+                            pricePerTonne = current.listPrice.trim(),
+                            currency = current.listCurrency.trim().uppercase().ifBlank { "USD" },
+                            status = "active",
+                        ),
+                    )
+                }
+                _state.update {
+                    it.copy(
+                        working = false,
+                        listIssuanceId = "",
+                        listSerialStart = "",
+                        listSerialEnd = "",
+                        listQuantity = "",
+                        listPrice = "",
+                        message = "Batch ${batch.registryIssuanceId} registered (${batch.status}).",
+                    )
+                }
+                load()
+            } catch (error: Exception) {
+                _state.update { it.copy(working = false, error = error.readableMessage()) }
             }
         }
     }

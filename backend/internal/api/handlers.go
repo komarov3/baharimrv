@@ -500,12 +500,279 @@ func (r *router) downloadDocument(c *gin.Context) {
 }
 
 func (r *router) listings(c *gin.Context) {
-	listings, err := r.market.Listings()
+	vintage := 0
+	if raw := strings.TrimSpace(c.Query("vintage")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil {
+			vintage = parsed
+		}
+	}
+	listings, err := r.market.FilteredListings(market.ListingFilter{
+		ProjectID:   c.Query("projectId"),
+		ProductType: c.Query("productType"),
+		Vintage:     vintage,
+		Search:      c.Query("search"),
+		MinPrice:    c.Query("minPrice"),
+		MaxPrice:    c.Query("maxPrice"),
+	})
 	if err != nil {
 		fail(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"listings": listings})
+}
+
+func (r *router) projectCreditBatches(c *gin.Context) {
+	items, err := r.market.ProjectCreditBatches(c.GetString("user_id"), c.Param("id"))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"batches": items})
+}
+
+func (r *router) createCreditBatch(c *gin.Context) {
+	var input market.CreateBatchInput
+	if !httpx.BindJSON(c, &input) {
+		return
+	}
+	batch, err := r.market.CreateCreditBatch(c.GetString("user_id"), c.Param("id"), input)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, batch)
+}
+
+func (r *router) projectListings(c *gin.Context) {
+	items, err := r.market.ProjectListings(c.GetString("user_id"), c.Param("id"))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"listings": items})
+}
+
+func (r *router) createListing(c *gin.Context) {
+	var input market.CreateListingInput
+	if !httpx.BindJSON(c, &input) {
+		return
+	}
+	listing, err := r.market.CreateListing(c.GetString("user_id"), input)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, listing)
+}
+
+func (r *router) updateListing(c *gin.Context) {
+	var input market.UpdateListingInput
+	if !httpx.BindJSON(c, &input) {
+		return
+	}
+	isAdmin := c.GetString("user_role") == models.RoleAdmin
+	listing, err := r.market.UpdateListing(c.GetString("user_id"), c.Param("id"), isAdmin, input)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, listing)
+}
+
+func (r *router) holdings(c *gin.Context) {
+	items, err := r.market.Holdings(c.GetString("user_id"))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"holdings": items})
+}
+
+func (r *router) orders(c *gin.Context) {
+	items, err := r.market.Orders(c.GetString("user_id"))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"orders": items})
+}
+
+func (r *router) transfer(c *gin.Context) {
+	var input market.TransferInput
+	if !httpx.BindJSON(c, &input) {
+		return
+	}
+	result, err := r.market.Transfer(c.Request.Context(), c.GetString("user_id"), c.Param("id"), input)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, result)
+}
+
+func (r *router) uploadBatchCertificate(c *gin.Context) {
+	file, header, err := c.Request.FormFile("file")
+	if err != nil {
+		httpx.Error(c, http.StatusBadRequest, "missing_file", "A certificate file is required.")
+		return
+	}
+	defer file.Close()
+	isAdmin := c.GetString("user_role") == models.RoleAdmin
+	mimeType := header.Header.Get("Content-Type")
+	batch, err := r.market.AttachBatchCertificate(c.GetString("user_id"), c.Param("id"), isAdmin, header.Filename, mimeType, file)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, batch)
+}
+
+func (r *router) downloadBatchCertificate(c *gin.Context) {
+	isAdmin := c.GetString("user_role") == models.RoleAdmin
+	reader, size, batch, err := r.market.OpenBatchCertificate(c.GetString("user_id"), c.Param("id"), isAdmin)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	defer reader.Close()
+	mime := batch.CertificateMIME
+	if mime == "" {
+		mime = "application/pdf"
+	}
+	c.Header("Content-Disposition", contentDisposition(batch.CertificateName))
+	c.DataFromReader(http.StatusOK, size, mime, reader, map[string]string{
+		"X-Content-Sha256": batch.CertificateSHA256,
+	})
+}
+
+func (r *router) forwardOrders(c *gin.Context) {
+	items, err := r.market.ListForwardOrders(c.GetString("user_id"))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"orders": items})
+}
+
+func (r *router) createForwardOrder(c *gin.Context) {
+	var input market.ForwardOrderInput
+	if !httpx.BindJSON(c, &input) {
+		return
+	}
+	order, err := r.market.CreateForwardOrder(c.Request.Context(), c.GetString("user_id"), input)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, order)
+}
+
+func (r *router) cancelForwardOrder(c *gin.Context) {
+	order, err := r.market.CancelForwardOrder(c.GetString("user_id"), c.Param("id"))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, order)
+}
+
+func (r *router) projectForwardOrders(c *gin.Context) {
+	items, err := r.market.ListProjectForwardOrders(c.GetString("user_id"), c.Param("id"))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"orders": items})
+}
+
+func (r *router) fulfillForwardOrder(c *gin.Context) {
+	isAdmin := c.GetString("user_role") == models.RoleAdmin
+	order, err := r.market.FulfillForwardOrder(c.GetString("user_id"), c.Param("id"), isAdmin)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, order)
+}
+
+func (r *router) myResaleListings(c *gin.Context) {
+	items, err := r.market.ListMyResaleListings(c.GetString("user_id"))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"resales": items})
+}
+
+func (r *router) resaleListings(c *gin.Context) {
+	items, err := r.market.ListResaleListings()
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"resales": items})
+}
+
+func (r *router) createResaleListing(c *gin.Context) {
+	var input market.CreateResaleInput
+	if !httpx.BindJSON(c, &input) {
+		return
+	}
+	item, err := r.market.CreateResaleListing(c.GetString("user_id"), input)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, item)
+}
+
+func (r *router) updateResaleListing(c *gin.Context) {
+	var body struct {
+		Status string `json:"status"`
+	}
+	if !httpx.BindJSON(c, &body) {
+		return
+	}
+	isAdmin := c.GetString("user_role") == models.RoleAdmin
+	item, err := r.market.UpdateResaleListing(c.GetString("user_id"), c.Param("id"), isAdmin, body.Status)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, item)
+}
+
+func (r *router) purchaseResaleListing(c *gin.Context) {
+	var input market.ResalePurchaseInput
+	if !httpx.BindJSON(c, &input) {
+		return
+	}
+	result, err := r.market.PurchaseResaleListing(c.Request.Context(), c.GetString("user_id"), c.Param("id"), input)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, result)
+}
+
+func (r *router) purchaseReceipt(c *gin.Context) {
+	isAdmin := c.GetString("user_role") == models.RoleAdmin
+	receipt, err := r.market.BuildPurchaseReceipt(c.GetString("user_id"), c.Param("id"), isAdmin)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	if strings.EqualFold(c.Query("format"), "pdf") {
+		pdfBytes, pdfErr := market.RenderReceiptPDF(receipt)
+		if pdfErr != nil {
+			fail(c, pdfErr)
+			return
+		}
+		c.Header("Content-Disposition", contentDisposition("receipt-"+receipt.PurchaseID+".pdf"))
+		c.Data(http.StatusOK, "application/pdf", pdfBytes)
+		return
+	}
+	c.JSON(http.StatusOK, receipt)
 }
 
 func (r *router) purchase(c *gin.Context) {

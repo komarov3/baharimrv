@@ -46,11 +46,11 @@ export function networkName(network: string): string {
 }
 
 export function statusTone(status: string): 'success' | 'warning' | 'danger' | 'neutral' | 'info' {
-  if (['verified', 'anchored', 'active', 'complete', 'completed', 'confirmed', 'passed', 'valid', 'reconciled', 'registry_issued'].includes(status)) return 'success';
-  if (['failed', 'verification_failed', 'rejected', 'invalid', 'revoked', 'critical', 'mismatch'].includes(status)) return 'danger';
-  if (['pending', 'identity_pending', 'proof_pending', 'in_progress', 'uploading', 'anchoring', 'submitted', 'awaiting_verification', 'warning', 'reconciliation_pending', 'achieved_unverified', 'unverified'].includes(status)) return 'warning';
-  if (['unavailable', 'on_device', 'not_applicable', 'estimated', 'claimed', 'superseded'].includes(status)) return 'neutral';
-  if (['sandbox', 'measured', 'info', 'test', 'sync_conflict', 'disputed'].includes(status)) return 'info';
+  if (['verified', 'anchored', 'active', 'complete', 'completed', 'confirmed', 'passed', 'valid', 'reconciled', 'registry_issued', 'issued', 'resolved', 'transferred'].includes(status)) return 'success';
+  if (['failed', 'verification_failed', 'rejected', 'invalid', 'revoked', 'critical', 'mismatch', 'delisted'].includes(status)) return 'danger';
+  if (['pending', 'pending_reconciliation', 'identity_pending', 'proof_pending', 'in_progress', 'uploading', 'anchoring', 'submitted', 'awaiting_verification', 'warning', 'reconciliation_pending', 'achieved_unverified', 'unverified', 'paused', 'open', 'forward_reserved'].includes(status)) return 'warning';
+  if (['unavailable', 'on_device', 'not_applicable', 'estimated', 'claimed', 'superseded', 'draft', 'sold_out'].includes(status)) return 'neutral';
+  if (['sandbox', 'measured', 'info', 'test', 'sync_conflict', 'disputed', 'forward'].includes(status)) return 'info';
   return 'neutral';
 }
 

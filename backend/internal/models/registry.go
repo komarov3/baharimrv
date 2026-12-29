@@ -8,6 +8,7 @@ func All() []any {
 		&MonitoringRecord{}, &EvidenceObject{}, &ActivityEvidence{}, &SatelliteObservation{}, &VerificationRequest{},
 		&VerifierAttestation{}, &ProvenanceEvent{}, &AnchorAttempt{}, &Correction{}, &Dispute{},
 		&SyncAction{}, &AuditEvent{}, &ProofDocument{}, &CreditBatch{}, &MarketplaceListing{},
+		&ForwardOrder{}, &ResaleListing{},
 		&Purchase{}, &CustodyEvent{}, &RevenueAllocation{}, &Retirement{}, &ReconciliationCase{},
 		&SatellitePass{}, &FinancialImport{}, &ProjectDocument{}, &StepUpToken{},
 		&ProjectNdviSummary{}, &SatelliteRefreshJob{}, &ActivityNdviRequest{},

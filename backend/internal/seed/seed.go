@@ -380,7 +380,7 @@ func sandboxBatch(db *gorm.DB, project models.ConservationProject, now time.Time
 	}
 	listing := models.MarketplaceListing{
 		ID: uuid.NewString(), BatchID: batch.ID, ProjectID: project.ID,
-		ProductType: "registry_issued", PricePerTonne: "35.00", Currency: "KES",
+		ProductType: "registry_issued", PricePerTonne: "35.00", Currency: "USD",
 		Status: "active", CreatedAt: now, UpdatedAt: now,
 	}
 	return db.Create(&listing).Error

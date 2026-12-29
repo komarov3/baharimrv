@@ -4,13 +4,17 @@ import type {
   AnchoredEvent,
   AnchorStatus,
   AuthSession,
+  CreditBatch,
+  CreditHolding,
   DecisionReceipt,
   DeltaPage,
+  ForwardOrder,
   HealthReport,
   IdentityProfile,
   IdentityProvision,
   LinkedPlatform,
   MarketplaceListing,
+  MarketplaceOrder,
   MethodologyTable,
   MonitoringRecordPayload,
   MonitoringRecordResult,
@@ -27,10 +31,12 @@ import type {
   ProofVerification,
   PurchaseResult,
   Reconciliation,
+  ResaleListing,
   RetirementResult,
   StepUpAction,
   StepUpReceipt,
   SyncBatchResponse,
+  TransferResult,
   VerificationQueue,
   VerificationRequest,
 } from '../types/api';
@@ -340,8 +346,124 @@ export class ApiClient {
     return this.post<DecisionReceipt>(`/verification-requests/${encodeURIComponent(requestId)}/decision`, input);
   }
 
-  getListings(signal?: AbortSignal) {
-    return this.get<{ listings: MarketplaceListing[] }>('/marketplace/listings', signal);
+  getListings(filters?: { search?: string; productType?: string; projectId?: string; vintage?: string; minPrice?: string; maxPrice?: string }, signal?: AbortSignal) {
+    const params = new URLSearchParams();
+    if (filters?.search) params.set('search', filters.search);
+    if (filters?.productType) params.set('productType', filters.productType);
+    if (filters?.projectId) params.set('projectId', filters.projectId);
+    if (filters?.vintage) params.set('vintage', filters.vintage);
+    if (filters?.minPrice) params.set('minPrice', filters.minPrice);
+    if (filters?.maxPrice) params.set('maxPrice', filters.maxPrice);
+    const qs = params.toString();
+    return this.get<{ listings: MarketplaceListing[] }>(`/marketplace/listings${qs ? `?${qs}` : ''}`, signal);
+  }
+
+  getProjectCreditBatches(projectId: string, signal?: AbortSignal) {
+    return this.get<{ batches: CreditBatch[] }>(`/projects/${encodeURIComponent(projectId)}/credit-batches`, signal);
+  }
+
+  createCreditBatch(projectId: string, input: { activityId?: string; registryName: string; registryIssuanceId: string; vintage: number; serialStart: string; serialEnd: string; quantityTonnes: string }) {
+    return this.post<CreditBatch>(`/projects/${encodeURIComponent(projectId)}/credit-batches`, input);
+  }
+
+  uploadBatchCertificate(batchId: string, file: File) {
+    const form = new FormData();
+    form.append('file', file);
+    return this.request<CreditBatch>(`/credit-batches/${encodeURIComponent(batchId)}/certificate`, { method: 'POST', body: form });
+  }
+
+  getForwardOrders(signal?: AbortSignal) {
+    return this.get<{ orders: ForwardOrder[] }>('/marketplace/forward-orders', signal);
+  }
+
+  createForwardOrder(input: { listingId: string; quantityTonnes: string; notes?: string; stepUpCode?: string; idempotencyKey?: string }) {
+    return this.idempotent<ForwardOrder>('/marketplace/forward-orders', input, input.idempotencyKey);
+  }
+
+  cancelForwardOrder(orderId: string) {
+    return this.post<ForwardOrder>(`/marketplace/forward-orders/${encodeURIComponent(orderId)}/cancel`, {});
+  }
+
+  getResales(signal?: AbortSignal) {
+    return this.get<{ resales: ResaleListing[] }>('/marketplace/resales', signal);
+  }
+
+  createResale(input: { batchId: string; quantityTonnes: string; pricePerTonne: string; currency: string }) {
+    return this.post<ResaleListing>('/marketplace/resales', input);
+  }
+
+  updateResale(resaleId: string, status: 'active' | 'paused' | 'delisted') {
+    return this.request<ResaleListing>(`/marketplace/resales/${encodeURIComponent(resaleId)}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+  }
+
+  purchaseResale(resaleId: string, input: { quantityTonnes: string; stepUpCode?: string; idempotencyKey?: string }) {
+    return this.idempotent<TransferResult>(`/marketplace/resales/${encodeURIComponent(resaleId)}/purchases`, input, input.idempotencyKey);
+  }
+
+  async downloadBatchCertificate(batchId: string): Promise<Blob> {
+    const headers = new Headers();
+    if (this.token) headers.set('Authorization', `Bearer ${this.token}`);
+    const response = await this.fetchWithRefresh(`/credit-batches/${encodeURIComponent(batchId)}/certificate`, {}, headers);
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as ErrorEnvelope | null;
+      throw parseError(body, response.status, response.statusText);
+    }
+    return response.blob();
+  }
+
+  getProjectForwardOrders(projectId: string, signal?: AbortSignal) {
+    return this.get<{ orders: ForwardOrder[] }>(`/projects/${encodeURIComponent(projectId)}/forward-orders`, signal);
+  }
+
+  fulfillForwardOrder(orderId: string) {
+    return this.post<ForwardOrder>(`/marketplace/forward-orders/${encodeURIComponent(orderId)}/fulfill`, {});
+  }
+
+  getMyResales(signal?: AbortSignal) {
+    return this.get<{ resales: ResaleListing[] }>('/marketplace/resales/mine', signal);
+  }
+
+  async downloadPurchaseReceipt(purchaseId: string, format: 'json' | 'pdf' = 'pdf'): Promise<Blob> {
+    const headers = new Headers();
+    if (this.token) headers.set('Authorization', `Bearer ${this.token}`);
+    const response = await this.fetchWithRefresh(
+      `/marketplace/purchases/${encodeURIComponent(purchaseId)}/receipt?format=${format}`,
+      {},
+      headers,
+    );
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as ErrorEnvelope | null;
+      throw parseError(body, response.status, response.statusText);
+    }
+    return response.blob();
+  }
+
+  purchaseReceiptUrl(purchaseId: string, format: 'json' | 'pdf' = 'pdf') {
+    return `${API_ROOT}/marketplace/purchases/${encodeURIComponent(purchaseId)}/receipt?format=${format}`;
+  }
+
+  getProjectListings(projectId: string, signal?: AbortSignal) {
+    return this.get<{ listings: MarketplaceListing[] }>(`/projects/${encodeURIComponent(projectId)}/marketplace/listings`, signal);
+  }
+
+  createListing(input: { batchId: string; productType: 'registry_issued' | 'forward'; pricePerTonne: string; currency: string; status?: 'draft' | 'active' }) {
+    return this.post<MarketplaceListing>('/marketplace/listings', input);
+  }
+
+  updateListing(listingId: string, input: { productType?: 'registry_issued' | 'forward'; pricePerTonne?: string; currency?: string; status?: 'draft' | 'active' | 'paused' | 'delisted' }) {
+    return this.request<MarketplaceListing>(`/marketplace/listings/${encodeURIComponent(listingId)}`, { method: 'PATCH', body: JSON.stringify(input) });
+  }
+
+  getHoldings(signal?: AbortSignal) {
+    return this.get<{ holdings: CreditHolding[] }>('/marketplace/holdings', signal);
+  }
+
+  getOrders(signal?: AbortSignal) {
+    return this.get<{ orders: MarketplaceOrder[] }>('/marketplace/orders', signal);
+  }
+
+  transferCredits(batchId: string, input: { recipientEmail: string; quantityTonnes: string; stepUpCode?: string; idempotencyKey?: string }) {
+    return this.idempotent<TransferResult>(`/credit-batches/${encodeURIComponent(batchId)}/transfer`, input, input.idempotencyKey);
   }
 
   purchase(input: { listingId: string; quantityTonnes: string; stepUpCode?: string; idempotencyKey?: string }) {

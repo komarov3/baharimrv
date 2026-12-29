@@ -7,10 +7,13 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import ke.co.baharilink.baharimrv.data.remote.BahariMrvApi
+import ke.co.baharilink.baharimrv.data.remote.CreateCreditBatchRequest
+import ke.co.baharilink.baharimrv.data.remote.CreateListingRequest
 import ke.co.baharilink.baharimrv.data.remote.DecisionRequest
 import ke.co.baharilink.baharimrv.data.remote.CreateActivityRequestDto
 import ke.co.baharilink.baharimrv.data.remote.CreatePlotRequestDto
 import ke.co.baharilink.baharimrv.data.remote.CreateProjectRequest
+import ke.co.baharilink.baharimrv.data.remote.UpdateListingRequest
 import ke.co.baharilink.baharimrv.data.remote.UpdatePlotRequest
 import ke.co.baharilink.baharimrv.data.remote.UpdateProjectRequest
 import ke.co.baharilink.baharimrv.data.remote.DisputeRequest
@@ -18,6 +21,7 @@ import ke.co.baharilink.baharimrv.data.remote.GenerateProofRequest
 import ke.co.baharilink.baharimrv.data.remote.PurchaseRequest
 import ke.co.baharilink.baharimrv.data.remote.RetirementRequest
 import ke.co.baharilink.baharimrv.data.remote.StepUpRequest
+import ke.co.baharilink.baharimrv.data.remote.TransferRequest
 
 /**
  * Every gated write mints a fresh single-use step-up ticket from the password the
@@ -27,6 +31,7 @@ import ke.co.baharilink.baharimrv.data.remote.StepUpRequest
 private const val ACTION_VERIFICATION_DECISION = "verification_decision"
 private const val ACTION_PURCHASE = "marketplace_purchase"
 private const val ACTION_RETIREMENT = "credit_retirement"
+private const val ACTION_TRANSFER = "credit_transfer"
 
 @Singleton
 class ProjectRepository @Inject constructor(private val api: BahariMrvApi) {
@@ -105,6 +110,29 @@ class ProjectRepository @Inject constructor(private val api: BahariMrvApi) {
     suspend fun anchorStatus(eventId: String) = api.anchorStatus(eventId)
     suspend fun verificationQueue() = api.verificationQueue()
     suspend fun listings() = api.listings()
+    suspend fun holdings() = api.holdings().holdings
+    suspend fun orders() = api.orders().orders
+    suspend fun projectCreditBatches(projectId: String) = api.projectCreditBatches(projectId).batches
+    suspend fun createCreditBatch(projectId: String, request: CreateCreditBatchRequest) =
+        api.createCreditBatch(projectId, request)
+    suspend fun projectListings(projectId: String) = api.projectListings(projectId).listings
+    suspend fun createListing(request: CreateListingRequest) = api.createListing(request)
+    suspend fun updateListing(listingId: String, request: UpdateListingRequest) =
+        api.updateListing(listingId, request)
+    suspend fun transferCredits(
+        password: String,
+        creditBatchId: String,
+        recipientEmail: String,
+        quantityTonnes: String,
+    ) = api.transferCredits(
+        creditBatchId.ifBlank { error("Credit batch ID is required") },
+        TransferRequest(
+            recipientEmail = recipientEmail.trim().ifBlank { error("Recipient email is required") },
+            quantityTonnes = requirePositiveDecimal(quantityTonnes),
+            stepUpCode = stepUpCode(password, ACTION_TRANSFER),
+            idempotencyKey = newKey(),
+        ),
+    )
     suspend fun identity() = api.identity()
     suspend fun retryIdentity() = api.retryIdentity()
     suspend fun activityDetail(activityId: String) = api.activityDetail(activityId)

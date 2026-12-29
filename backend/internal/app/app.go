@@ -88,6 +88,8 @@ func Build(cfg config.Config) (*App, error) {
 	federation := auth.NewFederationService(db, auth.NewRemoteValidator(cfg.FederationClients), identities, sessions)
 	verifications := verification.NewService(db, identities, anchors, projects, stepUp)
 	marketplace := market.NewService(db, projects, anchors, stepUp, cfg.RegistryMode, cfg.PaymentMode)
+	marketplace.SetEvidenceStore(store)
+	marketplace.SetChainAdapter(adapter)
 	proofs := proof.NewService(db, projects, identities, anchors, imagery, store, cfg.RegistryMode, cfg.PublicBaseURL)
 	jahaziService := jahazi.NewService(db, cfg.JahaziWebhookURL, cfg.JahaziWebhookSecret, cfg.IOTAExplorerURL)
 	jahaziChain := jahazi.NewChainOps(db, adapter)

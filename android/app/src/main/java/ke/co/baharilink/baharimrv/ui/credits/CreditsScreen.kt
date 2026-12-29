@@ -77,6 +77,8 @@ fun CreditsScreen(viewModel: CreditsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showPurchaseSheet by remember { mutableStateOf(false) }
     var showRetirementSheet by remember { mutableStateOf(false) }
+    var showTransferSheet by remember { mutableStateOf(false) }
+    var showSellerSheet by remember { mutableStateOf(false) }
 
     LazyColumn(contentPadding = PaddingValues(13.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
@@ -130,6 +132,66 @@ fun CreditsScreen(viewModel: CreditsViewModel = hiltViewModel()) {
                 }
             }
             null -> item { LoadingState("Loading marketplace…") }
+        }
+
+        if (state.holdings.isNotEmpty()) {
+            item { MicroLabel("My holdings · ${state.holdings.size}") }
+            items(state.holdings, key = { it.batchId }) { holding ->
+                LedgerCard(contentPadding = 12.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(holding.projectName, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "${holding.vintage} · ${holding.registryName} · ${holding.ownedTonnes} tCO2e",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Row {
+                            TextButton(
+                                onClick = {
+                                    viewModel.prefillRetirement(holding)
+                                    showTransferSheet = true
+                                },
+                                modifier = Modifier.height(48.dp),
+                            ) { Text("Transfer") }
+                            TextButton(
+                                onClick = {
+                                    viewModel.prefillRetirement(holding)
+                                    showRetirementSheet = true
+                                },
+                                modifier = Modifier.height(48.dp),
+                            ) { Text("Retire") }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (state.orders.isNotEmpty()) {
+            item { MicroLabel("Order history · ${state.orders.size}") }
+            items(state.orders, key = { it.id }) { order ->
+                LedgerCard(contentPadding = 12.dp) {
+                    KeyValue("Project", "${order.projectName} · ${order.vintage}")
+                    KeyValue("Quantity", "${order.quantityTonnes} tCO2e")
+                    KeyValue("Total", formatAmount(order.total))
+                    KeyValue("Status", order.status)
+                }
+            }
+        }
+
+        item {
+            OutlinedButton(
+                onClick = { showSellerSheet = true },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = MaterialTheme.shapes.small,
+            ) {
+                Text("Register batch / list credits", style = MaterialTheme.typography.labelLarge)
+            }
         }
 
         item {
@@ -211,6 +273,105 @@ fun CreditsScreen(viewModel: CreditsViewModel = hiltViewModel()) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+    }
+
+    if (showTransferSheet) {
+        ModalBottomSheet(onDismissRequest = { showTransferSheet = false }) {
+            SheetColumn {
+                ContextHeader(
+                    title = "Transfer credits",
+                    subtitle = "Secondary custody transfer to another registered account",
+                    trailing = { TextButton(onClick = { showTransferSheet = false }, modifier = Modifier.height(48.dp)) { Text("Close") } },
+                )
+                OutlinedTextField(
+                    value = state.transferBatchId,
+                    onValueChange = { v -> viewModel.update { it.copy(transferBatchId = v) } },
+                    label = { Text("Batch ID") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = state.transferRecipientEmail,
+                    onValueChange = { v -> viewModel.update { it.copy(transferRecipientEmail = v) } },
+                    label = { Text("Recipient email") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = state.transferQuantity,
+                    onValueChange = { v -> viewModel.update { it.copy(transferQuantity = v) } },
+                    label = { Text("Quantity (tCO2e)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = state.transferPassword,
+                    onValueChange = { v -> viewModel.update { it.copy(transferPassword = v) } },
+                    label = { Text("Password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(
+                    onClick = {
+                        viewModel.transfer()
+                        showTransferSheet = false
+                    },
+                    enabled = !state.working && state.transferBatchId.isNotBlank() && state.transferRecipientEmail.isNotBlank() && state.transferQuantity.isNotBlank() && state.transferPassword.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) { Text("Send transfer") }
+            }
+        }
+    }
+
+    if (showSellerSheet) {
+        ModalBottomSheet(onDismissRequest = { showSellerSheet = false }) {
+            SheetColumn {
+                ContextHeader(
+                    title = "List project credits",
+                    subtitle = "Register a batch and optionally publish a listing",
+                    trailing = { TextButton(onClick = { showSellerSheet = false }, modifier = Modifier.height(48.dp)) { Text("Close") } },
+                )
+                if (state.projects.isNotEmpty()) {
+                    MicroLabel("Select project")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        state.projects.forEach { project ->
+                            val isSelected = state.listProjectId == project.id
+                            if (isSelected) {
+                                Button(
+                                    onClick = { viewModel.update { it.copy(listProjectId = project.id) } },
+                                    modifier = Modifier.height(48.dp),
+                                ) { Text(project.name) }
+                            } else {
+                                OutlinedButton(
+                                    onClick = { viewModel.update { it.copy(listProjectId = project.id) } },
+                                    modifier = Modifier.height(48.dp),
+                                ) { Text(project.name) }
+                            }
+                        }
+                    }
+                } else {
+                    OutlinedTextField(value = state.listProjectId, onValueChange = { v -> viewModel.update { it.copy(listProjectId = v) } }, label = { Text("Project ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
+                OutlinedTextField(value = state.listRegistryName, onValueChange = { v -> viewModel.update { it.copy(listRegistryName = v) } }, label = { Text("Registry name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = state.listIssuanceId, onValueChange = { v -> viewModel.update { it.copy(listIssuanceId = v) } }, label = { Text("Issuance ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = state.listVintage, onValueChange = { v -> viewModel.update { it.copy(listVintage = v) } }, label = { Text("Vintage year") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = state.listSerialStart, onValueChange = { v -> viewModel.update { it.copy(listSerialStart = v) } }, label = { Text("Serial start") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = state.listSerialEnd, onValueChange = { v -> viewModel.update { it.copy(listSerialEnd = v) } }, label = { Text("Serial end") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = state.listQuantity, onValueChange = { v -> viewModel.update { it.copy(listQuantity = v) } }, label = { Text("Quantity (tCO2e)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = state.listPrice, onValueChange = { v -> viewModel.update { it.copy(listPrice = v) } }, label = { Text("Price per tonne (optional)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = state.listCurrency, onValueChange = { v -> viewModel.update { it.copy(listCurrency = v.uppercase()) } }, label = { Text("Currency (ISO)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Button(
+                    onClick = {
+                        viewModel.registerBatchAndList()
+                        showSellerSheet = false
+                    },
+                    enabled = !state.working && state.listProjectId.isNotBlank() && state.listRegistryName.isNotBlank() && state.listIssuanceId.isNotBlank() && state.listQuantity.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) { Text("Register & list") }
             }
         }
     }

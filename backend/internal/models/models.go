@@ -510,20 +510,58 @@ type ProofDocument struct {
 }
 
 type CreditBatch struct {
-	ID                 string     `gorm:"type:uuid;primaryKey" json:"id"`
-	ProjectID          string     `gorm:"type:uuid;index;not null" json:"projectId"`
-	RegistryIssuanceID string     `gorm:"uniqueIndex;not null" json:"registryIssuanceId"`
-	RegistryName       string     `gorm:"not null" json:"registryName"`
-	Vintage            int        `gorm:"not null" json:"vintage"`
-	SerialStart        string     `gorm:"uniqueIndex:idx_registry_serial;not null" json:"serialStart"`
-	SerialEnd          string     `gorm:"uniqueIndex:idx_registry_serial;not null" json:"serialEnd"`
-	Quantity           string     `gorm:"type:numeric(30,6);not null" json:"quantity"`
-	AvailableQuantity  string     `gorm:"type:numeric(30,6);not null" json:"availableQuantity"`
-	Status             string     `gorm:"not null;index" json:"status"`
-	AdapterMode        string     `gorm:"not null" json:"adapterMode"`
-	ReconciledAt       *time.Time `json:"reconciledAt,omitempty"`
-	CreatedAt          time.Time  `json:"createdAt"`
-	UpdatedAt          time.Time  `json:"updatedAt"`
+	ID                  string     `gorm:"type:uuid;primaryKey" json:"id"`
+	ProjectID           string     `gorm:"type:uuid;index;not null" json:"projectId"`
+	ActivityID          *string    `gorm:"type:uuid;index" json:"activityId,omitempty"`
+	RegistryIssuanceID  string     `gorm:"uniqueIndex;not null" json:"registryIssuanceId"`
+	RegistryName        string     `gorm:"not null" json:"registryName"`
+	Vintage             int        `gorm:"not null" json:"vintage"`
+	SerialStart         string     `gorm:"uniqueIndex:idx_registry_serial;not null" json:"serialStart"`
+	SerialEnd           string     `gorm:"uniqueIndex:idx_registry_serial;not null" json:"serialEnd"`
+	Quantity            string     `gorm:"type:numeric(30,6);not null" json:"quantity"`
+	AvailableQuantity   string     `gorm:"type:numeric(30,6);not null" json:"availableQuantity"`
+	Status              string     `gorm:"not null;index" json:"status"`
+	AdapterMode         string     `gorm:"not null" json:"adapterMode"`
+	CertificateURI      string     `gorm:"not null;default:''" json:"-"`
+	CertificateName     string     `gorm:"not null;default:''" json:"certificateName,omitempty"`
+	CertificateSHA256   string     `gorm:"not null;default:''" json:"certificateSha256,omitempty"`
+	CertificateMIME     string     `gorm:"not null;default:''" json:"certificateMime,omitempty"`
+	ChainCreditObjectID string     `gorm:"not null;default:''" json:"chainCreditObjectId,omitempty"`
+	ChainTxRef          string     `gorm:"not null;default:''" json:"chainTxRef,omitempty"`
+	ReconciledAt        *time.Time `json:"reconciledAt,omitempty"`
+	CreatedAt           time.Time  `json:"createdAt"`
+	UpdatedAt           time.Time  `json:"updatedAt"`
+}
+
+type ForwardOrder struct {
+	ID          string    `gorm:"type:uuid;primaryKey" json:"id"`
+	ListingID   string    `gorm:"type:uuid;index;not null" json:"listingId"`
+	BatchID     string    `gorm:"type:uuid;index;not null" json:"batchId"`
+	ProjectID   string    `gorm:"type:uuid;index;not null" json:"projectId"`
+	BuyerID     string    `gorm:"type:uuid;index;not null" json:"buyerId"`
+	Quantity    string    `gorm:"type:numeric(30,6);not null" json:"quantity"`
+	UnitPrice   string    `gorm:"type:numeric(30,2);not null" json:"unitPrice"`
+	GrossAmount string    `gorm:"type:numeric(30,2);not null" json:"grossAmount"`
+	Currency    string    `gorm:"size:3;not null" json:"currency"`
+	Status      string    `gorm:"not null;index" json:"status"`
+	PaymentMode string    `gorm:"not null" json:"paymentMode"`
+	Notes       string    `gorm:"not null;default:''" json:"notes,omitempty"`
+	CreatedAt   time.Time `json:"createdAt"`
+	UpdatedAt   time.Time `json:"updatedAt"`
+}
+
+type ResaleListing struct {
+	ID                string    `gorm:"type:uuid;primaryKey" json:"id"`
+	BatchID           string    `gorm:"type:uuid;index;not null" json:"batchId"`
+	ProjectID         string    `gorm:"type:uuid;index;not null" json:"projectId"`
+	SellerID          string    `gorm:"type:uuid;index;not null" json:"sellerId"`
+	Quantity          string    `gorm:"type:numeric(30,6);not null" json:"quantity"`
+	AvailableQuantity string    `gorm:"type:numeric(30,6);not null" json:"availableQuantity"`
+	PricePerTonne     string    `gorm:"type:numeric(30,2);not null" json:"pricePerTonne"`
+	Currency          string    `gorm:"size:3;not null" json:"currency"`
+	Status            string    `gorm:"not null;index" json:"status"`
+	CreatedAt         time.Time `json:"createdAt"`
+	UpdatedAt         time.Time `json:"updatedAt"`
 }
 
 type MarketplaceListing struct {

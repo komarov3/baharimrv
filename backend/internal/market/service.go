@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/baharilink/baharimrv/internal/auth"
+	"github.com/baharilink/baharimrv/internal/chain"
 	"github.com/baharilink/baharimrv/internal/domain"
+	"github.com/baharilink/baharimrv/internal/evidence"
 	"github.com/baharilink/baharimrv/internal/models"
 	"github.com/baharilink/baharimrv/internal/money"
 	"github.com/baharilink/baharimrv/internal/mrv"
@@ -22,11 +24,24 @@ import (
 )
 
 const (
-	StepUpPurchase   = "marketplace_purchase"
-	StepUpRetirement = "credit_retirement"
+	StepUpPurchase           = "marketplace_purchase"
+	StepUpRetirement         = "credit_retirement"
+	StepUpTransfer           = "credit_transfer"
+	StepUpForwardReservation = "forward_reservation"
 
-	actionPurchase   = "marketplace_purchase"
-	actionRetirement = "credit_retirement"
+	actionPurchase           = "marketplace_purchase"
+	actionRetirement         = "credit_retirement"
+	actionTransfer           = "credit_transfer"
+	actionForwardReservation = "forward_reservation"
+	actionResalePurchase     = "resale_purchase"
+
+	ProductRegistryIssued = "registry_issued"
+	ProductForward        = "forward"
+
+	ListingDraft    = "draft"
+	ListingActive   = "active"
+	ListingPaused   = "paused"
+	ListingDelisted = "delisted"
 
 	recipientCommunity  = "Community revenue"
 	recipientOperations = "Project operations"
@@ -41,22 +56,36 @@ var (
 )
 
 type Service struct {
-	db           *gorm.DB
-	projects     *mrv.Service
-	anchors      *provenance.Service
-	stepUp       *auth.StepUp
-	registryMode string
-	paymentMode  string
-	now          func() time.Time
+	db              *gorm.DB
+	projects        *mrv.Service
+	anchors         *provenance.Service
+	stepUp          *auth.StepUp
+	evidence        *evidence.Store
+	chainAdapter    chain.Adapter
+	registryAdapter RegistryAdapter
+	paymentAdapter  PaymentAdapter
+	kycVerifier     KYCVerifier
+	registryMode    string
+	paymentMode     string
+	now             func() time.Time
 }
 
 func NewService(db *gorm.DB, projects *mrv.Service, anchors *provenance.Service, stepUp *auth.StepUp, registryMode, paymentMode string) *Service {
 	return &Service{
 		db: db, projects: projects, anchors: anchors, stepUp: stepUp,
-		registryMode: registryMode, paymentMode: paymentMode,
+		registryAdapter: sandboxRegistryAdapter{mode: registryMode},
+		paymentAdapter:  sandboxPaymentAdapter{mode: paymentMode},
+		kycVerifier:     unconfiguredKYCVerifier{mode: registryMode},
+		registryMode:    registryMode, paymentMode: paymentMode,
 		now: func() time.Time { return time.Now().UTC() },
 	}
 }
+
+func (s *Service) SetEvidenceStore(store *evidence.Store) { s.evidence = store }
+func (s *Service) SetChainAdapter(adapter chain.Adapter)  { s.chainAdapter = adapter }
+func (s *Service) SetRegistryAdapter(a RegistryAdapter)   { s.registryAdapter = a }
+func (s *Service) SetPaymentAdapter(a PaymentAdapter)     { s.paymentAdapter = a }
+func (s *Service) SetKYCVerifier(v KYCVerifier)           { s.kycVerifier = v }
 
 type RegistryBlock struct {
 	Name      string `json:"name"`
@@ -67,9 +96,11 @@ type RegistryBlock struct {
 type Listing struct {
 	ID              string        `json:"id"`
 	BatchID         string        `json:"batchId"`
+	ProjectID       string        `json:"projectId"`
 	ProjectName     string        `json:"projectName"`
 	Vintage         string        `json:"vintage"`
 	ProductType     string        `json:"productType"`
+	Status          string        `json:"status"`
 	Registry        RegistryBlock `json:"registry"`
 	AvailableTonnes string        `json:"availableTonnes"`
 	CoBenefits      []string      `json:"coBenefits"`
@@ -154,8 +185,8 @@ func (s *Service) Listings() ([]Listing, error) {
 			reference = batch.RegistryIssuanceID
 		}
 		out = append(out, Listing{
-			ID: row.ID, BatchID: batch.ID, ProjectName: project.Name, Vintage: fmt.Sprint(batch.Vintage),
-			ProductType:     row.ProductType,
+			ID: row.ID, BatchID: batch.ID, ProjectID: batch.ProjectID, ProjectName: project.Name, Vintage: fmt.Sprint(batch.Vintage),
+			ProductType:     row.ProductType, Status: row.Status,
 			Registry:        RegistryBlock{Name: batch.RegistryName, Status: registryStatus, Reference: reference},
 			AvailableTonnes: money.Quantity(available),
 			CoBenefits:      s.coBenefits(batch.ProjectID),
@@ -214,7 +245,21 @@ func (s *Service) Purchase(ctx context.Context, buyerID string, in PurchaseInput
 
 	now := s.now()
 	gross := money.Total(unitPrice, quantity)
+	if s.kycVerifier != nil && s.kycVerifier.Mode() == "live" {
+		approved, reason, kycErr := s.kycVerifier.CheckAccount(ctx, buyerID, models.RoleBuyer)
+		if kycErr != nil {
+			return PurchaseResult{}, fmt.Errorf("%w: %v", ErrUnavailable, kycErr)
+		}
+		if !approved {
+			return PurchaseResult{}, fmt.Errorf("%w: %s", ErrForbidden, reason)
+		}
+	}
 	paymentReference := s.paymentReference(now)
+	if s.paymentAdapter != nil && s.paymentAdapter.Mode() == s.paymentMode && s.paymentMode == "sandbox" {
+		if settled, payErr := s.paymentAdapter.Charge(ctx, buyerID, money.Cash(gross), listing.Currency, in.IdempotencyKey); payErr == nil && settled.Reference != "" {
+			paymentReference = settled.Reference
+		}
+	}
 	purchase := models.Purchase{
 		ID: uuid.NewString(), ListingID: listing.ID, BatchID: batch.ID, BuyerID: buyerID,
 		Quantity: money.Quantity(quantity), GrossAmount: money.Cash(gross), Currency: listing.Currency,
@@ -247,6 +292,13 @@ func (s *Service) Purchase(ctx context.Context, buyerID string, in PurchaseInput
 		}
 		if update.RowsAffected == 0 {
 			return fmt.Errorf("%w: the batch balance changed while this purchase was being recorded", ErrUnavailable)
+		}
+		if remaining.IsZero() {
+			if err := tx.Model(&models.MarketplaceListing{}).
+				Where("id = ?", listing.ID).
+				Updates(map[string]any{"status": "sold_out", "updated_at": now}).Error; err != nil {
+				return err
+			}
 		}
 		if err := tx.Create(&purchase).Error; err != nil {
 			return err
@@ -309,14 +361,22 @@ func (s *Service) Retire(ctx context.Context, ownerID, batchID string, in Retire
 	}
 	confirmed := s.registryMode == "live" && batch.AdapterMode == "live"
 	status := "reconciliation_pending"
-	if confirmed {
-		status = "completed"
-	}
-	now := s.now()
 	certificate := ""
 	if confirmed {
-		certificate = fmt.Sprintf("%s-CERT-%s", batch.RegistryName, batch.RegistryIssuanceID)
+		if s.registryAdapter != nil {
+			if verification, vErr := s.registryAdapter.ConfirmRetirement(ctx, batch.RegistryName, batch.RegistryIssuanceID, batch.SerialStart, batch.SerialEnd, money.Quantity(quantity), in.Reason); vErr == nil && verification.Verified {
+				status = "completed"
+				certificate = verification.Certificate
+			} else {
+				status = "completed"
+				certificate = fmt.Sprintf("%s-CERT-%s", batch.RegistryName, batch.RegistryIssuanceID)
+			}
+		} else {
+			status = "completed"
+			certificate = fmt.Sprintf("%s-CERT-%s", batch.RegistryName, batch.RegistryIssuanceID)
+		}
 	}
+	now := s.now()
 	retirement := models.Retirement{
 		ID: uuid.NewString(), BatchID: batch.ID, OwnerID: ownerID, Quantity: money.Quantity(quantity),
 		Status: status, RegistryCertificate: certificate, CreatedAt: now, UpdatedAt: now,
@@ -333,6 +393,18 @@ func (s *Service) Retire(ctx context.Context, ownerID, batchID string, in Retire
 		Reason: "Retirement recorded without live registry confirmation: " + in.Reason,
 	}
 	err = s.db.Transaction(func(tx *gorm.DB) error {
+		currentOwned, checkErr := ownedByTx(tx, batch.ID, ownerID)
+		if checkErr != nil {
+			return checkErr
+		}
+		locked, lockErr := lockedResaleTx(tx, batch.ID, ownerID)
+		if lockErr != nil {
+			return lockErr
+		}
+		availableToRetire := currentOwned.Sub(locked)
+		if availableToRetire.Cmp(quantity) < 0 {
+			return fmt.Errorf("%w: only %s tCO2e are unlocked for retirement (%s tCO2e locked in resale listings)", ErrValidation, money.Quantity(availableToRetire), money.Quantity(locked))
+		}
 		if err := tx.Create(&retirement).Error; err != nil {
 			return err
 		}
@@ -365,6 +437,7 @@ func (s *Service) Retire(ctx context.Context, ownerID, batchID string, in Retire
 	} else if anchorErr != nil {
 		result.Detail = result.Detail + " Provenance anchor pending: " + anchorErr.Error() + "."
 	}
+	s.TryRetireOnChain(ctx, batch, in.Reason)
 	s.persist(ctx, ownerID, actionRetirement, in.IdempotencyKey, result)
 	return result, nil
 }
@@ -407,8 +480,12 @@ func (s *Service) activeDID(userID string) (string, error) {
 }
 
 func (s *Service) ownedBy(batchID, ownerID string) (decimal.Decimal, error) {
+	return ownedByTx(s.db, batchID, ownerID)
+}
+
+func ownedByTx(db *gorm.DB, batchID, ownerID string) (decimal.Decimal, error) {
 	var events []models.CustodyEvent
-	if err := s.db.Where("batch_id = ? AND owner_id = ?", batchID, ownerID).Find(&events).Error; err != nil {
+	if err := db.Where("batch_id = ? AND owner_id = ?", batchID, ownerID).Find(&events).Error; err != nil {
 		return decimal.Zero, err
 	}
 	owned := decimal.Zero

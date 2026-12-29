@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { Button, FormError, PageHeader, Panel, StatePanel } from '../components/ui';
 import { api } from '../lib/api';
@@ -119,7 +120,12 @@ export function ProjectsPage() {
       )}
       {!loading && table && table.rows.length > 0 && (
         <Panel title="Authorized projects">
-          <ul>{table.rows.map((row) => <li key={row.id}>{row.name} · {row.communityGroup || 'Community group not recorded'}</li>)}</ul>
+          <ul>{table.rows.map((row) => (
+            <li key={row.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', padding: '6px 0' }}>
+              <span>{row.name} · {row.communityGroup || 'Community group not recorded'}</span>
+              <Link to={`/app/credits?tab=sell&projectId=${encodeURIComponent(row.id)}`}>Manage credits</Link>
+            </li>
+          ))}</ul>
         </Panel>
       )}
     </>

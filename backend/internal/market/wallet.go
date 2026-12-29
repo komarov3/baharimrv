@@ -134,14 +134,22 @@ func (s *Service) Wallet(projectID, userID string) (Wallet, error) {
 		return Wallet{}, err
 	}
 
+	currency := projectCurrency(imports, purchases, allocations)
+
 	tourism := decimal.Zero
 	for _, record := range imports {
+		if record.Currency != "" && record.Currency != currency {
+			continue
+		}
 		if amount, parseErr := decimal.NewFromString(record.Amount); parseErr == nil {
 			tourism = tourism.Add(amount)
 		}
 	}
 	sales := decimal.Zero
 	for _, purchase := range purchases {
+		if purchase.Currency != "" && purchase.Currency != currency {
+			continue
+		}
 		if amount, parseErr := decimal.NewFromString(purchase.GrossAmount); parseErr == nil {
 			sales = sales.Add(amount)
 		}
@@ -151,12 +159,14 @@ func (s *Service) Wallet(projectID, userID string) (Wallet, error) {
 		if allocation.Recipient != recipientCommunity {
 			continue
 		}
+		if allocation.Currency != "" && allocation.Currency != currency {
+			continue
+		}
 		if amount, parseErr := decimal.NewFromString(allocation.Amount); parseErr == nil {
 			community = community.Add(amount)
 		}
 	}
 
-	currency := projectCurrency(imports, purchases, allocations)
 	entries := buildEntries(imports, purchases, allocations, currency)
 	wallet := Wallet{
 		ProjectID: projectID, Mode: modeLabel(s.registryMode, s.paymentMode),
@@ -226,6 +236,16 @@ func (s *Service) Reconciliation(projectID, userID string) (Reconciliation, erro
 		status = "unavailable"
 		issues = append(issues, ReconciliationIssue{ID: "no-batches", Severity: "warning",
 			Detail: "No registry batch has been imported for this project, so there is nothing to reconcile."})
+	}
+	var imports []models.FinancialImport
+	if err := s.db.Where("project_id = ?", projectID).Find(&imports).Error; err == nil {
+		purchases, allocations, saleErr := s.projectSales(projectID)
+		if saleErr == nil && hasMixedCurrencies(imports, purchases, allocations, projectCurrency(imports, purchases, allocations)) {
+			issues = append(issues, ReconciliationIssue{
+				ID: "mixed-currency", Severity: "warning",
+				Detail: "Project financial records span multiple currencies. Wallet totals include only entries matching the primary currency.",
+			})
+		}
 	}
 	checked := s.now()
 	return Reconciliation{ProjectID: projectID, Status: status, CheckedAt: &checked, Issues: issues}, nil
@@ -324,6 +344,25 @@ func buildEntries(imports []models.FinancialImport, purchases []models.Purchase,
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].OccurredAt.After(entries[j].OccurredAt) })
 	return entries
+}
+
+func hasMixedCurrencies(imports []models.FinancialImport, purchases []models.Purchase, allocations []models.RevenueAllocation, base string) bool {
+	for _, record := range imports {
+		if record.Currency != "" && record.Currency != base {
+			return true
+		}
+	}
+	for _, purchase := range purchases {
+		if purchase.Currency != "" && purchase.Currency != base {
+			return true
+		}
+	}
+	for _, allocation := range allocations {
+		if allocation.Currency != "" && allocation.Currency != base {
+			return true
+		}
+	}
+	return false
 }
 
 func projectCurrency(imports []models.FinancialImport, purchases []models.Purchase, allocations []models.RevenueAllocation) string {

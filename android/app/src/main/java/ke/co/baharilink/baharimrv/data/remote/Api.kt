@@ -554,9 +554,11 @@ data class RegistryDto(
 data class ListingDto(
     val id: String,
     val batchId: String,
+    val projectId: String = "",
     val projectName: String,
     val vintage: String,
     val productType: String,
+    val status: String = "active",
     val registry: RegistryDto,
     val availableTonnes: String,
     val coBenefits: List<String> = emptyList(),
@@ -565,6 +567,97 @@ data class ListingDto(
 )
 
 data class ListingsResponse(val listings: List<ListingDto> = emptyList())
+
+data class CreditBatchDto(
+    val id: String,
+    val projectId: String,
+    val registryIssuanceId: String,
+    val registryName: String,
+    val vintage: Int,
+    val serialStart: String,
+    val serialEnd: String,
+    val quantity: String,
+    val availableQuantity: String,
+    val status: String,
+    val adapterMode: String,
+    val reconciledAt: String? = null,
+)
+
+data class CreditBatchesResponse(val batches: List<CreditBatchDto> = emptyList())
+
+data class CreateCreditBatchRequest(
+    val registryName: String,
+    val registryIssuanceId: String,
+    val vintage: Int,
+    val serialStart: String,
+    val serialEnd: String,
+    val quantityTonnes: String,
+)
+
+data class CreateListingRequest(
+    val batchId: String,
+    val productType: String,
+    val pricePerTonne: String,
+    val currency: String,
+    val status: String = "active",
+)
+
+data class UpdateListingRequest(
+    val productType: String? = null,
+    val pricePerTonne: String? = null,
+    val currency: String? = null,
+    val status: String? = null,
+)
+
+data class HoldingDto(
+    val batchId: String,
+    val projectId: String,
+    val projectName: String,
+    val registryName: String,
+    val vintage: String,
+    val serialStart: String,
+    val serialEnd: String,
+    val ownedTonnes: String,
+    val adapterMode: String,
+    val reconciled: Boolean,
+)
+
+data class HoldingsResponse(val holdings: List<HoldingDto> = emptyList())
+
+data class OrderDto(
+    val id: String,
+    val listingId: String,
+    val batchId: String,
+    val projectId: String,
+    val projectName: String,
+    val vintage: String,
+    val registryName: String,
+    val quantityTonnes: String,
+    val total: AmountDto,
+    val status: String,
+    val mode: String,
+    val settlementReference: String? = null,
+    val createdAt: String,
+)
+
+data class OrdersResponse(val orders: List<OrderDto> = emptyList())
+
+data class TransferRequest(
+    val recipientEmail: String,
+    val quantityTonnes: String,
+    val stepUpCode: String,
+    val idempotencyKey: String,
+)
+
+data class TransferResultDto(
+    val id: String,
+    val batchId: String,
+    val recipientId: String,
+    val recipientEmail: String,
+    val quantityTonnes: String,
+    val status: String,
+    val transferredAt: String,
+)
 
 data class PurchaseRequest(
     val listingId: String,
@@ -1229,6 +1322,39 @@ interface BahariMrvApi {
 
     @GET("api/v1/marketplace/listings")
     suspend fun listings(): ListingsResponse
+
+    @GET("api/v1/projects/{id}/credit-batches")
+    suspend fun projectCreditBatches(@Path("id") projectId: String): CreditBatchesResponse
+
+    @POST("api/v1/projects/{id}/credit-batches")
+    suspend fun createCreditBatch(
+        @Path("id") projectId: String,
+        @Body request: CreateCreditBatchRequest,
+    ): CreditBatchDto
+
+    @GET("api/v1/projects/{id}/marketplace/listings")
+    suspend fun projectListings(@Path("id") projectId: String): ListingsResponse
+
+    @POST("api/v1/marketplace/listings")
+    suspend fun createListing(@Body request: CreateListingRequest): ListingDto
+
+    @PATCH("api/v1/marketplace/listings/{id}")
+    suspend fun updateListing(
+        @Path("id") listingId: String,
+        @Body request: UpdateListingRequest,
+    ): ListingDto
+
+    @GET("api/v1/marketplace/holdings")
+    suspend fun holdings(): HoldingsResponse
+
+    @GET("api/v1/marketplace/orders")
+    suspend fun orders(): OrdersResponse
+
+    @POST("api/v1/credit-batches/{id}/transfer")
+    suspend fun transferCredits(
+        @Path("id") creditBatchId: String,
+        @Body request: TransferRequest,
+    ): TransferResultDto
 
     @POST("api/v1/marketplace/purchases")
     suspend fun purchase(@Body request: PurchaseRequest): PurchaseResultDto

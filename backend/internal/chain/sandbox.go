@@ -173,6 +173,22 @@ func (s *Sandbox) IssueVerifierCap(_ context.Context, req IssueCapRequest) (CapR
 // LinkRoleObject is a no-op in sandbox mode.
 func (s *Sandbox) LinkRoleObject(_ context.Context, _, _ string) error { return nil }
 
+// IssueCarbonCredit returns a synthetic carbon credit object ID in sandbox mode.
+func (s *Sandbox) IssueCarbonCredit(_ context.Context, req CarbonCreditIssueRequest) (CarbonCreditResult, error) {
+	id := "sandbox-credit-" + req.ConservationRecordID[:min(12, len(req.ConservationRecordID))]
+	return CarbonCreditResult{ObjectID: id, TransactionRef: "sandbox-tx-" + id, Network: "sandbox"}, nil
+}
+
+// TransferCarbonCredit returns a synthetic transfer receipt in sandbox mode.
+func (s *Sandbox) TransferCarbonCredit(_ context.Context, req CarbonCreditTransferRequest) (CarbonCreditResult, error) {
+	return CarbonCreditResult{ObjectID: req.CreditObjectID, TransactionRef: "sandbox-tx-transfer-" + req.CreditObjectID[:min(12, len(req.CreditObjectID))], Network: "sandbox"}, nil
+}
+
+// RetireCarbonCredit returns a synthetic retirement receipt in sandbox mode.
+func (s *Sandbox) RetireCarbonCredit(_ context.Context, req CarbonCreditRetireRequest) (CarbonCreditResult, error) {
+	return CarbonCreditResult{ObjectID: req.CreditObjectID, TransactionRef: "sandbox-tx-retire-" + req.CreditObjectID[:min(12, len(req.CreditObjectID))], Network: "sandbox"}, nil
+}
+
 func min(a, b int) int {
 	if a < b {
 		return a

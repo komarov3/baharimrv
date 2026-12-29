@@ -57,6 +57,38 @@ type Adapter interface {
 	CreatePlantingRecord(ctx context.Context, req PlantingRecordRequest) (AnchorRecord, error)
 	AppendPlantingEntry(ctx context.Context, req PlantingEntryRequest) (LedgerResult, error)
 	RecordFulfillment(ctx context.Context, req FulfillmentRequest) (AnchorRecord, error)
+	// Carbon credit token operations (conservation_chain::carbon_credit)
+	IssueCarbonCredit(ctx context.Context, req CarbonCreditIssueRequest) (CarbonCreditResult, error)
+	TransferCarbonCredit(ctx context.Context, req CarbonCreditTransferRequest) (CarbonCreditResult, error)
+	RetireCarbonCredit(ctx context.Context, req CarbonCreditRetireRequest) (CarbonCreditResult, error)
+}
+
+type CarbonCreditIssueRequest struct {
+	Recipient            string `json:"recipient"`
+	ConservationRecordID string `json:"conservation_record_id"`
+	ActivityType         string `json:"activity_type"`
+	EarnerDID            string `json:"earner_did"`
+	KgCO2e               uint64 `json:"kg_co2e"`
+	VintageYear          uint64 `json:"vintage_year"`
+	ProvenanceAnchorID   string `json:"provenance_anchor_id,omitempty"`
+	ProvenanceTxDigest   string `json:"provenance_tx_digest,omitempty"`
+	Standard             string `json:"standard"`
+}
+
+type CarbonCreditTransferRequest struct {
+	CreditObjectID string `json:"credit_object_id"`
+	NewHolder      string `json:"new_holder"`
+}
+
+type CarbonCreditRetireRequest struct {
+	CreditObjectID string `json:"credit_object_id"`
+	Reason         string `json:"reason"`
+}
+
+type CarbonCreditResult struct {
+	ObjectID       string `json:"objectId"`
+	TransactionRef string `json:"transaction_reference"`
+	Network        string `json:"network"`
 }
 
 // ExplorerBase derives the public explorer root for the adapter's network. Sandbox

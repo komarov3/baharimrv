@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/baharilink/baharimrv/internal/httpx"
+	"github.com/baharilink/baharimrv/internal/market"
 	"github.com/baharilink/baharimrv/internal/models"
 	"github.com/google/uuid"
 	"github.com/gin-gonic/gin"
@@ -138,7 +139,8 @@ func (r *router) adminIntegrations(c *gin.Context) {
 			"registry":  r.config.RegistryMode,
 			"payment":   r.config.PaymentMode,
 		},
-		"serverTime": time.Now().UTC(),
+		"marketAdapters": r.market.AdapterStatuses(),
+		"serverTime":     time.Now().UTC(),
 	})
 }
 
@@ -290,9 +292,81 @@ func (r *router) adminCreditBatches(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
+func (r *router) adminReconcileBatch(c *gin.Context) {
+	var body struct {
+		Password           string `json:"password"`
+		RegistryIssuanceID string `json:"registryIssuanceId"`
+		SerialStart        string `json:"serialStart"`
+		SerialEnd          string `json:"serialEnd"`
+	}
+	if !httpx.BindJSON(c, &body) { return }
+	if !r.auth.CheckPassword(c.GetString("user_id"), body.Password) {
+		httpx.Error(c, http.StatusForbidden, "step_up_failed", "Recent password confirmation is required.")
+		return
+	}
+	batch, err := r.market.ReconcileCreditBatch(c.Param("id"), market.ReconcileBatchInput{
+		RegistryIssuanceID: body.RegistryIssuanceID,
+		SerialStart:        body.SerialStart,
+		SerialEnd:          body.SerialEnd,
+	})
+	if err != nil { fail(c, err); return }
+	batch = r.market.TryIssueOnChain(c.Request.Context(), batch)
+	c.JSON(http.StatusOK, batch)
+}
+
 func (r *router) adminListings(c *gin.Context) {
 	var items []models.MarketplaceListing
 	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil { fail(c, err); return }
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
+func (r *router) adminUpdateListing(c *gin.Context) {
+	var body struct {
+		Password      string `json:"password"`
+		ProductType   string `json:"productType"`
+		PricePerTonne string `json:"pricePerTonne"`
+		Currency      string `json:"currency"`
+		Status        string `json:"status"`
+	}
+	if !httpx.BindJSON(c, &body) { return }
+	if !r.auth.CheckPassword(c.GetString("user_id"), body.Password) {
+		httpx.Error(c, http.StatusForbidden, "step_up_failed", "Recent password confirmation is required.")
+		return
+	}
+	listing, err := r.market.UpdateListing(c.GetString("user_id"), c.Param("id"), true, market.UpdateListingInput{
+		ProductType:   body.ProductType,
+		PricePerTonne: body.PricePerTonne,
+		Currency:      body.Currency,
+		Status:        body.Status,
+	})
+	if err != nil { fail(c, err); return }
+	c.JSON(http.StatusOK, listing)
+}
+
+func (r *router) adminReconciliationCases(c *gin.Context) {
+	items, err := r.market.ReconciliationCases()
+	if err != nil { fail(c, err); return }
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
+func (r *router) adminResolveReconciliationCase(c *gin.Context) {
+	var body struct {
+		Password string `json:"password"`
+		Status   string `json:"status"`
+	}
+	if !httpx.BindJSON(c, &body) { return }
+	if !r.auth.CheckPassword(c.GetString("user_id"), body.Password) {
+		httpx.Error(c, http.StatusForbidden, "step_up_failed", "Recent password confirmation is required.")
+		return
+	}
+	record, err := r.market.ResolveReconciliationCase(c.Param("id"), body.Status)
+	if err != nil { fail(c, err); return }
+	c.JSON(http.StatusOK, record)
+}
+
+func (r *router) adminForwardOrders(c *gin.Context) {
+	items, err := r.market.ListAllForwardOrders()
+	if err != nil { fail(c, err); return }
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 

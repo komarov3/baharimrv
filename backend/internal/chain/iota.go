@@ -614,3 +614,76 @@ func (i *IOTA) LinkRoleObject(ctx context.Context, docObjectID string, roleObjec
 	var response map[string]any
 	return i.execute(ctx, payload, &response)
 }
+
+// IssueCarbonCredit calls the executor's issue_carbon_credit operation.
+func (i *IOTA) IssueCarbonCredit(ctx context.Context, req CarbonCreditIssueRequest) (CarbonCreditResult, error) {
+	if i.executorURL == "" || i.packageID == "" {
+		return CarbonCreditResult{}, fmt.Errorf("%w: executor or package not configured", ErrUnavailable)
+	}
+	payload := map[string]any{
+		"operation":              "issue_carbon_credit",
+		"package_id":             i.packageID,
+		"recipient":              req.Recipient,
+		"conservation_record_id": req.ConservationRecordID,
+		"activity_type":          req.ActivityType,
+		"earner_did":             req.EarnerDID,
+		"kg_co2e":                req.KgCO2e,
+		"vintage_year":           req.VintageYear,
+		"provenance_anchor_id":   req.ProvenanceAnchorID,
+		"provenance_tx_digest":   req.ProvenanceTxDigest,
+		"standard":               req.Standard,
+		"network":                "testnet",
+	}
+	var response struct {
+		ObjectID       string `json:"objectId"`
+		TransactionRef string `json:"transaction_reference"`
+	}
+	if err := i.execute(ctx, payload, &response); err != nil {
+		return CarbonCreditResult{}, fmt.Errorf("issue_carbon_credit: %w", err)
+	}
+	return CarbonCreditResult{ObjectID: response.ObjectID, TransactionRef: response.TransactionRef, Network: "testnet"}, nil
+}
+
+// TransferCarbonCredit calls the executor's transfer_carbon_credit operation.
+func (i *IOTA) TransferCarbonCredit(ctx context.Context, req CarbonCreditTransferRequest) (CarbonCreditResult, error) {
+	if i.executorURL == "" || i.packageID == "" {
+		return CarbonCreditResult{}, fmt.Errorf("%w: executor or package not configured", ErrUnavailable)
+	}
+	payload := map[string]any{
+		"operation":        "transfer_carbon_credit",
+		"package_id":       i.packageID,
+		"credit_object_id": req.CreditObjectID,
+		"new_holder":       req.NewHolder,
+		"network":          "testnet",
+	}
+	var response struct {
+		ObjectID       string `json:"objectId"`
+		TransactionRef string `json:"transaction_reference"`
+	}
+	if err := i.execute(ctx, payload, &response); err != nil {
+		return CarbonCreditResult{}, fmt.Errorf("transfer_carbon_credit: %w", err)
+	}
+	return CarbonCreditResult{ObjectID: response.ObjectID, TransactionRef: response.TransactionRef, Network: "testnet"}, nil
+}
+
+// RetireCarbonCredit calls the executor's retire_carbon_credit operation.
+func (i *IOTA) RetireCarbonCredit(ctx context.Context, req CarbonCreditRetireRequest) (CarbonCreditResult, error) {
+	if i.executorURL == "" || i.packageID == "" {
+		return CarbonCreditResult{}, fmt.Errorf("%w: executor or package not configured", ErrUnavailable)
+	}
+	payload := map[string]any{
+		"operation":        "retire_carbon_credit",
+		"package_id":       i.packageID,
+		"credit_object_id": req.CreditObjectID,
+		"reason":           req.Reason,
+		"network":          "testnet",
+	}
+	var response struct {
+		ObjectID       string `json:"objectId"`
+		TransactionRef string `json:"transaction_reference"`
+	}
+	if err := i.execute(ctx, payload, &response); err != nil {
+		return CarbonCreditResult{}, fmt.Errorf("retire_carbon_credit: %w", err)
+	}
+	return CarbonCreditResult{ObjectID: response.ObjectID, TransactionRef: response.TransactionRef, Network: "testnet"}, nil
+}

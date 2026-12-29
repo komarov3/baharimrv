@@ -29,9 +29,27 @@ export const api = {
   getCorrections: () => request<{ items: any[] }>('/admin/corrections'),
   getProvenanceEvents: () => request<{ items: any[] }>('/admin/provenance-events'),
   getCreditBatches: () => request<{ items: any[] }>('/admin/credit-batches'),
+  reconcileCreditBatch: (id: string, input: { password: string; registryIssuanceId?: string; serialStart?: string; serialEnd?: string }) =>
+    request<any>(`/admin/credit-batches/${encodeURIComponent(id)}/reconcile`, { method: 'POST', body: JSON.stringify(input) }),
   getListings: () => request<{ items: any[] }>('/admin/marketplace/listings'),
+  updateListing: (id: string, input: { password: string; status?: string; pricePerTonne?: string; currency?: string; productType?: string }) =>
+    request<any>(`/admin/marketplace/listings/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(input) }),
   getPurchases: () => request<{ items: any[] }>('/admin/marketplace/purchases'),
   getRetirements: () => request<{ items: any[] }>('/admin/retirements'),
+  getReconciliationCases: () => request<{ items: any[] }>('/admin/reconciliation-cases'),
+  resolveReconciliationCase: (id: string, status: 'open' | 'resolved', password: string) =>
+    request<any>(`/admin/reconciliation-cases/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status, password }) }),
+  getForwardOrders: () => request<{ items: any[] }>('/admin/forward-orders'),
+  fulfillForwardOrder: (id: string) =>
+    request<any>(`/marketplace/forward-orders/${encodeURIComponent(id)}/fulfill`, { method: 'POST', body: '{}' }),
+  downloadBatchCertificate: async (batchId: string): Promise<Blob> => {
+    const headers: Record<string, string> = {};
+    const t = token();
+    if (t) headers.Authorization = `Bearer ${t}`;
+    const res = await fetch(`${API_ROOT}/credit-batches/${encodeURIComponent(batchId)}/certificate`, { headers });
+    if (!res.ok) throw new Error(`Certificate download failed: ${res.status}`);
+    return res.blob();
+  },
   getFinancialImports: () => request<{ items: any[] }>('/admin/finance/imports'),
   getSatellitePasses: () => request<{ items: any[] }>('/admin/satellite/passes'),
   getSyncActions: () => request<{ items: any[] }>('/admin/sync-actions'),

@@ -305,7 +305,7 @@ export interface ActivitySummary {
 }
 
 // StepUpAction names the single gated operation a ticket may authorize.
-export type StepUpAction = 'verification_decision' | 'marketplace_purchase' | 'credit_retirement' | 'proof_generation';
+export type StepUpAction = 'verification_decision' | 'marketplace_purchase' | 'credit_retirement' | 'credit_transfer' | 'forward_reservation' | 'proof_generation';
 
 export interface VerificationRequest {
   id: string;
@@ -447,14 +447,110 @@ export interface ActivityProvenance {
 export interface MarketplaceListing {
   id: string;
   batchId: string;
+  projectId: string;
   projectName: string;
   vintage: string;
   productType: 'registry_issued' | 'forward';
+  status: 'draft' | 'active' | 'paused' | 'delisted';
   registry: { name: string; status: 'reconciled' | 'pending' | 'unavailable'; reference?: string };
   availableTonnes: string;
   coBenefits: string[];
   pricePerTonne: DecimalAmount;
   mode: IntegrationMode;
+}
+
+export interface CreditBatch {
+  id: string;
+  projectId: string;
+  activityId?: string;
+  registryIssuanceId: string;
+  registryName: string;
+  vintage: number;
+  serialStart: string;
+  serialEnd: string;
+  quantity: string;
+  availableQuantity: string;
+  status: string;
+  adapterMode: string;
+  certificateName?: string;
+  certificateSha256?: string;
+  chainCreditObjectId?: string;
+  chainTxRef?: string;
+  reconciledAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ForwardOrder {
+  id: string;
+  listingId: string;
+  batchId: string;
+  projectId: string;
+  buyerId: string;
+  quantity: string;
+  unitPrice: string;
+  grossAmount: string;
+  currency: string;
+  status: string;
+  paymentMode: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ResaleListing {
+  id: string;
+  batchId: string;
+  projectId: string;
+  projectName: string;
+  vintage: string;
+  registryName: string;
+  sellerId: string;
+  quantityTonnes: string;
+  availableTonnes: string;
+  pricePerTonne: DecimalAmount;
+  status: string;
+  mode: IntegrationMode;
+  createdAt: string;
+}
+
+export interface CreditHolding {
+  batchId: string;
+  projectId: string;
+  projectName: string;
+  registryName: string;
+  vintage: string;
+  serialStart: string;
+  serialEnd: string;
+  ownedTonnes: string;
+  adapterMode: string;
+  reconciled: boolean;
+}
+
+export interface MarketplaceOrder {
+  id: string;
+  listingId: string;
+  batchId: string;
+  projectId: string;
+  projectName: string;
+  vintage: string;
+  registryName: string;
+  quantityTonnes: string;
+  total: DecimalAmount;
+  status: string;
+  mode: IntegrationMode;
+  settlementReference?: string;
+  createdAt: string;
+}
+
+export interface TransferResult {
+  id: string;
+  batchId: string;
+  recipientId: string;
+  recipientEmail: string;
+  quantityTonnes: string;
+  status: string;
+  transferredAt: string;
 }
 
 export interface PurchaseResult {
