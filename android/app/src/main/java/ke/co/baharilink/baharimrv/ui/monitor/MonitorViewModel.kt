@@ -167,6 +167,11 @@ class MonitorViewModel @Inject constructor(
             try {
                 val result = projectRepository.loadCachedProjectsList()
                 _state.update { it.copy(availableProjects = result.value, projectsLoading = false) }
+                if (!result.fromCache && result.value.isNotEmpty()) {
+                    viewModelScope.launch {
+                        projectRepository.preCacheProjectReferences(result.value.map { it.id })
+                    }
+                }
                 noteReferenceIssue("projects", result.notice)
             } catch (cancelled: CancellationException) {
                 throw cancelled

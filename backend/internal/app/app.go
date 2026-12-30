@@ -5,8 +5,9 @@ package app
 
 import (
 	"errors"
-	"net/http"
 	"log/slog"
+	"net/http"
+	"os"
 	"time"
 
 	"github.com/baharilink/baharimrv/internal/api"
@@ -20,6 +21,7 @@ import (
 	"github.com/baharilink/baharimrv/internal/market"
 	"github.com/baharilink/baharimrv/internal/mrv"
 	"github.com/baharilink/baharimrv/internal/notifications"
+	"github.com/baharilink/baharimrv/internal/payments"
 	"github.com/baharilink/baharimrv/internal/proof"
 	"github.com/baharilink/baharimrv/internal/provenance"
 	"github.com/baharilink/baharimrv/internal/satellite"
@@ -37,6 +39,7 @@ type App struct {
 	DB        *gorm.DB
 	Evidence  *evidence.Store
 	Satellite *satellite.Service
+	Market    *market.Service
 }
 
 // Build wires every adapter, service and route from cfg. Chain, satellite,
@@ -90,6 +93,36 @@ func Build(cfg config.Config) (*App, error) {
 	marketplace := market.NewService(db, projects, anchors, stepUp, cfg.RegistryMode, cfg.PaymentMode)
 	marketplace.SetEvidenceStore(store)
 	marketplace.SetChainAdapter(adapter)
+	mpesaCertPEM := cfg.MpesaB2CCertPEM
+	if mpesaCertPEM == "" && cfg.MpesaB2CCertPath != "" {
+		if rawCert, readErr := os.ReadFile(cfg.MpesaB2CCertPath); readErr == nil {
+			mpesaCertPEM = string(rawCert)
+		}
+	}
+	marketplace.SetPaymentGateway(payments.NewService(payments.Config{
+		Mpesa: payments.MpesaConfig{
+			Environment: cfg.MpesaEnvironment, BaseURL: cfg.MpesaBaseURL,
+			ConsumerKey: cfg.MpesaConsumerKey, ConsumerSecret: cfg.MpesaConsumerSecret,
+			ShortCode: cfg.MpesaShortCode, PassKey: cfg.MpesaPassKey,
+			TransactionType: cfg.MpesaTransactionType, PartyB: cfg.MpesaPartyB,
+			CallbackURL:           cfg.MpesaSTKCallbackURL,
+			B2CShortCode:          cfg.MpesaB2CShortCode,
+			B2CInitiatorName:      cfg.MpesaB2CInitiatorName,
+			B2CSecurityCredential: cfg.MpesaB2CSecurityCredential,
+			B2CInitiatorPassword:  cfg.MpesaB2CInitiatorPassword,
+			B2CCertPEM:            mpesaCertPEM,
+			B2CCommandID:          cfg.MpesaB2CCommandID,
+			B2CResultURL:          cfg.MpesaB2CResultURL,
+			B2CTimeoutURL:         cfg.MpesaB2CTimeoutURL,
+		},
+		Stripe: payments.StripeConfig{
+			BaseURL: cfg.StripeBaseURL, SecretKey: cfg.StripeSecretKey,
+			PublishableKey: cfg.StripePublishableKey, WebhookSecret: cfg.StripeWebhookSecret,
+			CheckoutSuccessURL: cfg.StripeCheckoutSuccessURL, CheckoutCancelURL: cfg.StripeCheckoutCancelURL,
+			ConnectRefreshURL: cfg.StripeConnectRefreshURL, ConnectReturnURL: cfg.StripeConnectReturnURL,
+			DefaultConnectCountry: cfg.StripeConnectCountry,
+		},
+	}, nil, nil))
 	proofs := proof.NewService(db, projects, identities, anchors, imagery, store, cfg.RegistryMode, cfg.PublicBaseURL)
 	jahaziService := jahazi.NewService(db, cfg.JahaziWebhookURL, cfg.JahaziWebhookSecret, cfg.IOTAExplorerURL)
 	jahaziChain := jahazi.NewChainOps(db, adapter)
@@ -123,7 +156,7 @@ func Build(cfg config.Config) (*App, error) {
 			Jahazi:      jahaziService,
 			JahaziChain: jahaziChain,
 		}),
-		DB: db, Evidence: store, Satellite: imagery,
+		DB: db, Evidence: store, Satellite: imagery, Market: marketplace,
 	}, nil
 }
 

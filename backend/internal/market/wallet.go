@@ -263,7 +263,7 @@ func reconcileBatch(db *gorm.DB, batch models.CreditBatch) (ReconciliationIssue,
 			Detail: "Stored available quantity is unreadable."}, true
 	}
 	var purchases []models.Purchase
-	if err := db.Where("batch_id = ?", batch.ID).Find(&purchases).Error; err != nil {
+	if err := db.Where("batch_id = ? AND status IN ?", batch.ID, []string{"confirmed", "pending_payment"}).Find(&purchases).Error; err != nil {
 		return ReconciliationIssue{}, false
 	}
 	sold := decimal.Zero
@@ -287,7 +287,7 @@ func reconcileBatch(db *gorm.DB, batch models.CreditBatch) (ReconciliationIssue,
 func (s *Service) projectSales(projectID string) ([]models.Purchase, []models.RevenueAllocation, error) {
 	var purchases []models.Purchase
 	err := s.db.Joins("JOIN credit_batches ON credit_batches.id = purchases.batch_id").
-		Where("credit_batches.project_id = ?", projectID).Order("purchases.created_at desc").Find(&purchases).Error
+		Where("credit_batches.project_id = ? AND purchases.status = ?", projectID, "confirmed").Order("purchases.created_at desc").Find(&purchases).Error
 	if err != nil {
 		return nil, nil, err
 	}

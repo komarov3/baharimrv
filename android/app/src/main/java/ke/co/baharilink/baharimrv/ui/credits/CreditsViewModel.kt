@@ -20,6 +20,7 @@ import ke.co.baharilink.baharimrv.data.remote.CreditBatchDto
 import ke.co.baharilink.baharimrv.data.remote.HoldingDto
 import ke.co.baharilink.baharimrv.data.remote.ListingDto
 import ke.co.baharilink.baharimrv.data.remote.OrderDto
+import ke.co.baharilink.baharimrv.data.remote.PaymentOrderStatusDto
 import ke.co.baharilink.baharimrv.data.remote.ProjectRowDto
 import ke.co.baharilink.baharimrv.data.remote.PurchaseResultDto
 import ke.co.baharilink.baharimrv.data.remote.RetirementResultDto
@@ -57,6 +58,10 @@ data class CreditsUiState(
     val selectedListing: ListingDto? = null,
     val quantityTonnes: String = "",
     val password: String = "",
+    val paymentMethod: String = "mpesa",
+    val paymentPhone: String = "",
+    val paymentStatus: PaymentOrderStatusDto? = null,
+    val checkingPayment: Boolean = false,
     val retirementBatchId: String = "",
     val retirementQuantity: String = "",
     val retirementReason: String = "",
@@ -128,7 +133,14 @@ class CreditsViewModel @Inject constructor(
     fun update(transform: (CreditsUiState) -> CreditsUiState) = _state.update(transform)
 
     fun select(listing: ListingDto) = _state.update {
-        it.copy(selectedListing = listing, purchase = null, message = null, error = null)
+        it.copy(
+            selectedListing = listing,
+            purchase = null,
+            paymentStatus = null,
+            paymentMethod = if (listing.pricePerTonne.currency.equals("KES", ignoreCase = true)) "mpesa" else "stripe",
+            message = null,
+            error = null,
+        )
     }
 
     fun load() {
@@ -499,11 +511,55 @@ class CreditsViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(working = true, error = null, message = null) }
             try {
-                val result = repository.purchase(current.password, listing.id, current.quantityTonnes)
-                _state.update { it.copy(working = false, purchase = result, password = "") }
+                val method = current.paymentMethod.trim().lowercase().ifBlank { null }
+                val result = repository.purchase(
+                    password = current.password,
+                    listingId = listing.id,
+                    quantityTonnes = current.quantityTonnes,
+                    paymentMethod = method,
+                    phoneNumber = if (method == "mpesa") current.paymentPhone.ifBlank { null } else null,
+                )
+                _state.update { it.copy(working = false, purchase = result, paymentStatus = null, password = "") }
                 load()
             } catch (error: Exception) {
                 _state.update { it.copy(working = false, error = creditServerMessage(error)) }
+            }
+        }
+    }
+
+
+    /** Polls the server-side order status; credits are only treated as settled after a verified `paid` state. */
+    fun checkPaymentStatus() {
+        val orderId = _state.value.purchase?.paymentOrderId ?: return
+        if (_state.value.checkingPayment) return
+        viewModelScope.launch {
+            _state.update { it.copy(checkingPayment = true, error = null) }
+            try {
+                val order = repository.paymentOrder(orderId)
+                _state.update { current ->
+                    val updatedPurchase = current.purchase?.let { p ->
+                        when (order.status) {
+                            "paid" -> p.copy(
+                                status = order.outcome.ifBlank { "confirmed" },
+                                detail = "Payment verified${order.providerReceipt?.let { r -> " · receipt $r" } ?: ""}",
+                            )
+                            "failed", "expired" -> p.copy(
+                                status = "payment_failed",
+                                detail = order.failureReason ?: "Payment ${order.status}. Reserved credits were released.",
+                            )
+                            else -> p
+                        }
+                    }
+                    current.copy(
+                        checkingPayment = false,
+                        paymentStatus = order,
+                        purchase = updatedPurchase,
+                        message = if (order.status == "paid") "Payment verified · ${order.outcome.ifBlank { "confirmed" }}" else current.message,
+                    )
+                }
+                if (order.status == "paid") load()
+            } catch (error: Exception) {
+                _state.update { it.copy(checkingPayment = false, error = creditServerMessage(error)) }
             }
         }
     }

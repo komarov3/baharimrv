@@ -16,6 +16,8 @@ export function ProjectsPage() {
   const [conservationType, setConservationType] = useState('mangrove');
   const [name, setName] = useState('');
   const [communityGroup, setCommunityGroup] = useState('');
+  const [county, setCounty] = useState('');
+  const [region, setRegion] = useState('');
   const [species, setSpecies] = useState('');
   const [communityShare, setCommunityShare] = useState('6000');
   const [sites, setSites] = useState('');
@@ -64,6 +66,8 @@ export function ProjectsPage() {
       const input: ProjectPlanner = {
         name: name.trim(),
         methodologyId: methodologyId.trim(),
+        county: county.trim() || undefined,
+        region: region.trim() || undefined,
         conservationType: conservationType,
         communityGroup: communityGroup.trim(),
         species: species.trim(),
@@ -98,6 +102,8 @@ export function ProjectsPage() {
         <Panel title="Create a conservation project" description="The first plot and site are created with the project. Methodology selection is required by the backend.">
           <div className="field"><label htmlFor="project-name">Project name</label><input id="project-name" value={name} onChange={(event) => setName(event.target.value)} required /></div>
           <div className="field"><label htmlFor="community-group">Community group</label><input id="community-group" value={communityGroup} onChange={(event) => setCommunityGroup(event.target.value)} /></div>
+          <div className="field"><label htmlFor="project-county">County</label><input id="project-county" value={county} onChange={(event) => setCounty(event.target.value)} placeholder="e.g. Kilifi" /></div>
+          <div className="field"><label htmlFor="project-region">Region / country</label><input id="project-region" value={region} onChange={(event) => setRegion(event.target.value)} placeholder="e.g. Coast, Kenya" /></div>
           <div className="field"><label htmlFor="conservation-type">Type of conservation</label><select id="conservation-type" value={conservationType} onChange={(event) => setConservationType(event.target.value)}><option value="mangrove">Mangrove</option><option value="seagrass">Seagrass</option><option value="reef">Coral reef</option></select></div>
           <div className="field"><label htmlFor="species">Species</label><select id="species" value={species} onChange={(event) => setSpecies(event.target.value)}>{(speciesOptions[conservationType] ?? []).map((option) => <option key={option} value={option}>{option}</option>)}</select></div>
           <div className="field"><label htmlFor="community-share">Community share (basis points)</label><input id="community-share" value={communityShare} onChange={(event) => setCommunityShare(event.target.value)} /></div>
@@ -122,7 +128,7 @@ export function ProjectsPage() {
         <Panel title="Authorized projects">
           <ul>{table.rows.map((row) => (
             <li key={row.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', padding: '6px 0' }}>
-              <span>{row.name} · {row.communityGroup || 'Community group not recorded'}</span>
+              <span>{row.name} · {row.communityGroup || 'Community group not recorded'}{row.county ? ` · ${row.county}` : ''}</span>
               <Link to={`/app/credits?tab=sell&projectId=${encodeURIComponent(row.id)}`}>Manage credits</Link>
             </li>
           ))}</ul>

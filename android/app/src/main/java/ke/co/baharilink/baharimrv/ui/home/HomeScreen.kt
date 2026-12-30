@@ -216,7 +216,6 @@ private fun ProjectRow(row: ProjectRowDto, onSelect: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.verificationState?.let { StatusChip(it, tone = stateTone(it)) }
                 if (row.proofAvailable) StatusChip("Proof available", tone = ChipTone.POSITIVE)
-                if (row.sandboxDemo) StatusChip("Sandbox", tone = ChipTone.WARNING)
             }
             row.integrationNote?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }

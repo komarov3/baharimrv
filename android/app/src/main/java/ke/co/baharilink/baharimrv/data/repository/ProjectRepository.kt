@@ -47,6 +47,7 @@ private const val ACTION_VERIFICATION_DECISION = "verification_decision"
 private const val ACTION_PURCHASE = "marketplace_purchase"
 private const val ACTION_RETIREMENT = "credit_retirement"
 private const val ACTION_TRANSFER = "credit_transfer"
+private const val ACTION_WITHDRAWAL = "withdrawal_payout"
 
 @Singleton
 class ProjectRepository @Inject constructor(
@@ -102,10 +103,14 @@ class ProjectRepository @Inject constructor(
         communityShareBasisPoints: Int,
         sites: List<String>,
         plots: List<CreatePlotRequestDto>,
+        county: String? = null,
+        region: String? = null,
     ) = api.createProject(
         CreateProjectRequest(
             name = name.trim().ifBlank { error("Project name is required") },
             methodologyId = methodologyId.ifBlank { error("Methodology is required") },
+            county = county?.trim()?.ifBlank { null },
+            region = region?.trim()?.ifBlank { null },
             communityGroup = communityGroup.trim().ifBlank { null },
             species = species.trim().ifBlank { null },
             conservationType = conservationType.trim().ifBlank { null },
@@ -215,11 +220,50 @@ class ProjectRepository @Inject constructor(
 
     suspend fun downloadProof(proofId: String, format: String) = api.downloadProof(proofId, requireFormat(format))
 
-    suspend fun purchase(password: String, listingId: String, quantityTonnes: String) = api.purchase(
+    suspend fun purchase(
+        password: String,
+        listingId: String,
+        quantityTonnes: String,
+        paymentMethod: String? = null,
+        phoneNumber: String? = null,
+    ) = api.purchase(
         PurchaseRequest(
             listingId = listingId.ifBlank { error("Select a listing first") },
             quantityTonnes = requirePositiveDecimal(quantityTonnes),
             stepUpCode = stepUpCode(password, ACTION_PURCHASE),
+            idempotencyKey = newKey(),
+            paymentMethod = paymentMethod?.trim()?.lowercase()?.ifBlank { null },
+            phoneNumber = phoneNumber?.trim()?.ifBlank { null },
+        ),
+    )
+
+    suspend fun paymentOrder(orderId: String) = api.paymentOrder(orderId)
+
+    suspend fun projectPayouts(projectId: String) = api.projectPayouts(projectId)
+
+    suspend fun projectWithdrawals(projectId: String) = api.projectWithdrawals(projectId).items
+
+    suspend fun updatePayoutAccount(mpesaPhone: String) =
+        api.updatePayoutAccount(ke.co.baharilink.baharimrv.data.remote.UpdatePayoutAccountRequest(mpesaPhone.trim()))
+
+    suspend fun startStripeOnboarding(country: String? = null) =
+        api.startStripeOnboarding(ke.co.baharilink.baharimrv.data.remote.StripeOnboardRequest(country))
+
+    suspend fun requestWithdrawal(
+        password: String,
+        projectId: String,
+        amount: String,
+        currency: String,
+        rail: String,
+        phoneNumber: String? = null,
+    ) = api.requestWithdrawal(
+        projectId.ifBlank { error("Project ID is required") },
+        ke.co.baharilink.baharimrv.data.remote.CreateWithdrawalRequest(
+            amount = requirePositiveDecimal(amount),
+            currency = currency.trim().uppercase().ifBlank { error("Select a currency") },
+            rail = rail.trim().lowercase().ifBlank { error("Select a withdrawal method") },
+            phoneNumber = phoneNumber?.trim()?.ifBlank { null },
+            stepUpCode = stepUpCode(password, ACTION_WITHDRAWAL),
             idempotencyKey = newKey(),
         ),
     )
@@ -305,6 +349,20 @@ class ProjectRepository @Inject constructor(
             emptyValue = emptyList(),
             fetch = { api.dashboard(projectId).plots },
         )
+
+    /** Warms plot and activity caches for every project the user can access while online. */
+    suspend fun preCacheProjectReferences(projectIds: List<String>) {
+        for (id in projectIds.map { it.trim() }.distinct().filter { it.isNotEmpty() }) {
+            try {
+                loadCachedPlots(id)
+                loadCachedActivitiesList(id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Per-project cache warm failures must not abort remaining projects.
+            }
+        }
+    }
 
     suspend fun loadCachedActivitiesList(projectId: String): CachedReference<List<ProjectActivityDto>> {
         val result = loadCachedReference(

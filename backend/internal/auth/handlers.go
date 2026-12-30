@@ -26,6 +26,8 @@ type registerRequest struct {
 	DisplayName string `json:"displayName"`
 	Phone       string `json:"phone"`
 	Role        string `json:"role"`
+	County      string `json:"county"`
+	Region      string `json:"region"`
 }
 
 func (h *Handler) Register(c *gin.Context) {
@@ -33,7 +35,7 @@ func (h *Handler) Register(c *gin.Context) {
 	if !httpx.BindJSON(c, &request) {
 		return
 	}
-	result, err := h.service.Register(c.Request.Context(), request.Email, request.Password, request.DisplayName, request.Phone, request.Role)
+	result, err := h.service.Register(c.Request.Context(), request.Email, request.Password, request.DisplayName, request.Phone, request.Role, RegionInfo{County: request.County, Region: request.Region})
 	if errors.Is(err, identity.ErrProvisioning) {
 		c.JSON(http.StatusAccepted, gin.H{
 			"user": result.User, "identity": result.Identity,
@@ -122,6 +124,47 @@ func (h *Handler) Logout(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+func (h *Handler) UpdateMe(c *gin.Context) {
+	var body struct {
+		County *string `json:"county"`
+		Region *string `json:"region"`
+		Phone  *string `json:"phone"`
+	}
+	if !httpx.BindJSON(c, &body) {
+		return
+	}
+	updates := map[string]any{"updated_at": h.service.now().UTC()}
+	if body.County != nil {
+		v := strings.TrimSpace(*body.County)
+		if len(v) > 120 {
+			httpx.Error(c, http.StatusUnprocessableEntity, "invalid_profile", "County must be at most 120 characters.")
+			return
+		}
+		updates["county"] = v
+	}
+	if body.Region != nil {
+		v := strings.TrimSpace(*body.Region)
+		if len(v) > 120 {
+			httpx.Error(c, http.StatusUnprocessableEntity, "invalid_profile", "Region must be at most 120 characters.")
+			return
+		}
+		updates["region"] = v
+	}
+	if body.Phone != nil {
+		updates["phone"] = strings.TrimSpace(*body.Phone)
+	}
+	if err := h.service.db.Model(&models.User{}).Where("id = ?", c.GetString("user_id")).Updates(updates).Error; err != nil {
+		httpx.Error(c, http.StatusInternalServerError, "profile_update_failed", "Profile could not be updated.")
+		return
+	}
+	var user models.User
+	if err := h.service.db.Where("id = ?", c.GetString("user_id")).First(&user).Error; err != nil {
+		httpx.Error(c, http.StatusInternalServerError, "profile_update_failed", "Profile could not be loaded.")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"user": user})
 }
 
 func (h *Handler) Me(c *gin.Context) {

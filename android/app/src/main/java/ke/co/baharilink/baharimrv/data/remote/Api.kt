@@ -11,6 +11,7 @@ import retrofit2.http.GET
 import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -53,6 +54,8 @@ data class RegisterRequest(
     val displayName: String,
     val phone: String? = null,
     val role: String,
+    val county: String? = null,
+    val region: String? = null,
 )
 
 data class AuthUserDto(
@@ -62,6 +65,8 @@ data class AuthUserDto(
     val phone: String? = null,
     val role: String,
     val status: String,
+    val county: String? = null,
+    val region: String? = null,
 )
 
 /** Mirrors the server's identity provision record; `state` drives every custody label. */
@@ -133,6 +138,8 @@ data class ProjectRowDto(
     val verificationState: String? = null,
     val proofAvailable: Boolean = false,
     val sandboxDemo: Boolean = false,
+    val county: String? = null,
+    val region: String? = null,
     val managerName: String? = null,
     val integrationNote: String? = null,
 )
@@ -152,6 +159,8 @@ data class ProjectHeaderDto(
     val methodology: String? = null,
     val methodologyId: String? = null,
     val methodologyPeriod: String? = null,
+    val county: String? = null,
+    val region: String? = null,
     val status: String? = null,
     val communityShareBasisPoints: Int? = null,
     val boundary: GeoPolygonDto? = null,
@@ -251,6 +260,8 @@ data class CreateActivityRequestDto(
 data class CreateProjectRequest(
     val name: String,
     val methodologyId: String,
+    val county: String? = null,
+    val region: String? = null,
     val communityGroup: String? = null,
     val species: String? = null,
     val conservationType: String? = null,
@@ -272,6 +283,8 @@ data class CreateProjectResponse(
  */
 data class UpdateProjectRequest(
     val name: String,
+    val county: String? = null,
+    val region: String? = null,
     val communityGroup: String? = null,
     val species: String? = null,
     val conservationType: String? = null,
@@ -284,6 +297,9 @@ data class ProjectDetailDto(
     val id: String,
     val name: String = "",
     val status: String = "",
+    val county: String? = null,
+    val region: String? = null,
+    val sandboxDemo: Boolean = false,
     val communityGroup: String? = null,
     val species: String? = null,
     val conservationType: String? = null,
@@ -335,6 +351,80 @@ data class WalletDto(
     val revenueRule: RevenueRuleDto? = null,
     val entries: List<WalletEntryDto> = emptyList(),
     val lastImportedAt: String? = null,
+)
+
+data class PayoutAccountDto(
+    val mpesaPhone: String? = null,
+    val stripeAccountId: String? = null,
+    val stripeDetailsSubmitted: Boolean = false,
+    val stripePayoutsEnabled: Boolean = false,
+)
+
+data class PayoutBalanceDto(
+    val currency: String,
+    val earned: AmountDto,
+    val heldOrWithdrawn: AmountDto,
+    val available: AmountDto,
+)
+
+data class PaymentCapabilitiesDto(
+    val mpesaSTK: Boolean = false,
+    val mpesaB2C: Boolean = false,
+    val stripeCharges: Boolean = false,
+    val stripeConnect: Boolean = false,
+)
+
+data class ProjectPayoutsDto(
+    val balances: List<PayoutBalanceDto> = emptyList(),
+    val account: PayoutAccountDto = PayoutAccountDto(),
+    val capabilities: PaymentCapabilitiesDto = PaymentCapabilitiesDto(),
+    val paymentMode: String = "",
+)
+
+data class UpdatePayoutAccountRequest(val mpesaPhone: String)
+
+data class StripeOnboardRequest(val country: String? = null)
+
+data class StripeOnboardResponse(val url: String, val account: PayoutAccountDto)
+
+data class WithdrawalDto(
+    val id: String,
+    val rail: String,
+    val currency: String,
+    val amount: String,
+    val status: String,
+    val phoneNumber: String? = null,
+    val destinationRef: String? = null,
+    val providerReference: String? = null,
+    val providerReceipt: String? = null,
+    val failureReason: String? = null,
+    val completedAt: String? = null,
+    val createdAt: String = "",
+)
+
+data class WithdrawalsResponse(val items: List<WithdrawalDto> = emptyList())
+
+data class CreateWithdrawalRequest(
+    val amount: String,
+    val currency: String,
+    val rail: String,
+    val phoneNumber: String? = null,
+    val stepUpCode: String,
+    val idempotencyKey: String,
+)
+
+data class PaymentOrderStatusDto(
+    val id: String,
+    val kind: String = "primary",
+    val status: String,
+    val outcome: String = "",
+    val rail: String = "",
+    val amount: AmountDto,
+    val quantityTonnes: String = "",
+    val checkoutUrl: String? = null,
+    val providerReceipt: String? = null,
+    val failureReason: String? = null,
+    val paidAt: String? = null,
 )
 
 data class ReconciliationIssueDto(
@@ -670,6 +760,8 @@ data class PurchaseRequest(
     val quantityTonnes: String,
     val stepUpCode: String,
     val idempotencyKey: String,
+    val paymentMethod: String? = null,
+    val phoneNumber: String? = null,
 )
 
 data class PurchaseResultDto(
@@ -682,6 +774,9 @@ data class PurchaseResultDto(
     val mode: String,
     val custodyReference: String? = null,
     val settlementReference: String? = null,
+    val paymentProvider: String? = null,
+    val paymentOrderId: String? = null,
+    val checkoutUrl: String? = null,
     val detail: String? = null,
 )
 
@@ -1033,6 +1128,11 @@ data class MonitoringRecordViewDto(
     val signed: Boolean = false,
     val lowAccuracy: Boolean = false,
     val coordinateSource: String = "unrecorded",
+    val coordinateFlagLevel: String? = null,
+    val plotContainment: String? = null,
+    val plotContainmentBasis: String? = null,
+    val distanceOutsideMeters: Double? = null,
+    val coordinateFlagLabel: String? = null,
     val clientId: String? = null,
     val contentCommitment: String? = null,
     val syncStatus: String? = null,
@@ -1282,6 +1382,30 @@ interface BahariMrvApi {
 
     @GET("api/v1/projects/{id}/wallet")
     suspend fun wallet(@Path("id") projectId: String): WalletDto
+
+    @GET("api/v1/projects/{id}/payouts")
+    suspend fun projectPayouts(@Path("id") projectId: String): ProjectPayoutsDto
+
+    @GET("api/v1/projects/{id}/withdrawals")
+    suspend fun projectWithdrawals(@Path("id") projectId: String): WithdrawalsResponse
+
+    @POST("api/v1/projects/{id}/withdrawals")
+    suspend fun requestWithdrawal(
+        @Path("id") projectId: String,
+        @Body request: CreateWithdrawalRequest,
+    ): WithdrawalDto
+
+    @GET("api/v1/payouts/account")
+    suspend fun payoutAccount(@Query("refresh") refresh: Boolean = false): PayoutAccountDto
+
+    @PUT("api/v1/payouts/account")
+    suspend fun updatePayoutAccount(@Body request: UpdatePayoutAccountRequest): PayoutAccountDto
+
+    @POST("api/v1/payouts/stripe/onboard")
+    suspend fun startStripeOnboarding(@Body request: StripeOnboardRequest): StripeOnboardResponse
+
+    @GET("api/v1/marketplace/payments/{id}")
+    suspend fun paymentOrder(@Path("id") id: String): PaymentOrderStatusDto
 
     @GET("api/v1/projects/{id}/reconciliation")
     suspend fun reconciliation(@Path("id") projectId: String): ReconciliationDto

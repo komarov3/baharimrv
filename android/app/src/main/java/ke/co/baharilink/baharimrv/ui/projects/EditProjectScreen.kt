@@ -99,6 +99,8 @@ fun EditProjectScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var name by remember { mutableStateOf<String?>(null) }
     var communityGroup by remember { mutableStateOf<String?>(null) }
+    var county by remember { mutableStateOf<String?>(null) }
+    var region by remember { mutableStateOf<String?>(null) }
     var species by remember { mutableStateOf<String?>(null) }
     var conservationType by remember { mutableStateOf<String?>(null) }
     var shareBps by remember { mutableStateOf<String?>(null) }
@@ -128,6 +130,8 @@ fun EditProjectScreen(
                 if (name == null) {
                     name = project.name
                     communityGroup = project.communityGroup ?: ""
+                    county = project.county ?: ""
+                    region = project.region ?: ""
                     species = project.species ?: ""
                     conservationType = project.conservationType ?: ""
                     shareBps = (project.communityShareBasisPoints ?: 0).toString()
@@ -153,6 +157,8 @@ fun EditProjectScreen(
                     )
                     OutlinedTextField(value = name ?: "", onValueChange = { name = it }, label = { Text("Project name") }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = communityGroup ?: "", onValueChange = { communityGroup = it }, label = { Text("Community group") }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = county ?: "", onValueChange = { county = it }, label = { Text("County") }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = region ?: "", onValueChange = { region = it }, label = { Text("Region / country") }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = species ?: "", onValueChange = { species = it }, label = { Text("Species") }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = conservationType ?: "", onValueChange = { conservationType = it }, label = { Text("Conservation type") }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = shareBps ?: "", onValueChange = { shareBps = it }, label = { Text("Community share (basis points)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
@@ -225,6 +231,8 @@ fun EditProjectScreen(
                             UpdateProjectRequest(
                                 name = currentName,
                                 communityGroup = communityGroup?.trim(),
+                                county = county?.trim(),
+                                region = region?.trim(),
                                 species = species?.trim(),
                                 conservationType = conservationType?.trim(),
                                 communityShareBasisPoints = share,

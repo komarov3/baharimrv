@@ -56,16 +56,16 @@ type UpdateListingInput struct {
 }
 
 type Holding struct {
-	BatchID           string `json:"batchId"`
-	ProjectID         string `json:"projectId"`
-	ProjectName       string `json:"projectName"`
-	RegistryName      string `json:"registryName"`
-	Vintage           string `json:"vintage"`
-	SerialStart       string `json:"serialStart"`
-	SerialEnd         string `json:"serialEnd"`
-	OwnedTonnes       string `json:"ownedTonnes"`
-	AdapterMode       string `json:"adapterMode"`
-	Reconciled        bool   `json:"reconciled"`
+	BatchID      string `json:"batchId"`
+	ProjectID    string `json:"projectId"`
+	ProjectName  string `json:"projectName"`
+	RegistryName string `json:"registryName"`
+	Vintage      string `json:"vintage"`
+	SerialStart  string `json:"serialStart"`
+	SerialEnd    string `json:"serialEnd"`
+	OwnedTonnes  string `json:"ownedTonnes"`
+	AdapterMode  string `json:"adapterMode"`
+	Reconciled   bool   `json:"reconciled"`
 }
 
 type OrderView struct {
@@ -92,13 +92,17 @@ type TransferInput struct {
 }
 
 type TransferResult struct {
-	ID             string    `json:"id"`
-	BatchID        string    `json:"batchId"`
-	RecipientID    string    `json:"recipientId"`
-	RecipientEmail string    `json:"recipientEmail"`
-	QuantityTonnes string    `json:"quantityTonnes"`
-	Status         string    `json:"status"`
-	TransferredAt  time.Time `json:"transferredAt"`
+	ID              string    `json:"id"`
+	BatchID         string    `json:"batchId"`
+	RecipientID     string    `json:"recipientId"`
+	RecipientEmail  string    `json:"recipientEmail"`
+	QuantityTonnes  string    `json:"quantityTonnes"`
+	Status          string    `json:"status"`
+	TransferredAt   time.Time `json:"transferredAt"`
+	PaymentOrderID  string    `json:"paymentOrderId,omitempty"`
+	CheckoutURL     string    `json:"checkoutUrl,omitempty"`
+	PaymentProvider string    `json:"paymentProvider,omitempty"`
+	Detail          string    `json:"detail,omitempty"`
 }
 
 // FilteredListings returns active marketplace listings narrowed by optional query filters.

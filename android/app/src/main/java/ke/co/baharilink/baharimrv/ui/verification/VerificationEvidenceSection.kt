@@ -57,6 +57,9 @@ import ke.co.baharilink.baharimrv.domain.openSharedFile
 import ke.co.baharilink.baharimrv.domain.shareSharedFile
 import ke.co.baharilink.baharimrv.domain.survivalPercentLabel
 import ke.co.baharilink.baharimrv.ui.components.ChipTone
+import ke.co.baharilink.baharimrv.domain.COORDINATE_FLAG_CAUTION
+import ke.co.baharilink.baharimrv.domain.COORDINATE_FLAG_OK
+import ke.co.baharilink.baharimrv.domain.plotCoordinateFlagChipLabelForParts
 import ke.co.baharilink.baharimrv.ui.components.EmptyState
 import ke.co.baharilink.baharimrv.ui.components.KeyValue
 import ke.co.baharilink.baharimrv.ui.components.LedgerCard
@@ -353,6 +356,21 @@ private fun MonitoringRecordCard(
             verificationCoordinateSourceLabel(record.coordinateSource),
             valueColor = if (coordinateSourceIsSatellite(record.coordinateSource)) Color.Unspecified else MaterialTheme.colorScheme.tertiary,
         )
+        record.coordinateFlagLabel?.takeIf { it.isNotBlank() }?.let { flagLabel ->
+            val flagTone = when (record.coordinateFlagLevel) {
+                COORDINATE_FLAG_OK -> ChipTone.POSITIVE
+                COORDINATE_FLAG_CAUTION -> ChipTone.WARNING
+                "warning" -> ChipTone.ERROR
+                else -> ChipTone.NEUTRAL
+            }
+            Row(modifier = Modifier.padding(top = 4.dp)) {
+                StatusChip(
+                    plotCoordinateFlagChipLabelForParts(record.plotContainment, record.plotContainmentBasis),
+                    tone = flagTone,
+                )
+            }
+            Text(flagLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
 
         record.observations?.takeIf { it.isNotBlank() }?.let { observations ->
             Text("Observations", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

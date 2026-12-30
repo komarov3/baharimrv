@@ -410,6 +410,22 @@ private fun RegisterForm(state: AuthUiState, viewModel: AuthViewModel) {
             
             EmailField(state, viewModel)
             PhoneField(state, viewModel)
+            OutlinedTextField(
+                value = state.county,
+                onValueChange = { value -> viewModel.update { it.copy(county = value) } },
+                label = { Text("County (optional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+            )
+            OutlinedTextField(
+                value = state.region,
+                onValueChange = { value -> viewModel.update { it.copy(region = value) } },
+                label = { Text("Region / country (optional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+            )
             PasswordField(state, viewModel)
             
             // Role selection

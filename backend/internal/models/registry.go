@@ -10,6 +10,7 @@ func All() []any {
 		&SyncAction{}, &AuditEvent{}, &ProofDocument{}, &CreditBatch{}, &MarketplaceListing{},
 		&ForwardOrder{}, &ResaleListing{},
 		&Purchase{}, &CustodyEvent{}, &RevenueAllocation{}, &Retirement{}, &ReconciliationCase{},
+		&PaymentOrder{}, &PaymentAccount{}, &Withdrawal{}, &PaymentWebhookEvent{},
 		&SatellitePass{}, &FinancialImport{}, &ProjectDocument{}, &StepUpToken{},
 		&ProjectNdviSummary{}, &SatelliteRefreshJob{}, &ActivityNdviRequest{},
 		&SystemConfig{}, &Alert{}, &Incident{}, &AdminNote{}, &ExportJob{}, &SavedView{},

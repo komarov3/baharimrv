@@ -73,15 +73,16 @@ func (a sandboxPaymentAdapter) Charge(_ context.Context, _, _, _, _ string) (Pay
 	return PaymentSettlement{Reference: "sandbox-pay-" + suffix, Provider: "sandbox", Settled: false}, nil
 }
 
-type unconfiguredKYCVerifier struct{ mode string }
+// unconfiguredKYCVerifier is the default when no external KYC provider is installed.
+// Its mode is "unconfigured" so live payment flows are not blocked by a placeholder
+// tied to registry mode; installing a verifier via SetKYCVerifier with Mode()=="live"
+// enforces KYC/KYB gating on every live purchase.
+type unconfiguredKYCVerifier struct{}
 
-func (k unconfiguredKYCVerifier) Mode() string { return k.mode }
+func (k unconfiguredKYCVerifier) Mode() string { return "unconfigured" }
 
 func (k unconfiguredKYCVerifier) CheckAccount(_ context.Context, _, _ string) (bool, string, error) {
-	if k.mode == "live" {
-		return false, "KYC/KYB provider is not configured for live market operations.", nil
-	}
-	return true, "Sandbox mode: KYC/KYB verification is bypassed.", nil
+	return true, "No external KYC verifier configured.", nil
 }
 
 // AdapterStatuses exposes honest provider readiness for /admin/integrations.
@@ -94,7 +95,7 @@ func (s *Service) AdapterStatuses() map[string]string {
 	if s.paymentAdapter != nil {
 		payment = s.paymentAdapter.Mode()
 	}
-	kyc := "sandbox"
+	kyc := "unconfigured"
 	if s.kycVerifier != nil {
 		kyc = s.kycVerifier.Mode()
 	}

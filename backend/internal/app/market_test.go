@@ -21,7 +21,7 @@ func newLiveMarketFixture(t *testing.T) *fixture {
 	for i := range kek {
 		kek[i] = byte(i + 1)
 	}
-	built, err := app.Build(config.Config{
+	cfg := config.Config{
 		Environment:         "development",
 		Port:                "0",
 		DatabaseURL:         fmt.Sprintf("file:%s?_busy_timeout=5000&_journal_mode=WAL", filepath.Join(dir, "live-market.db")),
@@ -41,11 +41,14 @@ func newLiveMarketFixture(t *testing.T) *fixture {
 		AuthRatePerMinute:   10000,
 		PublicRatePerMinute: 10000,
 		MaxRequestBytes:     4 * 1024 * 1024,
-	})
+	}
+	emu := startProviderEmulators(t)
+	emu.applyConfig(&cfg)
+	built, err := app.Build(cfg)
 	if err != nil {
 		t.Fatalf("build live market app: %v", err)
 	}
-	f := &fixture{t: t, app: built}
+	f := &fixture{t: t, app: built, emu: emu}
 	methodology := models.Methodology{
 		ID: uuid.NewString(), Code: "LIVE-MANGROVE", Name: "Live test methodology", Version: "1.0",
 		RequiredEvidence: "Verified plot", Estimation: datatypes.JSON(`{"tonnes_co2_per_tree":"0.006250","period_years":1}`),
@@ -61,7 +64,7 @@ func newLiveMarketFixture(t *testing.T) *fixture {
 func TestMarketplaceEndToEndSupplyAndPortfolioFlow(t *testing.T) {
 	f := newLiveMarketFixture(t)
 	w := f.completed()
-	admin := f.register(models.RoleAdmin, "admin")
+	admin := f.registerAdmin("admin")
 	buyer1 := f.register(models.RoleBuyer, "buyer1")
 	buyer2 := f.register(models.RoleBuyer, "buyer2")
 
@@ -127,17 +130,30 @@ func TestMarketplaceEndToEndSupplyAndPortfolioFlow(t *testing.T) {
 		t.Fatalf("expected 1 filtered listing, got %d", len(filtered.list("listings")))
 	}
 
-	// Buyer 1 purchases 10 tonnes.
+	// Buyer 1 initiates a live card purchase: no holdings exist until payment settles.
 	buyCode := f.stepUp(buyer1.token, "marketplace_purchase")
 	purchase := f.must(http.MethodPost, "/api/v1/marketplace/purchases", buyer1.token, map[string]any{
 		"listingId": listingID, "quantityTonnes": "10.000000",
-		"stepUpCode": buyCode, "idempotencyKey": uuid.NewString(),
+		"stepUpCode": buyCode, "idempotencyKey": uuid.NewString(), "paymentMethod": "stripe",
 	}, http.StatusOK)
-	if purchase.str("status") != "confirmed" {
-		t.Fatalf("expected confirmed purchase, got %s", purchase.str("status"))
+	if purchase.str("status") != "pending_payment" {
+		t.Fatalf("expected pending_payment purchase, got %s (%s)", purchase.str("status"), purchase.raw)
+	}
+	if purchase.str("paymentOrderId") == "" || purchase.str("checkoutUrl") == "" {
+		t.Fatalf("expected payment order and checkout URL, got %s", purchase.raw)
+	}
+	preHoldings := f.must(http.MethodGet, "/api/v1/marketplace/holdings", buyer1.token, nil, http.StatusOK)
+	if len(preHoldings.list("holdings")) != 0 {
+		t.Fatalf("expected zero holdings before payment settlement, got %s", preHoldings.raw)
+	}
+	f.emu.completeStripeForOrder(purchase.str("paymentOrderId"))
+	f.postSignedStripeEvent("checkout.session.completed", purchase.str("paymentOrderId"), http.StatusOK)
+	paidStatus := f.must(http.MethodGet, "/api/v1/marketplace/payments/"+purchase.str("paymentOrderId"), buyer1.token, nil, http.StatusOK)
+	if paidStatus.str("status") != "paid" || paidStatus.str("outcome") != "confirmed" {
+		t.Fatalf("expected paid payment order after webhook, got %s", paidStatus.raw)
 	}
 
-	// Holdings and orders reflect the purchase.
+	// Holdings and orders reflect the confirmed purchase.
 	orders := f.must(http.MethodGet, "/api/v1/marketplace/orders", buyer1.token, nil, http.StatusOK)
 	if len(orders.list("orders")) != 1 {
 		t.Fatalf("expected 1 order, got %d", len(orders.list("orders")))
@@ -192,9 +208,19 @@ func TestMarketplaceEndToEndSupplyAndPortfolioFlow(t *testing.T) {
 	}
 	// Buyer2 buys 2 tonnes from buyer1's resale listing.
 	rBuyCode := f.stepUp(buyer2.token, "marketplace_purchase")
-	f.must(http.MethodPost, "/api/v1/marketplace/resales/"+resaleID+"/purchases", buyer2.token, map[string]any{
-		"quantityTonnes": "2.000000", "stepUpCode": rBuyCode, "idempotencyKey": uuid.NewString(),
+	rBuy := f.must(http.MethodPost, "/api/v1/marketplace/resales/"+resaleID+"/purchases", buyer2.token, map[string]any{
+		"quantityTonnes": "2.000000", "stepUpCode": rBuyCode, "idempotencyKey": uuid.NewString(), "paymentMethod": "stripe",
 	}, http.StatusOK)
+	if rBuy.str("status") != "pending_payment" {
+		t.Fatalf("expected pending_payment resale order, got %s", rBuy.raw)
+	}
+	rOrderID := rBuy.str("paymentOrderId")
+	f.emu.completeStripeForOrder(rOrderID)
+	f.postSignedStripeEvent("checkout.session.completed", rOrderID, http.StatusOK)
+	rPaid := f.must(http.MethodGet, "/api/v1/marketplace/payments/"+rOrderID, buyer2.token, nil, http.StatusOK)
+	if rPaid.str("status") != "paid" || rPaid.str("outcome") != "transferred" {
+		t.Fatalf("expected paid resale payment order, got %s", rPaid.raw)
+	}
 
 	// Forward batch & reservation lifecycle (reserve -> cancel, reserve -> reconcile -> fulfill).
 	fwdBatch := f.must(http.MethodPost, "/api/v1/projects/"+w.projectID+"/credit-batches", w.manager.token, map[string]any{

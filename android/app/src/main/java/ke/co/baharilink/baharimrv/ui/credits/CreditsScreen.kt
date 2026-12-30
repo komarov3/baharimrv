@@ -1,5 +1,7 @@
 package ke.co.baharilink.baharimrv.ui.credits
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -28,6 +30,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -159,7 +162,7 @@ fun CreditsScreen(viewModel: CreditsViewModel = hiltViewModel()) {
             }
         }
 
-        state.purchase?.let { item { PurchaseReceipt(it) } }
+        state.purchase?.let { item { PurchaseReceipt(it, state, viewModel) } }
         state.retirement?.let { item { RetirementCertificate(it) } }
 
         when (val listings = state.listings) {
@@ -370,6 +373,32 @@ fun CreditsScreen(viewModel: CreditsViewModel = hiltViewModel()) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Text("Payment method", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = state.paymentMethod == "mpesa",
+                        onClick = { viewModel.update { it.copy(paymentMethod = "mpesa") } },
+                        enabled = listing.pricePerTonne.currency.equals("KES", ignoreCase = true) && !state.working,
+                        label = { Text("M-Pesa (KES)") },
+                    )
+                    FilterChip(
+                        selected = state.paymentMethod == "stripe",
+                        onClick = { viewModel.update { it.copy(paymentMethod = "stripe") } },
+                        enabled = !state.working,
+                        label = { Text("Stripe (international)") },
+                    )
+                }
+                if (state.paymentMethod == "mpesa") {
+                    OutlinedTextField(
+                        value = state.paymentPhone,
+                        onValueChange = { value -> viewModel.update { it.copy(paymentPhone = value) } },
+                        label = { Text("M-Pesa phone (e.g. 0712 345 678)") },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.small,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 OutlinedTextField(
                     value = state.password,
                     onValueChange = { value -> viewModel.update { it.copy(password = value) } },
@@ -389,7 +418,7 @@ fun CreditsScreen(viewModel: CreditsViewModel = hiltViewModel()) {
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) { Text(if (state.working) "Sending order…" else "Place order") }
                 Text(
-                    "The order needs a single-use confirmation ticket minted from your password. The server, not this device, decides if it is accepted.",
+                    "Payment is verified by M-Pesa or Stripe before credits move. Your password mints a single-use confirmation ticket for the order.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -779,18 +808,43 @@ private fun ListingCard(listing: ListingDto, selected: Boolean, onSelect: () -> 
 }
 
 @Composable
-private fun PurchaseReceipt(result: PurchaseResultDto) {
+private fun PurchaseReceipt(result: PurchaseResultDto, state: CreditsUiState, viewModel: CreditsViewModel) {
+    val context = LocalContext.current
     LedgerCard(contentPadding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Order response", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text(if (result.status == "pending_payment") "Payment pending" else "Order response", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
             StatusChip(result.status, tone = stateTone(result.status))
         }
-        KeyValue("Integration", chainNetworkLabel(result.mode))
         KeyValue("Quantity", "${result.quantityTonnes} t")
         KeyValue("Total", formatAmount(result.total))
-        KeyValue("Batch", result.batchId, monospace = true)
+        result.paymentProvider?.let { KeyValue("Payment provider", it) }
+        result.batchId.takeIf { it.isNotBlank() }?.let { KeyValue("Batch", it, monospace = true) }
         result.custodyReference?.let { KeyValue("Custody reference", it, monospace = true) }
         result.settlementReference?.let { KeyValue("Settlement reference", it, monospace = true) }
+
+        if (result.status == "pending_payment") {
+            result.checkoutUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                Button(
+                    onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) { Text("Open Stripe checkout") }
+            } ?: Text(
+                "Enter your M-Pesa PIN on the STK prompt sent to your phone. Credits are held until payment is verified.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Button(
+                onClick = viewModel::checkPaymentStatus,
+                enabled = !state.checkingPayment,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) { Text(if (state.checkingPayment) "Checking…" else "Check payment status") }
+        }
+        state.paymentStatus?.let { ps ->
+            KeyValue("Provider status", ps.status)
+            ps.providerReceipt?.let { KeyValue("Receipt", it, monospace = true) }
+            ps.failureReason?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+        }
         result.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
 }

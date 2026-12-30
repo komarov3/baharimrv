@@ -42,7 +42,9 @@ func NewService(db *gorm.DB, identities *identity.Service, sessionTTL, refreshTT
 	return &Service{db: db, identity: identities, sessionTTL: sessionTTL, refreshTTL: refreshTTL, now: time.Now}
 }
 
-func (s *Service) Register(ctx context.Context, email, password, displayName, phone, role string) (Result, error) {
+type RegionInfo struct{ County, Region string }
+
+func (s *Service) Register(ctx context.Context, email, password, displayName, phone, role string, regions ...RegionInfo) (Result, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	if _, err := mail.ParseAddress(email); err != nil || !strings.Contains(email, "@") {
 		return Result{}, fmt.Errorf("valid email required")
@@ -67,6 +69,13 @@ func (s *Service) Register(ctx context.Context, email, password, displayName, ph
 		ID: uuid.NewString(), Email: email, PasswordHash: string(hash),
 		DisplayName: strings.TrimSpace(displayName), Phone: strings.TrimSpace(phone),
 		Role: role, Status: models.IdentityPending, CreatedAt: now, UpdatedAt: now,
+	}
+	if len(regions) > 0 {
+		county, reg := strings.TrimSpace(regions[0].County), strings.TrimSpace(regions[0].Region)
+		if len(county) > 120 || len(reg) > 120 {
+			return Result{}, fmt.Errorf("county and region must be at most 120 characters")
+		}
+		user.County, user.Region = county, reg
 	}
 	provision := models.IdentityProvision{
 		ID: uuid.NewString(), UserID: user.ID, State: models.IdentityPending,

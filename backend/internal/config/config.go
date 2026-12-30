@@ -36,8 +36,41 @@ type Config struct {
 	SatelliteTilesRoot string
 	RegistryMode       string
 	PaymentMode        string
-	EvidenceRoot       string
-	IOTAExplorerURL    string
+
+	// M-Pesa (Safaricom Daraja) payment and B2C payout credentials. Secrets come
+	// from environment only and are never committed or returned by any API.
+	MpesaEnvironment           string
+	MpesaBaseURL               string
+	MpesaConsumerKey           string
+	MpesaConsumerSecret        string
+	MpesaShortCode             string
+	MpesaPassKey               string
+	MpesaTransactionType       string
+	MpesaPartyB                string
+	MpesaSTKCallbackURL        string
+	MpesaB2CShortCode          string
+	MpesaB2CInitiatorName      string
+	MpesaB2CSecurityCredential string
+	MpesaB2CInitiatorPassword  string
+	MpesaB2CCertPEM            string
+	MpesaB2CCertPath           string
+	MpesaB2CCommandID          string
+	MpesaB2CResultURL          string
+	MpesaB2CTimeoutURL         string
+
+	// Stripe international card checkout, webhooks and Connect Express payouts.
+	StripeBaseURL            string
+	StripeSecretKey          string
+	StripePublishableKey     string
+	StripeWebhookSecret      string
+	StripeCheckoutSuccessURL string
+	StripeCheckoutCancelURL  string
+	StripeConnectRefreshURL  string
+	StripeConnectReturnURL   string
+	StripeConnectCountry     string
+
+	EvidenceRoot    string
+	IOTAExplorerURL string
 	// Gas station: monitors sponsor wallet and auto-faucets when low
 	IOTASponsorAddress  string
 	IOTAGasThreshold    uint64
@@ -103,6 +136,17 @@ func Load() (Config, error) {
 		}
 	}
 	publicURL := value("PUBLIC_BASE_URL", "http://localhost:8080")
+	paymentMode := value("PAYMENT_MODE", "sandbox")
+	if environment == "production" {
+		if paymentMode != "live" {
+			return Config{}, fmt.Errorf("production requires PAYMENT_MODE=live")
+		}
+	}
+	mpesaEnv := value("MPESA_ENVIRONMENT", "sandbox")
+	if environment == "production" && os.Getenv("MPESA_ENVIRONMENT") == "" {
+		mpesaEnv = "production"
+	}
+	webAppURL := strings.TrimRight(value("WEB_APP_BASE_URL", publicURL), "/")
 	if environment == "production" {
 		parsed, parseErr := url.Parse(publicURL)
 		if parseErr != nil || parsed.Scheme != "https" {
@@ -137,12 +181,42 @@ func Load() (Config, error) {
 		// An empty worker URL is not a boot failure: a live deployment with no
 		// imagery answers `unavailable`, which is honest, while answering a
 		// synthetic figure would not be.
-		SatelliteProvider:   value("SATELLITE_PROVIDER", "sandbox"),
-		S2WorkerURL:         os.Getenv("S2_WORKER_URL"),
-		S2WorkerToken:       os.Getenv("S2_WORKER_TOKEN"),
-		SatelliteTilesRoot:  os.Getenv("SATELLITE_TILES_ROOT"),
-		RegistryMode:        value("REGISTRY_MODE", "sandbox"),
-		PaymentMode:         value("PAYMENT_MODE", "sandbox"),
+		SatelliteProvider:  value("SATELLITE_PROVIDER", "sandbox"),
+		S2WorkerURL:        os.Getenv("S2_WORKER_URL"),
+		S2WorkerToken:      os.Getenv("S2_WORKER_TOKEN"),
+		SatelliteTilesRoot: os.Getenv("SATELLITE_TILES_ROOT"),
+		RegistryMode:       value("REGISTRY_MODE", "sandbox"),
+		PaymentMode:        paymentMode,
+
+		MpesaEnvironment:           mpesaEnv,
+		MpesaBaseURL:               os.Getenv("MPESA_BASE_URL"),
+		MpesaConsumerKey:           os.Getenv("MPESA_CONSUMER_KEY"),
+		MpesaConsumerSecret:        os.Getenv("MPESA_CONSUMER_SECRET"),
+		MpesaShortCode:             os.Getenv("MPESA_SHORTCODE"),
+		MpesaPassKey:               os.Getenv("MPESA_PASSKEY"),
+		MpesaTransactionType:       value("MPESA_TRANSACTION_TYPE", "CustomerPayBillOnline"),
+		MpesaPartyB:                os.Getenv("MPESA_PARTY_B"),
+		MpesaSTKCallbackURL:        value("MPESA_CALLBACK_URL", publicURL+"/api/v1/webhooks/mpesa/stk"),
+		MpesaB2CShortCode:          os.Getenv("MPESA_B2C_SHORTCODE"),
+		MpesaB2CInitiatorName:      os.Getenv("MPESA_B2C_INITIATOR_NAME"),
+		MpesaB2CSecurityCredential: os.Getenv("MPESA_B2C_SECURITY_CREDENTIAL"),
+		MpesaB2CInitiatorPassword:  os.Getenv("MPESA_B2C_INITIATOR_PASSWORD"),
+		MpesaB2CCertPEM:            os.Getenv("MPESA_B2C_PUBLIC_CERT_PEM"),
+		MpesaB2CCertPath:           os.Getenv("MPESA_B2C_PUBLIC_CERT_PATH"),
+		MpesaB2CCommandID:          value("MPESA_B2C_COMMAND_ID", "BusinessPayment"),
+		MpesaB2CResultURL:          value("MPESA_B2C_RESULT_URL", publicURL+"/api/v1/webhooks/mpesa/b2c/result"),
+		MpesaB2CTimeoutURL:         value("MPESA_B2C_TIMEOUT_URL", publicURL+"/api/v1/webhooks/mpesa/b2c/timeout"),
+
+		StripeBaseURL:            os.Getenv("STRIPE_BASE_URL"),
+		StripeSecretKey:          os.Getenv("STRIPE_SECRET_KEY"),
+		StripePublishableKey:     os.Getenv("STRIPE_PUBLISHABLE_KEY"),
+		StripeWebhookSecret:      os.Getenv("STRIPE_WEBHOOK_SECRET"),
+		StripeCheckoutSuccessURL: value("STRIPE_CHECKOUT_SUCCESS_URL", webAppURL+"/app/credits?payment=success"),
+		StripeCheckoutCancelURL:  value("STRIPE_CHECKOUT_CANCEL_URL", webAppURL+"/app/credits?payment=cancelled"),
+		StripeConnectRefreshURL:  value("STRIPE_CONNECT_REFRESH_URL", webAppURL+"/app/wallet?stripe=refresh"),
+		StripeConnectReturnURL:   value("STRIPE_CONNECT_RETURN_URL", webAppURL+"/app/wallet?stripe=return"),
+		StripeConnectCountry:     value("STRIPE_CONNECT_COUNTRY", "US"),
+
 		EvidenceRoot:        value("EVIDENCE_ROOT", "data/evidence"),
 		IOTAExplorerURL:     os.Getenv("IOTA_EXPLORER_URL"),
 		IOTASponsorAddress:  os.Getenv("IOTA_SPONSOR_ADDRESS"),

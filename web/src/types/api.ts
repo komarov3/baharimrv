@@ -40,6 +40,9 @@ export interface User {
   name: string;
   email: string;
   role: string;
+  phone?: string;
+  county?: string;
+  region?: string;
 }
 
 export interface IdentityProvision {
@@ -84,6 +87,8 @@ export interface ProjectDashboard {
     communityGroup?: string;
     species?: string;
     conservationType?: string;
+    county?: string;
+    region?: string;
     siteCount: number;
     methodology: string;
     methodologyPeriod?: string;
@@ -137,6 +142,8 @@ export interface ProjectRow {
   verificationState: EvidenceState;
   proofAvailable: boolean;
   sandboxDemo: boolean;
+  county?: string;
+  region?: string;
   managerName?: string;
   integrationNote?: string;
 }
@@ -281,6 +288,8 @@ export interface PlotReceipt {
 export interface ProjectPlanner {
   name: string;
   methodologyId: string;
+  county?: string;
+  region?: string;
   conservationType?: string;
   communityGroup: string;
   species: string;
@@ -305,7 +314,7 @@ export interface ActivitySummary {
 }
 
 // StepUpAction names the single gated operation a ticket may authorize.
-export type StepUpAction = 'verification_decision' | 'marketplace_purchase' | 'credit_retirement' | 'credit_transfer' | 'forward_reservation' | 'proof_generation';
+export type StepUpAction = 'verification_decision' | 'marketplace_purchase' | 'credit_retirement' | 'credit_transfer' | 'forward_reservation' | 'proof_generation' | 'withdrawal_payout';
 
 export interface VerificationRequest {
   id: string;
@@ -451,7 +460,7 @@ export interface MarketplaceListing {
   projectName: string;
   vintage: string;
   productType: 'registry_issued' | 'forward';
-  status: 'draft' | 'active' | 'paused' | 'delisted';
+  status: 'draft' | 'active' | 'paused' | 'delisted' | 'sold_out';
   registry: { name: string; status: 'reconciled' | 'pending' | 'unavailable'; reference?: string };
   availableTonnes: string;
   coBenefits: string[];
@@ -551,6 +560,10 @@ export interface TransferResult {
   quantityTonnes: string;
   status: string;
   transferredAt: string;
+  paymentOrderId?: string;
+  checkoutUrl?: string;
+  paymentProvider?: string;
+  detail?: string;
 }
 
 export interface PurchaseResult {
@@ -559,10 +572,67 @@ export interface PurchaseResult {
   batchId: string;
   quantityTonnes: string;
   total: DecimalAmount;
-  status: 'confirmed' | 'pending' | 'failed' | 'reconciliation_pending';
+  status: 'confirmed' | 'pending' | 'pending_payment' | 'payment_failed' | 'transferred' | 'failed' | 'reconciliation_pending';
   mode: IntegrationMode;
   custodyReference?: string;
   settlementReference?: string;
+  paymentProvider?: string;
+  paymentOrderId?: string;
+  checkoutUrl?: string;
+  detail?: string;
+}
+
+export interface PaymentOrderView {
+  id: string;
+  kind: string;
+  purchaseId?: string;
+  resaleListingId?: string;
+  quantityTonnes: string;
+  amount: DecimalAmount;
+  rail: string;
+  status: 'pending' | 'processing' | 'paid' | 'failed' | 'expired' | string;
+  outcome: string;
+  checkoutUrl?: string;
+  providerReceipt?: string;
+  failureReason?: string;
+  paidAt?: string;
+  expiresAt: string;
+}
+
+export interface PayoutAccount {
+  mpesaPhone?: string;
+  stripeAccountId?: string;
+  stripeDetailsSubmitted: boolean;
+  stripePayoutsEnabled: boolean;
+}
+
+export interface PayoutBalance {
+  currency: string;
+  earned: DecimalAmount;
+  heldOrWithdrawn: DecimalAmount;
+  available: DecimalAmount;
+}
+
+export interface ProjectPayouts {
+  balances: PayoutBalance[];
+  account: PayoutAccount;
+  capabilities: { mpesaSTK: boolean; mpesaB2C: boolean; stripeCharges: boolean; stripeConnect: boolean };
+  paymentMode: string;
+}
+
+export interface Withdrawal {
+  id: string;
+  rail: string;
+  currency: string;
+  amount: string;
+  status: string;
+  phoneNumber?: string;
+  destinationRef?: string;
+  providerReference?: string;
+  providerReceipt?: string;
+  failureReason?: string;
+  completedAt?: string;
+  createdAt: string;
 }
 
 export interface RetirementResult {

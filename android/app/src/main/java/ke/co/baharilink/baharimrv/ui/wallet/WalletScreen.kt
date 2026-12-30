@@ -1,5 +1,7 @@
 package ke.co.baharilink.baharimrv.ui.wallet
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,12 +31,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,6 +52,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ke.co.baharilink.baharimrv.data.remote.AllocationDto
 import ke.co.baharilink.baharimrv.data.remote.DocumentDto
+import ke.co.baharilink.baharimrv.data.remote.ProjectPayoutsDto
+import ke.co.baharilink.baharimrv.data.remote.WithdrawalDto
 import ke.co.baharilink.baharimrv.data.remote.ReconciliationDto
 import ke.co.baharilink.baharimrv.data.remote.WalletDto
 import ke.co.baharilink.baharimrv.data.remote.WalletEntryDto
@@ -74,7 +86,7 @@ fun WalletScreen(viewModel: WalletViewModel = hiltViewModel()) {
             ContextHeader(
                 title = "Project wallet",
                 subtitle = if (state.projectId.isBlank()) "Enter a project ID below"
-                           else "${state.projectId} · read-only imports",
+                           else state.projectId,
                 trailing = {
                     IconButton(onClick = viewModel::load, enabled = !state.working) {
                         Icon(Icons.Default.Refresh, contentDescription = "Reload wallet")
@@ -138,6 +150,10 @@ fun WalletScreen(viewModel: WalletViewModel = hiltViewModel()) {
             null -> Unit
         }
 
+        state.payouts?.let { payouts ->
+            item { ManagerPayoutsCard(payouts, state, viewModel) }
+        }
+
         // ── reconciliation ────────────────────────────────────────────────
         when (val reconciliation = state.reconciliation) {
             is LoadState.Success -> item { ReconciliationCard(reconciliation.data) }
@@ -165,10 +181,152 @@ fun WalletScreen(viewModel: WalletViewModel = hiltViewModel()) {
         // ── footer note ───────────────────────────────────────────────────
         item {
             Text(
-                "Financial evidence exports via proof workflows · no disbursements initiated from this app",
+                "Balances and revenue splits are settled by the BahariLink ledger · project managers withdraw via M-Pesa B2C or Stripe Connect above",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+
+@Composable
+private fun ManagerPayoutsCard(payouts: ProjectPayoutsDto, state: WalletUiState, viewModel: WalletViewModel) {
+    val context = LocalContext.current
+    var stripeCountry by remember { mutableStateOf("") }
+    LedgerCard(contentPadding = 14.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("Project payouts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            StatusChip(text = "mode: ${payouts.paymentMode}", tone = if (payouts.paymentMode == "live") ChipTone.POSITIVE else ChipTone.NEUTRAL)
+        }
+        Text(
+            "Operating revenue available for manager withdrawal.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (payouts.balances.isEmpty()) {
+            Text("No revenue allocations recorded for this project yet.", style = MaterialTheme.typography.bodySmall)
+        }
+        payouts.balances.forEach { b ->
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+            KeyValue("Earned (${b.currency})", formatAmount(b.earned))
+            KeyValue("Held / withdrawn (${b.currency})", formatAmount(b.heldOrWithdrawn))
+            KeyValue("Available (${b.currency})", formatAmount(b.available))
+        }
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+        Text("Payout destination", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(
+            value = state.mpesaPhone,
+            onValueChange = { v -> viewModel.update { it.copy(mpesaPhone = v) } },
+            label = { Text("M-Pesa payout phone (2547… / 0712…)") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedButton(
+            onClick = viewModel::saveMpesaPhone,
+            enabled = !state.payoutWorking,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) { Text("Save M-Pesa phone") }
+
+        KeyValue("Stripe Connect account", payouts.account.stripeAccountId ?: "Not connected", monospace = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            StatusChip(text = if (payouts.account.stripePayoutsEnabled) "payouts enabled" else "onboarding incomplete", tone = if (payouts.account.stripePayoutsEnabled) ChipTone.POSITIVE else ChipTone.WARNING)
+        }
+        OutlinedTextField(
+            value = stripeCountry,
+            onValueChange = { v -> stripeCountry = v.uppercase().take(2) },
+            label = { Text("Stripe account country (2-letter, e.g. US)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedButton(
+            onClick = {
+                viewModel.startStripeOnboarding(stripeCountry) { url ->
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                }
+            },
+            enabled = !state.payoutWorking,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) { Text(if (payouts.account.stripeAccountId == null) "Set up Stripe Connect" else "Continue Stripe onboarding") }
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+        Text("Request withdrawal", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = state.withdrawRail == "mpesa",
+                onClick = { viewModel.update { it.copy(withdrawRail = "mpesa") } },
+                label = { Text("M-Pesa (KES)") },
+                enabled = !state.payoutWorking,
+            )
+            FilterChip(
+                selected = state.withdrawRail == "stripe",
+                onClick = { viewModel.update { it.copy(withdrawRail = "stripe") } },
+                label = { Text("Stripe Connect") },
+                enabled = !state.payoutWorking,
+            )
+        }
+        OutlinedTextField(
+            value = state.withdrawAmount,
+            onValueChange = { v -> viewModel.update { it.copy(withdrawAmount = v) } },
+            label = { Text(if (state.withdrawRail == "mpesa") "Amount (whole KES)" else "Amount (non-KES)") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (state.withdrawRail == "mpesa") {
+            OutlinedTextField(
+                value = state.withdrawPhone,
+                onValueChange = { v -> viewModel.update { it.copy(withdrawPhone = v) } },
+                label = { Text("Destination phone (defaults to saved M-Pesa phone)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        OutlinedTextField(
+            value = state.withdrawPassword,
+            onValueChange = { v -> viewModel.update { it.copy(withdrawPassword = v) } },
+            label = { Text("Password confirmation") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Button(
+            onClick = viewModel::requestWithdrawal,
+            enabled = !state.payoutWorking && state.withdrawAmount.isNotBlank() && state.withdrawPassword.isNotBlank(),
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) { Text(if (state.payoutWorking) "Processing…" else "Withdraw funds") }
+
+        if (state.withdrawals.isNotEmpty()) {
+            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+            Text("Withdrawal history", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            state.withdrawals.take(20).forEach { w ->
+                WithdrawalRow(w)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WithdrawalRow(w: WithdrawalDto) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("${w.amount} ${w.currency}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            StatusChip(text = w.status, tone = stateTone(w.status))
+        }
+        Text("${w.rail.uppercase()} · ${formatInstant(w.createdAt)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        w.providerReceipt?.takeIf { it.isNotBlank() }?.let {
+            Text("Receipt: $it", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
+        }
+        w.failureReason?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
         }
     }
 }
@@ -228,34 +386,14 @@ private fun WalletContent(wallet: WalletDto, state: WalletUiState, viewModel: Wa
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // Cash-out is backend-controlled; button shown disabled per annotation 4
-                    Button(
-                        onClick = {},
-                        enabled = false,
-                        colors = ButtonDefaults.buttonColors(
-                            disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                            disabledContentColor = MaterialTheme.colorScheme.primary,
-                        ),
-                        modifier = Modifier.weight(1f).height(48.dp),
-                    ) {
-                        Text("Cash out", style = MaterialTheme.typography.labelMedium)
-                    }
-                    OutlinedButton(
-                        onClick = viewModel::load,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                    ) {
-                        Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("History", style = MaterialTheme.typography.labelMedium)
-                    }
+                OutlinedButton(
+                    onClick = viewModel::load,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) {
+                    Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Refresh history", style = MaterialTheme.typography.labelMedium)
                 }
-
-                Text(
-                    "Cash out is backend-controlled · BahariMRV displays imports only",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
-                )
             }
         }
 
@@ -288,7 +426,7 @@ private fun WalletContent(wallet: WalletDto, state: WalletUiState, viewModel: Wa
 
             wallet.lastImportedAt?.let { ts ->
                 Text(
-                    "Last import · ${formatInstant(ts)} · read-only",
+                    "Last import · ${formatInstant(ts)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

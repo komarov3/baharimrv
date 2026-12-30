@@ -8,8 +8,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import ke.co.baharilink.baharimrv.data.local.ProjectSelectionStore
 import ke.co.baharilink.baharimrv.data.remote.DocumentDto
+import ke.co.baharilink.baharimrv.data.remote.ProjectPayoutsDto
 import ke.co.baharilink.baharimrv.data.remote.ReconciliationDto
 import ke.co.baharilink.baharimrv.data.remote.WalletDto
+import ke.co.baharilink.baharimrv.data.remote.WithdrawalDto
 import ke.co.baharilink.baharimrv.data.repository.ProjectRepository
 import ke.co.baharilink.baharimrv.domain.saveDownload
 import ke.co.baharilink.baharimrv.ui.components.LoadState
@@ -18,12 +20,21 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 data class WalletUiState(
     val projectId: String = "",
     val wallet: LoadState<WalletDto>? = null,
     val reconciliation: LoadState<ReconciliationDto>? = null,
     val documents: LoadState<List<DocumentDto>>? = null,
+    val payouts: ProjectPayoutsDto? = null,
+    val withdrawals: List<WithdrawalDto> = emptyList(),
+    val mpesaPhone: String = "",
+    val withdrawAmount: String = "",
+    val withdrawRail: String = "mpesa",
+    val withdrawPhone: String = "",
+    val withdrawPassword: String = "",
+    val payoutWorking: Boolean = false,
     val working: Boolean = false,
     val message: String? = null,
     val error: String? = null,
@@ -65,7 +76,12 @@ class WalletViewModel @Inject constructor(
 
     private fun load(projectId: String) {
         viewModelScope.launch {
-            _state.update { it.copy(wallet = LoadState.Loading, reconciliation = LoadState.Loading, documents = LoadState.Loading) }
+            _state.update {
+                it.copy(
+                    wallet = LoadState.Loading, reconciliation = LoadState.Loading, documents = LoadState.Loading,
+                    payouts = null, withdrawals = emptyList(), error = null,
+                )
+            }
             selection.select(projectId)
             loadInto({ repository.wallet(projectId) }) { wallet -> _state.update { it.copy(wallet = wallet) } }
             loadInto({ repository.reconciliation(projectId) }) { reconciliation ->
@@ -74,8 +90,112 @@ class WalletViewModel @Inject constructor(
             loadInto({ repository.documents(projectId).documents }) { documents ->
                 _state.update { it.copy(documents = documents) }
             }
+            loadPayoutsInto(projectId)
         }
     }
+
+    private suspend fun loadPayoutsInto(projectId: String) {
+        try {
+            val payouts = repository.projectPayouts(projectId)
+            val withdrawals = try { repository.projectWithdrawals(projectId) } catch (_: Exception) { emptyList() }
+            _state.update {
+                it.copy(
+                    payouts = payouts,
+                    withdrawals = withdrawals,
+                    mpesaPhone = payouts.account.mpesaPhone.orEmpty(),
+                    withdrawRail = if (it.withdrawRail == "stripe" && payouts.balances.any { b -> b.currency != "KES" }) "stripe" else defaultRail(payouts),
+                    withdrawPhone = it.withdrawPhone.ifBlank { payouts.account.mpesaPhone.orEmpty() },
+                )
+            }
+        } catch (error: Exception) {
+            if (error is HttpException && error.code() == 403) {
+                // Non-manager viewers get the wallet import view without payout controls.
+                _state.update { it.copy(payouts = null, withdrawals = emptyList()) }
+            }
+        }
+    }
+
+    private fun defaultRail(payouts: ProjectPayoutsDto): String {
+        val kesAvailable = payouts.balances.firstOrNull { it.currency == "KES" } != null
+        return if (kesAvailable) "mpesa" else "stripe"
+    }
+
+    fun saveMpesaPhone() {
+        val projectId = _state.value.projectId.trim()
+        viewModelScope.launch {
+            _state.update { it.copy(payoutWorking = true, error = null, message = null) }
+            try {
+                val account = repository.updatePayoutAccount(_state.value.mpesaPhone)
+                _state.update {
+                    it.copy(
+                        payoutWorking = false,
+                        payouts = it.payouts?.copy(account = account),
+                        mpesaPhone = account.mpesaPhone.orEmpty(),
+                        message = "M-Pesa payout phone saved.",
+                    )
+                }
+            } catch (error: Exception) {
+                _state.update { it.copy(payoutWorking = false, error = error.readableMessage()) }
+            }
+        }
+    }
+
+    fun startStripeOnboarding(country: String, onOpenUrl: (String) -> Unit) {
+        val projectId = _state.value.projectId.trim()
+        viewModelScope.launch {
+            _state.update { it.copy(payoutWorking = true, error = null, message = null) }
+            try {
+                val result = repository.startStripeOnboarding(country.trim().ifBlank { null })
+                _state.update { it.copy(payoutWorking = false, payouts = it.payouts?.copy(account = result.account)) }
+                onOpenUrl(result.url)
+            } catch (error: Exception) {
+                _state.update { it.copy(payoutWorking = false, error = error.readableMessage()) }
+            }
+        }
+    }
+
+    fun requestWithdrawal() {
+        val current = _state.value
+        val projectId = current.projectId.trim()
+        if (current.withdrawAmount.isBlank()) {
+            _state.update { it.copy(error = "Enter a withdrawal amount.") }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(payoutWorking = true, error = null, message = null) }
+            try {
+                val w = repository.requestWithdrawal(
+                    password = current.withdrawPassword,
+                    projectId = projectId,
+                    amount = current.withdrawAmount,
+                    currency = if (current.withdrawRail == "mpesa") "KES" else (selectedNonKesCurrency() ?: "USD"),
+                    rail = current.withdrawRail,
+                    phoneNumber = current.withdrawPhone,
+                )
+                loadPayoutsInto(projectId)
+                _state.update {
+                    val message = when (w.status) {
+                        "paid" -> "Withdrawal paid · receipt ${w.providerReceipt ?: w.providerReference ?: w.id}"
+                        "processing", "pending" -> "Withdrawal submitted and is ${w.status}. Funds remain held until confirmed."
+                        "failed" -> null
+                        else -> "Withdrawal status: ${w.status}"
+                    }
+                    it.copy(
+                        payoutWorking = false,
+                        withdrawPassword = "",
+                        withdrawAmount = if (w.status == "failed") it.withdrawAmount else "",
+                        message = message,
+                        error = if (w.status == "failed") (w.failureReason ?: "Withdrawal failed; held funds were released.") else null,
+                    )
+                }
+            } catch (error: Exception) {
+                _state.update { it.copy(payoutWorking = false, error = error.readableMessage()) }
+            }
+        }
+    }
+
+    private fun selectedNonKesCurrency(): String? =
+        _state.value.payouts?.balances?.firstOrNull { it.currency != "KES" }?.currency
 
     fun download(document: DocumentDto) {
         viewModelScope.launch {

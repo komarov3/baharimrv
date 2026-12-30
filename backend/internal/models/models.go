@@ -63,6 +63,8 @@ type User struct {
 	PasswordHash string    `gorm:"not null" json:"-"`
 	DisplayName  string    `gorm:"not null" json:"name"`
 	Phone        string    `json:"phone,omitempty"`
+	County       string    `gorm:"size:120;not null;default:''" json:"county,omitempty"`
+	Region       string    `gorm:"size:120;not null;default:''" json:"region,omitempty"`
 	Role         string    `gorm:"not null;index" json:"role"`
 	Status       string    `gorm:"not null;index" json:"status"`
 	CreatedAt    time.Time `json:"createdAt"`
@@ -216,6 +218,8 @@ type ConservationProject struct {
 	MethodologyID     string `gorm:"type:uuid;index;not null" json:"methodologyId"`
 	Status            string `gorm:"not null" json:"status"`
 	CommunityGroup    string `gorm:"column:community_group;not null;default:''" json:"communityGroup"`
+	County            string `gorm:"size:120;not null;default:''" json:"county,omitempty"`
+	Region            string `gorm:"size:120;not null;default:''" json:"region,omitempty"`
 	Species           string `gorm:"not null;default:''" json:"species"`
 	ConservationType  string `gorm:"column:conservation_type;not null;default:'mangrove'" json:"conservationType"`
 	CommunityShareBPS int    `gorm:"column:community_share_bps;not null" json:"communityShareBasisPoints"`
@@ -593,6 +597,80 @@ type Purchase struct {
 	PaymentReference string    `gorm:"uniqueIndex;not null" json:"paymentReference"`
 	Status           string    `gorm:"not null" json:"status"`
 	CreatedAt        time.Time `json:"createdAt"`
+}
+
+// PaymentOrder tracks a live buyer charge from initiation through verified
+// provider settlement (or failure/expiry). Custody events and revenue allocations
+// are written only when Status reaches "paid" and the linked purchase confirms.
+type PaymentOrder struct {
+	ID                string     `gorm:"type:uuid;primaryKey" json:"id"`
+	Kind              string     `gorm:"not null" json:"kind"`
+	PurchaseID        *string    `gorm:"type:uuid;index" json:"purchaseId,omitempty"`
+	ResaleListingID   *string    `gorm:"type:uuid;index" json:"resaleListingId,omitempty"`
+	BuyerID           string     `gorm:"type:uuid;index;not null;uniqueIndex:idx_payment_order_idem" json:"buyerId"`
+	ProjectID         string     `gorm:"type:uuid;index;not null" json:"projectId"`
+	BatchID           string     `gorm:"type:uuid;index;not null" json:"batchId"`
+	Quantity          string     `gorm:"type:numeric(30,6);not null" json:"quantity"`
+	Amount            string     `gorm:"type:numeric(30,2);not null" json:"amount"`
+	Currency          string     `gorm:"size:3;not null" json:"currency"`
+	Rail              string     `gorm:"not null" json:"rail"`
+	Status            string     `gorm:"not null;index" json:"status"`
+	IdempotencyKey    string     `gorm:"not null;uniqueIndex:idx_payment_order_idem" json:"-"`
+	ProviderReference string     `gorm:"index;not null;default:''" json:"providerReference,omitempty"`
+	ProviderRefAlt    string     `gorm:"not null;default:''" json:"-"`
+	PaymentIntentID   string     `gorm:"index;not null;default:''" json:"-"`
+	ProviderReceipt   string     `gorm:"not null;default:''" json:"providerReceipt,omitempty"`
+	CheckoutURL       string     `gorm:"type:text;not null;default:''" json:"checkoutUrl,omitempty"`
+	PhoneNumber       string     `gorm:"not null;default:''" json:"phoneNumber,omitempty"`
+	FailureReason     string     `gorm:"type:text;not null;default:''" json:"failureReason,omitempty"`
+	LastQueriedAt     *time.Time `json:"lastQueriedAt,omitempty"`
+	ExpiresAt         time.Time  `json:"expiresAt"`
+	PaidAt            *time.Time `json:"paidAt,omitempty"`
+	CreatedAt         time.Time  `json:"createdAt"`
+	UpdatedAt         time.Time  `json:"updatedAt"`
+}
+
+// PaymentAccount stores a user's payout destination settings (never secrets).
+type PaymentAccount struct {
+	ID                     string    `gorm:"type:uuid;primaryKey" json:"id"`
+	UserID                 string    `gorm:"type:uuid;uniqueIndex;not null" json:"userId"`
+	MpesaPhone             string    `gorm:"not null;default:''" json:"mpesaPhone,omitempty"`
+	StripeAccountID        string    `gorm:"not null;default:''" json:"stripeAccountId,omitempty"`
+	StripeDetailsSubmitted bool      `gorm:"not null;default:false" json:"stripeDetailsSubmitted"`
+	StripePayoutsEnabled   bool      `gorm:"not null;default:false" json:"stripePayoutsEnabled"`
+	CreatedAt              time.Time `json:"createdAt"`
+	UpdatedAt              time.Time `json:"updatedAt"`
+}
+
+// Withdrawal is the manager payout ledger. Non-failed rows hold funds against
+// the project's settled operations revenue so concurrent requests cannot double-spend.
+type Withdrawal struct {
+	ID                string     `gorm:"type:uuid;primaryKey" json:"id"`
+	UserID            string     `gorm:"type:uuid;index;not null;uniqueIndex:idx_withdrawal_idem" json:"userId"`
+	ProjectID         string     `gorm:"type:uuid;index;not null" json:"projectId"`
+	Rail              string     `gorm:"not null" json:"rail"`
+	Currency          string     `gorm:"size:3;not null" json:"currency"`
+	Amount            string     `gorm:"type:numeric(30,2);not null" json:"amount"`
+	PhoneNumber       string     `gorm:"not null;default:''" json:"phoneNumber,omitempty"`
+	DestinationRef    string     `gorm:"not null;default:''" json:"destinationRef,omitempty"`
+	Status            string     `gorm:"not null;index" json:"status"`
+	ProviderReference string     `gorm:"not null;default:'';index" json:"providerReference,omitempty"`
+	ProviderRefAlt    string     `gorm:"not null;default:''" json:"-"`
+	ProviderReceipt   string     `gorm:"not null;default:''" json:"providerReceipt,omitempty"`
+	IdempotencyKey    string     `gorm:"not null;uniqueIndex:idx_withdrawal_idem" json:"-"`
+	FailureReason     string     `gorm:"type:text;not null;default:''" json:"failureReason,omitempty"`
+	CompletedAt       *time.Time `json:"completedAt,omitempty"`
+	CreatedAt         time.Time  `json:"createdAt"`
+	UpdatedAt         time.Time  `json:"updatedAt"`
+}
+
+// PaymentWebhookEvent deduplicates verified provider webhook deliveries.
+type PaymentWebhookEvent struct {
+	ID        string    `gorm:"type:uuid;primaryKey" json:"-"`
+	Provider  string    `gorm:"not null;uniqueIndex:idx_webhook_provider_event" json:"provider"`
+	EventID   string    `gorm:"not null;uniqueIndex:idx_webhook_provider_event" json:"eventId"`
+	EventType string    `gorm:"not null;default:''" json:"eventType"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 type CustodyEvent struct {

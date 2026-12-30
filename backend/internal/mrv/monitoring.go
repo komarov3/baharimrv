@@ -370,7 +370,7 @@ func (s *Service) authoriseCapture(userID string, payload Payload) (models.User,
 	switch user.Role {
 	case models.RoleAdmin, models.RoleManager:
 	case models.RoleMonitor:
-		if plot.AssignedMonitorID != "" && plot.AssignedMonitorID != userID {
+		if plot.AssignedMonitorID != userID {
 			return user, activity, ErrForbidden
 		}
 	default:
@@ -530,12 +530,14 @@ func evidenceError(err error) error {
 	}
 }
 
+const ForbiddenPublicMessage = "This account is not assigned to the plot for this record."
+
 func publicMessage(err error) string {
 	switch {
 	case errors.Is(err, ErrConflict):
 		return "A different version of this record already exists on the server. Create a corrected record instead of overwriting it."
 	case errors.Is(err, ErrForbidden):
-		return "This account is not assigned to the plot for this record."
+		return ForbiddenPublicMessage
 	case errors.Is(err, ErrInvalidRecord):
 		return strings.TrimPrefix(err.Error(), ErrInvalidRecord.Error()+": ")
 	default:

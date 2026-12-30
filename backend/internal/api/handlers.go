@@ -15,6 +15,7 @@ import (
 	"github.com/baharilink/baharimrv/internal/auth"
 	"github.com/baharilink/baharimrv/internal/domain"
 	"github.com/baharilink/baharimrv/internal/evidence"
+	"github.com/baharilink/baharimrv/internal/geo"
 	"github.com/baharilink/baharimrv/internal/httpx"
 	"github.com/baharilink/baharimrv/internal/identity"
 	"github.com/baharilink/baharimrv/internal/market"
@@ -91,6 +92,10 @@ func (r *router) createMonitoringRecord(c *gin.Context) {
 	}
 	result := response.Results[0]
 	if result.Error != "" {
+		if result.Error == mrv.ForbiddenPublicMessage {
+			httpx.Error(c, http.StatusForbidden, "forbidden", result.Error)
+			return
+		}
 		httpx.Error(c, http.StatusConflict, "sync_conflict", result.Error)
 		return
 	}
@@ -116,7 +121,7 @@ func (r *router) createProject(c *gin.Context) {
 	if !httpx.BindJSON(c, &input) {
 		return
 	}
-	project, err := r.projects.CreateProject(c.GetString("user_id"), input, r.config.ChainMode == "sandbox")
+	project, err := r.projects.CreateProject(c.GetString("user_id"), input, false)
 	if err != nil {
 		fail(c, err)
 		return
@@ -279,27 +284,32 @@ type activityDetailView struct {
 }
 
 type monitoringRecordView struct {
-	ID                   string         `json:"id"`
-	ClientID             string         `json:"clientId"`
-	MonitorID            string         `json:"monitorId"`
-	Signed               bool           `json:"signed"`
-	LowAccuracy          bool           `json:"lowAccuracy"`
-	CoordinateSource     string         `json:"coordinateSource"`
-	ContentCommitment    string         `json:"contentCommitment"`
-	SyncStatus           string         `json:"syncStatus"`
-	AliveCount           int            `json:"aliveCount"`
-	PlantedCount         int            `json:"plantedCount"`
-	AverageHeightMetres  string         `json:"averageHeightMetres"`
-	Species              string         `json:"species"`
-	Latitude             float64        `json:"latitude"`
-	Longitude            float64        `json:"longitude"`
-	GPSAccuracyMeters    float64        `json:"gpsAccuracyMeters"`
-	MethodologyVersion   string         `json:"methodologyVersion"`
-	DeviceTimestamp      time.Time      `json:"deviceTimestamp"`
-	ServerReceiptTime    time.Time      `json:"serverReceiptTime"`
-	Observations         string         `json:"observations,omitempty"`
-	AttestationStatement string         `json:"attestationStatement,omitempty"`
-	Evidence             []evidenceView `json:"evidence"`
+	ID                    string         `json:"id"`
+	ClientID              string         `json:"clientId"`
+	MonitorID             string         `json:"monitorId"`
+	Signed                bool           `json:"signed"`
+	LowAccuracy           bool           `json:"lowAccuracy"`
+	CoordinateSource      string         `json:"coordinateSource"`
+	CoordinateFlagLevel   string         `json:"coordinateFlagLevel"`
+	PlotContainment       string         `json:"plotContainment"`
+	PlotContainmentBasis  string         `json:"plotContainmentBasis"`
+	DistanceOutsideMeters *float64       `json:"distanceOutsideMeters"`
+	CoordinateFlagLabel   string         `json:"coordinateFlagLabel"`
+	ContentCommitment     string         `json:"contentCommitment"`
+	SyncStatus            string         `json:"syncStatus"`
+	AliveCount            int            `json:"aliveCount"`
+	PlantedCount          int            `json:"plantedCount"`
+	AverageHeightMetres   string         `json:"averageHeightMetres"`
+	Species               string         `json:"species"`
+	Latitude              float64        `json:"latitude"`
+	Longitude             float64        `json:"longitude"`
+	GPSAccuracyMeters     float64        `json:"gpsAccuracyMeters"`
+	MethodologyVersion    string         `json:"methodologyVersion"`
+	DeviceTimestamp       time.Time      `json:"deviceTimestamp"`
+	ServerReceiptTime     time.Time      `json:"serverReceiptTime"`
+	Observations          string         `json:"observations,omitempty"`
+	AttestationStatement  string         `json:"attestationStatement,omitempty"`
+	Evidence              []evidenceView `json:"evidence"`
 }
 
 type evidenceView struct {
@@ -389,7 +399,7 @@ func (r *router) activityDetail(c *gin.Context) {
 
 	// Load monitoring records. If the lookup fails the record stays nil.
 	if records, err := r.projects.RecordsFor(activityID); err == nil && len(records) > 0 {
-		rv := r.buildMonitoringRecordView(records[0])
+		rv := r.buildMonitoringRecordView(records[0], r.plotReferenceForPlotID(activity.PlotID))
 		view.Record = &rv
 	}
 
@@ -410,17 +420,21 @@ func (r *router) activityDetail(c *gin.Context) {
 	c.JSON(http.StatusOK, view)
 }
 
-func (r *router) buildMonitoringRecordView(rec models.MonitoringRecord) monitoringRecordView {
+func (r *router) buildMonitoringRecordView(rec models.MonitoringRecord, ref geo.PlotReference) monitoringRecordView {
 	coordinateSource := rec.CoordinateSource
 	if coordinateSource == "" {
 		coordinateSource = "unrecorded"
 	}
+	flag := geo.EvaluateCoordinateFlag(ref, rec.Latitude, rec.Longitude, rec.GPSAccuracyMeters, coordinateSource)
 	view := monitoringRecordView{
 		ID: rec.ID, ClientID: rec.ClientID, MonitorID: rec.MonitorID,
 		Signed: rec.Signed, LowAccuracy: rec.GPSAccuracyMeters > 100,
 		CoordinateSource: coordinateSource, ContentCommitment: rec.ContentCommitment,
-		SyncStatus: rec.SyncStatus,
-		AliveCount: rec.AliveCount, PlantedCount: rec.PlantedCount,
+		CoordinateFlagLevel: flag.Level, PlotContainment: flag.Containment,
+		PlotContainmentBasis: flag.ContainmentBasis, DistanceOutsideMeters: flag.DistanceOutsideMeters,
+		CoordinateFlagLabel: flag.Label,
+		SyncStatus:          rec.SyncStatus,
+		AliveCount:          rec.AliveCount, PlantedCount: rec.PlantedCount,
 		AverageHeightMetres: rec.AverageHeightMetres,
 		Species:             firstSpecies(rec.Species),
 		Latitude:            rec.Latitude, Longitude: rec.Longitude,
@@ -444,6 +458,25 @@ func (r *router) buildMonitoringRecordView(rec models.MonitoringRecord) monitori
 	return view
 }
 
+func (r *router) plotReferenceForPlotID(plotID string) geo.PlotReference {
+	if plotID == "" {
+		return geo.PlotReference{Basis: geo.BasisNone}
+	}
+	var plot models.Plot
+	if err := r.db.Select("id", "boundary", "latitude", "longitude", "area_hectares").Where("id = ?", plotID).First(&plot).Error; err != nil {
+		return geo.PlotReference{Basis: geo.BasisNone}
+	}
+	return geo.BuildPlotReference(plot.Boundary, plot.Latitude, plot.Longitude, plot.AreaHectares)
+}
+
+func (r *router) plotReferenceForActivity(activityID string) geo.PlotReference {
+	var activity models.ConservationActivity
+	if err := r.db.Select("id", "plot_id").Where("id = ?", activityID).First(&activity).Error; err != nil {
+		return geo.PlotReference{Basis: geo.BasisNone}
+	}
+	return r.plotReferenceForPlotID(activity.PlotID)
+}
+
 // activityMonitoringRecords lists every monitoring record for an activity the
 // caller can read (including the verifier assigned to a verification request).
 func (r *router) activityMonitoringRecords(c *gin.Context) {
@@ -458,9 +491,10 @@ func (r *router) activityMonitoringRecords(c *gin.Context) {
 		fail(c, err)
 		return
 	}
+	ref := r.plotReferenceForActivity(activityID)
 	views := make([]monitoringRecordView, 0, len(records))
 	for _, rec := range records {
-		views = append(views, r.buildMonitoringRecordView(rec))
+		views = append(views, r.buildMonitoringRecordView(rec, ref))
 	}
 	c.JSON(http.StatusOK, views)
 }
@@ -1059,7 +1093,7 @@ func (r *router) listActivities(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	items, err := r.projects.Activities(c.Param("id"))
+	items, err := r.projects.ActivitiesForUser(c.GetString("user_id"), c.Param("id"))
 	if err != nil {
 		fail(c, err)
 		return

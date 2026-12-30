@@ -102,6 +102,13 @@ func New(deps Dependencies) http.Handler {
 	v1 := engine.Group("/api/v1")
 	v1.GET("/health", r.health)
 
+	// Provider payment webhooks (publicly reachable, authenticated by provider
+	// signature/query verification rather than a user session).
+	v1.POST("/webhooks/stripe", publicLimit, bodyLimit, r.stripeWebhook)
+	v1.POST("/webhooks/mpesa/stk", publicLimit, bodyLimit, r.mpesaSTKCallback)
+	v1.POST("/webhooks/mpesa/b2c/result", publicLimit, bodyLimit, r.mpesaB2CResultCallback)
+	v1.POST("/webhooks/mpesa/b2c/timeout", publicLimit, bodyLimit, r.mpesaB2CTimeoutCallback)
+
 	v1.POST("/auth/register", authLimit, bodyLimit, deps.AuthHandler.Register)
 	v1.POST("/auth/login", authLimit, bodyLimit, deps.AuthHandler.Login)
 	v1.POST("/auth/refresh", authLimit, bodyLimit, deps.AuthHandler.Refresh)
@@ -121,6 +128,7 @@ func New(deps Dependencies) http.Handler {
 	session.Use(auth.RequireLocal(deps.Auth), auditWrites(deps.DB, "api_write"))
 	{
 		session.GET("/auth/me", deps.AuthHandler.Me)
+		session.PATCH("/users/me", bodyLimit, deps.AuthHandler.UpdateMe)
 		session.POST("/auth/logout", deps.AuthHandler.Logout)
 		session.POST("/auth/step-up", bodyLimit, deps.AuthHandler.StepUp(deps.StepUp))
 		session.POST("/auth/password", bodyLimit, deps.AuthHandler.SetPassword)
@@ -143,6 +151,14 @@ func New(deps Dependencies) http.Handler {
 		session.GET("/monitors", r.listMonitors)
 		session.PATCH("/projects/:id/plots/:plotId", bodyLimit, r.updatePlot)
 		session.GET("/methodologies", r.methodologies)
+		session.GET("/marketplace/payments/:id", r.paymentOrderStatus)
+		session.GET("/payouts/account", r.getPayoutAccount)
+		session.PUT("/payouts/account", bodyLimit, r.updatePayoutAccount)
+		session.POST("/payouts/stripe/onboard", bodyLimit, r.startStripeOnboarding)
+		session.POST("/payouts/withdrawals/:id/refresh", bodyLimit, r.refreshWithdrawal)
+		session.GET("/projects/:id/payouts", r.projectPayouts)
+		session.GET("/projects/:id/withdrawals", r.listProjectWithdrawals)
+		session.POST("/projects/:id/withdrawals", bodyLimit, r.requestProjectWithdrawal)
 		session.POST("/projects", bodyLimit, r.createProject)
 		session.GET("/projects/:id/dashboard", r.dashboard)
 		session.GET("/projects/:id/wallet", r.wallet)
@@ -265,6 +281,9 @@ func New(deps Dependencies) http.Handler {
 		session.GET("/admin/satellite/passes", r.requireAdmin, r.adminSatellitePasses)
 		session.GET("/admin/sync-actions", r.requireAdmin, r.adminSyncActions)
 		session.GET("/admin/methodologies", r.requireAdmin, r.adminMethodologies)
+		session.POST("/admin/methodologies", r.requireAdmin, bodyLimit, r.createMethodologyAdmin)
+		session.PATCH("/admin/methodologies/:id", r.requireAdmin, bodyLimit, r.updateMethodologyAdmin)
+		session.GET("/admin/withdrawals", r.requireAdmin, r.adminListWithdrawals)
 		session.GET("/admin/search", r.requireAdmin, r.adminSearch)
 	}
 

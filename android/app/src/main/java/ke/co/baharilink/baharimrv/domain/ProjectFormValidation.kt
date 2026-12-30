@@ -10,6 +10,8 @@ data class CreateProjectFormState(
     val methodologyId: String = "",
     val conservationType: String = "mangrove",
     val communityGroup: String = "",
+    val county: String = "",
+    val region: String = "",
     val species: String = defaultSpeciesForConservationType("mangrove"),
     val communityShareBasisPoints: String = "6000",
     val sites: String = "",

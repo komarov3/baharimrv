@@ -51,9 +51,17 @@ class AuthRepository @Inject constructor(
      * A first registration can return 202 with no token while IOTA provisioning
      * runs. That is reported as recorded-but-not-signed-in, not as a session.
      */
-    suspend fun register(email: String, password: String, name: String, phone: String, role: String): Boolean {
+    suspend fun register(
+        email: String,
+        password: String,
+        name: String,
+        phone: String,
+        role: String,
+        county: String? = null,
+        region: String? = null,
+    ): Boolean {
         val response = api.register(
-            RegisterRequest(email.trim(), password, name.trim(), phone.trim().ifBlank { null }, role),
+            RegisterRequest(email.trim(), password, name.trim(), phone.trim().ifBlank { null }, role, county, region),
         )
         if (response.sessionToken.isNullOrEmpty()) return false
         storeSession(response, nativeIssuer(), email)

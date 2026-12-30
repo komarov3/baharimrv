@@ -363,25 +363,27 @@ type CreateResaleInput struct {
 }
 
 type ResaleListingView struct {
-	ID                string       `json:"id"`
-	BatchID           string       `json:"batchId"`
-	ProjectID         string       `json:"projectId"`
-	ProjectName       string       `json:"projectName"`
-	Vintage           string       `json:"vintage"`
-	RegistryName      string       `json:"registryName"`
-	SellerID          string       `json:"sellerId"`
-	QuantityTonnes    string       `json:"quantityTonnes"`
-	AvailableTonnes   string       `json:"availableTonnes"`
-	PricePerTonne     money.Amount `json:"pricePerTonne"`
-	Status            string       `json:"status"`
-	Mode              string       `json:"mode"`
-	CreatedAt         time.Time    `json:"createdAt"`
+	ID              string       `json:"id"`
+	BatchID         string       `json:"batchId"`
+	ProjectID       string       `json:"projectId"`
+	ProjectName     string       `json:"projectName"`
+	Vintage         string       `json:"vintage"`
+	RegistryName    string       `json:"registryName"`
+	SellerID        string       `json:"sellerId"`
+	QuantityTonnes  string       `json:"quantityTonnes"`
+	AvailableTonnes string       `json:"availableTonnes"`
+	PricePerTonne   money.Amount `json:"pricePerTonne"`
+	Status          string       `json:"status"`
+	Mode            string       `json:"mode"`
+	CreatedAt       time.Time    `json:"createdAt"`
 }
 
 type ResalePurchaseInput struct {
 	QuantityTonnes string `json:"quantityTonnes"`
 	StepUpCode     string `json:"stepUpCode"`
 	IdempotencyKey string `json:"idempotencyKey"`
+	PaymentMethod  string `json:"paymentMethod,omitempty"`
+	PhoneNumber    string `json:"phoneNumber,omitempty"`
 }
 
 func (s *Service) CreateResaleListing(sellerID string, in CreateResaleInput) (ResaleListingView, error) {
@@ -516,6 +518,15 @@ func (s *Service) PurchaseResaleListing(ctx context.Context, buyerID, listingID 
 	if replay, ok := s.replayTransfer(buyerID, actionResalePurchase, in.IdempotencyKey); ok {
 		return replay, nil
 	}
+	if s.paymentMode == "live" {
+		var existing models.PaymentOrder
+		if err := s.db.WithContext(ctx).Where("buyer_id = ? AND idempotency_key = ? AND kind = ?", buyerID, in.IdempotencyKey, "resale").First(&existing).Error; err == nil {
+			if existing.Status == "pending" || existing.Status == "processing" {
+				existing = s.reconcilePaymentOrder(ctx, existing)
+			}
+			return s.resalePendingResult(existing)
+		}
+	}
 	if err := s.stepUp.Consume(buyerID, in.StepUpCode, StepUpPurchase); err != nil {
 		return TransferResult{}, ErrStepUp
 	}
@@ -533,6 +544,9 @@ func (s *Service) PurchaseResaleListing(ctx context.Context, buyerID, listingID 
 	avail, err := decimal.NewFromString(listing.AvailableQuantity)
 	if err != nil || qty.Cmp(avail) > 0 {
 		return TransferResult{}, fmt.Errorf("%w: only %s tCO2e remain on this resale listing", ErrValidation, listing.AvailableQuantity)
+	}
+	if s.paymentMode == "live" {
+		return s.purchaseResaleWithGateway(ctx, buyerID, in, listing, qty)
 	}
 	now := s.now()
 	remaining := avail.Sub(qty)

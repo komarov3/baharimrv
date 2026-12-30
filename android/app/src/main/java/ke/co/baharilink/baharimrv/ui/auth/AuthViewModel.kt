@@ -24,6 +24,8 @@ data class AuthUiState(
     val password: String = "",
     val displayName: String = "",
     val phone: String = "",
+    val county: String = "",
+    val region: String = "",
     val role: String = "field_monitor",
     val registering: Boolean = false,
     val loading: Boolean = false,
@@ -75,6 +77,8 @@ class AuthViewModel @Inject constructor(private val repository: AuthRepository) 
                     name = current.displayName,
                     phone = current.phone,
                     role = current.role,
+                    county = current.county.trim().ifBlank { null },
+                    region = current.region.trim().ifBlank { null },
                 )
                 _state.update {
                     it.copy(

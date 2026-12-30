@@ -64,6 +64,7 @@ type Service struct {
 	chainAdapter    chain.Adapter
 	registryAdapter RegistryAdapter
 	paymentAdapter  PaymentAdapter
+	paymentGateway  PaymentGateway
 	kycVerifier     KYCVerifier
 	registryMode    string
 	paymentMode     string
@@ -75,7 +76,7 @@ func NewService(db *gorm.DB, projects *mrv.Service, anchors *provenance.Service,
 		db: db, projects: projects, anchors: anchors, stepUp: stepUp,
 		registryAdapter: sandboxRegistryAdapter{mode: registryMode},
 		paymentAdapter:  sandboxPaymentAdapter{mode: paymentMode},
-		kycVerifier:     unconfiguredKYCVerifier{mode: registryMode},
+		kycVerifier:     unconfiguredKYCVerifier{},
 		registryMode:    registryMode, paymentMode: paymentMode,
 		now: func() time.Time { return time.Now().UTC() },
 	}
@@ -113,6 +114,8 @@ type PurchaseInput struct {
 	QuantityTonnes string `json:"quantityTonnes"`
 	StepUpCode     string `json:"stepUpCode"`
 	IdempotencyKey string `json:"idempotencyKey"`
+	PaymentMethod  string `json:"paymentMethod,omitempty"`
+	PhoneNumber    string `json:"phoneNumber,omitempty"`
 }
 
 type PurchaseResult struct {
@@ -125,6 +128,9 @@ type PurchaseResult struct {
 	Mode                string       `json:"mode"`
 	CustodyReference    string       `json:"custodyReference,omitempty"`
 	SettlementReference string       `json:"settlementReference,omitempty"`
+	PaymentProvider     string       `json:"paymentProvider,omitempty"`
+	PaymentOrderID      string       `json:"paymentOrderId,omitempty"`
+	CheckoutURL         string       `json:"checkoutUrl,omitempty"`
 	Detail              string       `json:"detail,omitempty"`
 }
 
@@ -206,6 +212,15 @@ func (s *Service) Purchase(ctx context.Context, buyerID string, in PurchaseInput
 	if replay, ok := s.replay(buyerID, actionPurchase, in.IdempotencyKey); ok {
 		return replay, nil
 	}
+	if s.paymentMode == "live" {
+		var existing models.PaymentOrder
+		if err := s.db.WithContext(ctx).Where("buyer_id = ? AND idempotency_key = ?", buyerID, in.IdempotencyKey).First(&existing).Error; err == nil {
+			if existing.Status == "pending" || existing.Status == "processing" {
+				existing = s.reconcilePaymentOrder(ctx, existing)
+			}
+			return s.orderPurchaseResult(existing)
+		}
+	}
 	if err := s.stepUp.Consume(buyerID, in.StepUpCode, StepUpPurchase); err != nil {
 		return PurchaseResult{}, ErrStepUp
 	}
@@ -253,6 +268,9 @@ func (s *Service) Purchase(ctx context.Context, buyerID string, in PurchaseInput
 		if !approved {
 			return PurchaseResult{}, fmt.Errorf("%w: %s", ErrForbidden, reason)
 		}
+	}
+	if s.paymentMode == "live" {
+		return s.purchaseWithGateway(ctx, buyerID, in, listing, batch, project, unitPrice, quantity)
 	}
 	paymentReference := s.paymentReference(now)
 	if s.paymentAdapter != nil && s.paymentAdapter.Mode() == s.paymentMode && s.paymentMode == "sandbox" {

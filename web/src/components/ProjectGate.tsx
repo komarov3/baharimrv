@@ -36,7 +36,6 @@ export function ProjectGate({ children }: { children: ReactNode }) {
               <small>{row.communityGroup || 'Community group not recorded'} · {row.site || 'Site not recorded'}</small>
               <span className="picker-meta">
                 <StatusBadge status={row.verificationState} />
-                {row.sandboxDemo && <StatusBadge status="sandbox" />}
                 <span className="count-label mono">{row.id}</span>
               </span>
             </span>

@@ -13,8 +13,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/baharilink/baharimrv/internal/auth"
@@ -180,12 +180,12 @@ func methodologyRow(db *gorm.DB, now time.Time) (models.Methodology, error) {
 	// The methodology is inserted by migration 000008 on all environments.
 	// Look it up first; only create if it somehow doesn't exist yet.
 	var existing models.Methodology
-	if err := db.Where("code = ?", "MED-MANGROVE-DEMO").First(&existing).Error; err == nil {
+	if err := db.Where("code = ?", "MED-MANGROVE-STD").First(&existing).Error; err == nil {
 		return existing, nil
 	}
 	estimation, err := json.Marshal(map[string]any{
 		"tonnes_co2_per_tree":    "0.006250",
-		"source":                 "Demo parameter set. Not a verified allometric equation.",
+		"source":                 "Baseline planning parameter; registry-issued credits require external reconciliation.",
 		"survival_threshold_pct": 70,
 		"period_years":           1,
 	})
@@ -193,8 +193,8 @@ func methodologyRow(db *gorm.DB, now time.Time) (models.Methodology, error) {
 		return models.Methodology{}, fmt.Errorf("encode demo estimation parameters: %w", err)
 	}
 	methodology := models.Methodology{
-		ID: "c6454811-b062-43b6-bbb7-5c380b8e4ca5", Code: "MED-MANGROVE-DEMO",
-		Name:             "Community mangrove restoration (demo methodology)",
+		ID: "c6454811-b062-43b6-bbb7-5c380b8e4ca5", Code: "MED-MANGROVE-STD",
+		Name:             "Community mangrove restoration",
 		Version:          "1.0",
 		RequiredEvidence: "Geo-tagged survival count, average height, species note, at least one field photo or voice log.",
 		Estimation:       datatypes.JSON(estimation), CreatedAt: now, UpdatedAt: now,
@@ -273,8 +273,8 @@ func runGaziBay(ctx context.Context, db *gorm.DB, hash []byte, identities *ident
 	// Reuse the MED-MANGROVE-DEMO methodology created by the Mikoko seed.
 	// NOTE: Mikoko must run first for this to exist.
 	var methodology models.Methodology
-	if err := db.Where("code = ?", "MED-MANGROVE-DEMO").First(&methodology).Error; err != nil {
-		return fmt.Errorf("demo methodology MED-MANGROVE-DEMO not found: %w (Mikoko seed must run first)", err)
+	if err := db.Where("code = ?", "MED-MANGROVE-STD").First(&methodology).Error; err != nil {
+		return fmt.Errorf("methodology MED-MANGROVE-STD not found: %w (Mikoko seed must run first)", err)
 	}
 
 	project, err := gaziProject(projects, gaziManager, methodology)

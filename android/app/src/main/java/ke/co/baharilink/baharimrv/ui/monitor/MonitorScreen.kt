@@ -86,9 +86,16 @@ import java.util.UUID
 import ke.co.baharilink.baharimrv.data.local.EvidenceKind
 import ke.co.baharilink.baharimrv.data.local.MonitoringWithEvidence
 import ke.co.baharilink.baharimrv.data.local.SyncState
+import ke.co.baharilink.baharimrv.data.remote.PlotDto
 import ke.co.baharilink.baharimrv.data.repository.EvidenceSelection
 import ke.co.baharilink.baharimrv.data.repository.MonitoringRepository
+import ke.co.baharilink.baharimrv.domain.COORDINATE_FLAG_CAUTION
+import ke.co.baharilink.baharimrv.domain.COORDINATE_FLAG_OK
 import ke.co.baharilink.baharimrv.domain.HeaderChipTone
+import ke.co.baharilink.baharimrv.domain.PlotCoordinateFlag
+import ke.co.baharilink.baharimrv.domain.buildPlotGeometryReference
+import ke.co.baharilink.baharimrv.domain.evaluatePlotCoordinateFlag
+import ke.co.baharilink.baharimrv.domain.plotCoordinateFlagChipLabel
 import ke.co.baharilink.baharimrv.domain.coordinateSourceLabel
 import ke.co.baharilink.baharimrv.domain.formatCoordinateAccuracy
 import ke.co.baharilink.baharimrv.domain.syncHeaderSummary
@@ -503,7 +510,7 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                 if (state.records.isEmpty()) {
                     Text("No field records on this device.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    state.records.forEach { QueuedRecordRow(it, viewModel) }
+                    state.records.forEach { QueuedRecordRow(it, viewModel, state.availablePlots) }
                 }
             }
         }
@@ -670,6 +677,31 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                     CaptureField(state.longitude, viewModel::setLongitude, "Longitude", Modifier.weight(1f), KeyboardType.Decimal)
                 }
                 CaptureField(state.gpsAccuracy, viewModel::setGpsAccuracy, "Location accuracy (m)", keyboardType = KeyboardType.Decimal)
+                val plotFlagReference = remember(state.plotId, state.availablePlots) {
+                    state.availablePlots.firstOrNull { it.id == state.plotId }?.let { plot ->
+                        buildPlotGeometryReference(
+                            plot.boundary?.type,
+                            plot.boundary?.coordinates,
+                            plot.latitude,
+                            plot.longitude,
+                            plot.areaHectares,
+                        )
+                    }
+                }
+                val captureCoordinateFlag = remember(plotFlagReference, state.latitude, state.longitude, state.gpsAccuracy, state.coordinateSource) {
+                    plotFlagReference?.let { ref ->
+                        evaluatePlotCoordinateFlag(
+                            ref = ref,
+                            latitude = state.latitude.trim().toDoubleOrNull(),
+                            longitude = state.longitude.trim().toDoubleOrNull(),
+                            accuracyMeters = state.gpsAccuracy.trim().toDoubleOrNull(),
+                            coordinateSource = state.coordinateSource.toStorageValue(),
+                        )
+                    }
+                }
+                if (captureCoordinateFlag != null) {
+                    PlotCoordinateFlagBanner(captureCoordinateFlag, showNonBlockingNote = true)
+                }
                 Text("Manual coordinates are allowed but marked unverified. Network provider fixes are labelled network, never satellite GPS.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -695,8 +727,36 @@ private fun Notice(text: String, container: Color, content: Color, icon: ImageVe
     }
 }
 
+private fun coordinateFlagChipTone(level: String): ChipTone = when (level) {
+    COORDINATE_FLAG_OK -> ChipTone.POSITIVE
+    COORDINATE_FLAG_CAUTION -> ChipTone.WARNING
+    "warning" -> ChipTone.ERROR
+    else -> ChipTone.NEUTRAL
+}
+
 @Composable
-private fun QueuedRecordRow(item: MonitoringWithEvidence, viewModel: MonitorViewModel) {
+private fun PlotCoordinateFlagBanner(flag: PlotCoordinateFlag, showNonBlockingNote: Boolean) {
+    val (container, content) = when (flag.level) {
+        COORDINATE_FLAG_OK -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+        COORDINATE_FLAG_CAUTION -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+        else -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+    }
+    Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = container, contentColor = content) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            StatusChip(plotCoordinateFlagChipLabel(flag), tone = coordinateFlagChipTone(flag.level))
+            Text(flag.label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+            if (showNonBlockingNote) {
+                Text(
+                    "Non-blocking check · saving is never blocked and coordinates are never adjusted. Plot geometry comes from the on-device cache.",
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QueuedRecordRow(item: MonitoringWithEvidence, viewModel: MonitorViewModel, plots: List<PlotDto>) {
     val record = item.record
     var confirmDiscard by remember { mutableStateOf(false) }
 
@@ -707,6 +767,24 @@ private fun QueuedRecordRow(item: MonitoringWithEvidence, viewModel: MonitorView
         }
         val locationLabel = coordinateSourceLabel(record.coordinateSource, formatCoordinateAccuracy(record.gpsAccuracyMeters)).text
         Text("${record.aliveCount}/${record.plantedCount} alive • ${record.averageHeightMeters} m avg • $locationLabel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val recordPlot = plots.firstOrNull { it.id == record.plotId }
+        if (recordPlot != null) {
+            val recordFlag = remember(recordPlot, record.latitude, record.longitude, record.gpsAccuracyMeters, record.coordinateSource) {
+                evaluatePlotCoordinateFlag(
+                    buildPlotGeometryReference(
+                        recordPlot.boundary?.type,
+                        recordPlot.boundary?.coordinates,
+                        recordPlot.latitude,
+                        recordPlot.longitude,
+                        recordPlot.areaHectares,
+                    ),
+                    record.latitude, record.longitude, record.gpsAccuracyMeters, record.coordinateSource,
+                )
+            }
+            Row(modifier = Modifier.padding(top = 4.dp)) {
+                StatusChip(plotCoordinateFlagChipLabel(recordFlag), tone = coordinateFlagChipTone(recordFlag.level))
+            }
+        }
         if (record.observations.isNotBlank()) {
             Text("Notes: ${record.observations}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }

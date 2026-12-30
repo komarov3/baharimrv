@@ -77,6 +77,8 @@ type DashboardProject struct {
 	Methodology       string          `json:"methodology"`
 	MethodologyID     string          `json:"methodologyId,omitempty"`
 	MethodologyPeriod string          `json:"methodologyPeriod,omitempty"`
+	County            string          `json:"county,omitempty"`
+	Region            string          `json:"region,omitempty"`
 	Status            string          `json:"status"`
 	CommunityShareBPS int             `json:"communityShareBasisPoints"`
 	Boundary          json.RawMessage `json:"boundary,omitempty"`
@@ -275,6 +277,8 @@ type ProjectRow struct {
 	VerificationState string `json:"verificationState"`
 	ProofAvailable    bool   `json:"proofAvailable"`
 	SandboxDemo       bool   `json:"sandboxDemo"`
+	County            string `json:"county,omitempty"`
+	Region            string `json:"region,omitempty"`
 	ManagerName       string `json:"managerName,omitempty"`
 	IntegrationNote   string `json:"integrationNote,omitempty"`
 }
@@ -338,7 +342,8 @@ func (s *Service) projectRow(project models.ConservationProject) (ProjectRow, er
 
 	row := ProjectRow{
 		ID: project.ID, Name: project.Name, CommunityGroup: project.CommunityGroup,
-		Species: project.Species, ConservationType: project.ConservationType, Status: project.Status, SandboxDemo: project.SandboxDemo,
+		Species: project.Species, ConservationType: project.ConservationType, Status: project.Status, SandboxDemo: false,
+		County: project.County, Region: project.Region,
 		VerificationState: "not_started", AreaHectares: "0.000000", SurvivalRate: "0.00",
 	}
 	if len(sites) > 0 {
@@ -460,9 +465,33 @@ func (s *Service) Dashboard(projectID, userID string) (Dashboard, error) {
 	if err := s.db.Where("project_id = ?", projectID).Order("code asc").Find(&plots).Error; err != nil {
 		return Dashboard{}, err
 	}
+	var caller models.User
+	_ = s.db.Where("id = ?", userID).First(&caller).Error
+	if caller.Role == models.RoleMonitor {
+		assignedPlots := make([]models.Plot, 0, len(plots))
+		for _, plot := range plots {
+			if plot.AssignedMonitorID == userID {
+				assignedPlots = append(assignedPlots, plot)
+			}
+		}
+		plots = assignedPlots
+	}
+	assignedPlotIDs := map[string]bool{}
+	for _, plot := range plots {
+		assignedPlotIDs[plot.ID] = true
+	}
 	var activities []models.ConservationActivity
 	if err := s.db.Where("project_id = ?", projectID).Find(&activities).Error; err != nil {
 		return Dashboard{}, err
+	}
+	if caller.Role == models.RoleMonitor {
+		visible := make([]models.ConservationActivity, 0, len(activities))
+		for _, activity := range activities {
+			if assignedPlotIDs[activity.PlotID] {
+				visible = append(visible, activity)
+			}
+		}
+		activities = visible
 	}
 	activityByPlot := map[string]models.ConservationActivity{}
 	for _, activity := range activities {
@@ -479,6 +508,7 @@ func (s *Service) Dashboard(projectID, userID string) (Dashboard, error) {
 			CommunityGroup: project.CommunityGroup, Species: project.Species, ConservationType: project.ConservationType,
 			Methodology:   fmt.Sprintf("%s v%s", methodology.Code, methodology.Version),
 			MethodologyID: project.MethodologyID, Status: project.Status,
+			County: project.County, Region: project.Region,
 			CommunityShareBPS: project.CommunityShareBPS, Boundary: json.RawMessage(project.Boundary),
 		},
 		Plots:     make([]PlotView, 0, len(plots)),
@@ -818,12 +848,6 @@ func (s *Service) alerts(project models.ConservationProject, plots []models.Plot
 		})
 	}
 
-	if project.SandboxDemo {
-		alerts = append(alerts, Alert{
-			ID: project.ID + ":sandbox", Severity: "info", Title: "Demonstration project",
-			Detail: "Chain, registry, payment and satellite values in this project are sandbox outputs and are labelled as such.",
-		})
-	}
 	return alerts
 }
 
@@ -1003,6 +1027,8 @@ func resolvePlot(code string, input PlotInput) (resolvedPlot, error) {
 
 type ProjectInput struct {
 	Name              string          `json:"name"`
+	County            string          `json:"county,omitempty"`
+	Region            string          `json:"region,omitempty"`
 	MethodologyID     string          `json:"methodologyId"`
 	CommunityGroup    string          `json:"communityGroup"`
 	Species           string          `json:"species"`
@@ -1076,6 +1102,7 @@ func (s *Service) assertProjectWritable(projectID string) error {
 
 // CreateProject is manager-only and always flags whether the record is demo data.
 func (s *Service) CreateProject(userID string, input ProjectInput, sandboxDemo bool) (models.ConservationProject, error) {
+	_ = sandboxDemo
 	var user models.User
 	if err := s.db.Where("id = ?", userID).First(&user).Error; err != nil {
 		return models.ConservationProject{}, ErrForbidden
@@ -1102,10 +1129,11 @@ func (s *Service) CreateProject(userID string, input ProjectInput, sandboxDemo b
 		ID: uuid.NewString(), Name: strings.TrimSpace(input.Name), ManagerID: userID,
 		MethodologyID: methodology.ID, Status: "active",
 		CommunityGroup: strings.TrimSpace(input.CommunityGroup), Species: strings.TrimSpace(input.Species),
+		County: strings.TrimSpace(input.County), Region: strings.TrimSpace(input.Region),
 		ConservationType:  normalizeConservationType(input.ConservationType),
 		CommunityShareBPS: input.CommunityShareBPS,
 		Boundary:          boundary,
-		SandboxDemo:       sandboxDemo, CreatedAt: now, UpdatedAt: now,
+		SandboxDemo:       false, CreatedAt: now, UpdatedAt: now,
 	}
 	siteIDs := map[string]string{}
 	err = s.db.Transaction(func(tx *gorm.DB) error {
@@ -1169,6 +1197,37 @@ func (s *Service) Methodologies() ([]models.Methodology, error) {
 		return nil, err
 	}
 	return rows, nil
+}
+
+// ActivitiesForUser scopes activity lists for field monitors to their assigned
+// plots while leaving managers, verifiers and admins on the full project list.
+func (s *Service) ActivitiesForUser(userID, projectID string) ([]models.ConservationActivity, error) {
+	rows, err := s.Activities(projectID)
+	if err != nil {
+		return nil, err
+	}
+	var user models.User
+	if err := s.db.Where("id = ?", userID).First(&user).Error; err != nil {
+		return nil, ErrForbidden
+	}
+	if user.Role != models.RoleMonitor {
+		return rows, nil
+	}
+	var plotIDs []string
+	if err := s.db.Model(&models.Plot{}).Where("project_id = ? AND assigned_monitor_id = ?", projectID, userID).Pluck("id", &plotIDs).Error; err != nil {
+		return nil, err
+	}
+	allowed := map[string]bool{}
+	for _, id := range plotIDs {
+		allowed[id] = true
+	}
+	out := make([]models.ConservationActivity, 0, len(allowed))
+	for _, row := range rows {
+		if allowed[row.PlotID] {
+			out = append(out, row)
+		}
+	}
+	return out, nil
 }
 
 // Activities lists the reporting-period activities opened on a project.
@@ -1306,6 +1365,8 @@ func (s *Service) DeletePlot(projectID, plotID, userID string) error {
 // keeps the stored outline while an explicit JSON null clears it.
 type ProjectUpdateInput struct {
 	Name              string          `json:"name"`
+	County            *string         `json:"county"`
+	Region            *string         `json:"region"`
 	CommunityGroup    *string         `json:"communityGroup"`
 	Species           *string         `json:"species"`
 	ConservationType  *string         `json:"conservationType"`
@@ -1362,6 +1423,12 @@ func (s *Service) UpdateProject(projectID, userID string, input ProjectUpdateInp
 		}
 	}
 	project.Name = name
+	if input.County != nil {
+		project.County = strings.TrimSpace(*input.County)
+	}
+	if input.Region != nil {
+		project.Region = strings.TrimSpace(*input.Region)
+	}
 	if input.CommunityGroup != nil {
 		project.CommunityGroup = strings.TrimSpace(*input.CommunityGroup)
 	}

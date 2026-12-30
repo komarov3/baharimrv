@@ -15,6 +15,11 @@ import type {
   LinkedPlatform,
   MarketplaceListing,
   MarketplaceOrder,
+  PaymentOrderView,
+  PayoutAccount,
+  ProjectPayouts,
+  Withdrawal,
+  User,
   MethodologyTable,
   MonitoringRecordPayload,
   MonitoringRecordResult,
@@ -222,9 +227,15 @@ export class ApiClient {
     email: string;
     password: string;
     phone?: string;
+    county?: string;
+    region?: string;
     role: 'project_manager' | 'field_monitor' | 'independent_verifier' | 'carbon_buyer';
   }) {
     return this.post<AuthSession>('/auth/register', input);
+  }
+
+  updateMe(input: { county?: string; region?: string; phone?: string }) {
+    return this.request<{ user: User }>('/users/me', { method: 'PATCH', body: JSON.stringify(input) });
   }
 
   /**
@@ -396,7 +407,7 @@ export class ApiClient {
     return this.request<ResaleListing>(`/marketplace/resales/${encodeURIComponent(resaleId)}`, { method: 'PATCH', body: JSON.stringify({ status }) });
   }
 
-  purchaseResale(resaleId: string, input: { quantityTonnes: string; stepUpCode?: string; idempotencyKey?: string }) {
+  purchaseResale(resaleId: string, input: { quantityTonnes: string; stepUpCode?: string; idempotencyKey?: string; paymentMethod?: 'mpesa' | 'stripe'; phoneNumber?: string }) {
     return this.idempotent<TransferResult>(`/marketplace/resales/${encodeURIComponent(resaleId)}/purchases`, input, input.idempotencyKey);
   }
 
@@ -466,8 +477,37 @@ export class ApiClient {
     return this.idempotent<TransferResult>(`/credit-batches/${encodeURIComponent(batchId)}/transfer`, input, input.idempotencyKey);
   }
 
-  purchase(input: { listingId: string; quantityTonnes: string; stepUpCode?: string; idempotencyKey?: string }) {
+  purchase(input: { listingId: string; quantityTonnes: string; stepUpCode?: string; idempotencyKey?: string; paymentMethod?: 'mpesa' | 'stripe'; phoneNumber?: string }) {
     return this.idempotent<PurchaseResult>('/marketplace/purchases', input, input.idempotencyKey);
+  }
+
+  getPaymentOrder(orderId: string) {
+    return this.get<PaymentOrderView>(`/marketplace/payments/${encodeURIComponent(orderId)}`);
+  }
+
+  getPayoutAccount(refresh = false) {
+    return this.get<PayoutAccount>(`/payouts/account${refresh ? '?refresh=true' : ''}`);
+  }
+
+  updatePayoutAccount(mpesaPhone: string) {
+    return this.request<PayoutAccount>('/payouts/account', { method: 'PUT', body: JSON.stringify({ mpesaPhone }) });
+  }
+
+  startStripeOnboarding(country?: string) {
+    return this.post<{ url: string; account: PayoutAccount }>('/payouts/stripe/onboard', { country: country || undefined });
+  }
+
+  getProjectPayouts(projectId: string) {
+    return this.get<ProjectPayouts>(`/projects/${encodeURIComponent(projectId)}/payouts`);
+  }
+
+  async getProjectWithdrawals(projectId: string) {
+    const res = await this.get<{ items: Withdrawal[] }>(`/projects/${encodeURIComponent(projectId)}/withdrawals`);
+    return res.items ?? [];
+  }
+
+  requestWithdrawal(projectId: string, input: { amount: string; currency: string; rail: 'mpesa' | 'stripe'; phoneNumber?: string; stepUpCode: string; idempotencyKey?: string }) {
+    return this.idempotent<Withdrawal>(`/projects/${encodeURIComponent(projectId)}/withdrawals`, input, input.idempotencyKey);
   }
 
   retire(batchId: string, input: { quantityTonnes: string; reason: string; stepUpCode?: string; idempotencyKey?: string }) {

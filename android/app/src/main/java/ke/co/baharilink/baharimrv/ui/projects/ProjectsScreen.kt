@@ -112,9 +112,6 @@ fun ProjectsScreen(
                 Text("Site: ${project.site ?: "—"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Species: ${project.species ?: "—"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Manager: ${project.managerName ?: "—"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (project.sandboxDemo) {
-                    Text("Sandbox demo project", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
-                }
             }
         }
     }
@@ -166,6 +163,22 @@ private fun CreateProjectForm(
             supportingText = { fieldError(PROJECT_FIELD_COMMUNITY_GROUP)?.let { Text(it) } },
             shape = MaterialTheme.shapes.small,
             modifier = Modifier.fillMaxWidth().trackFieldTouch(PROJECT_FIELD_COMMUNITY_GROUP),
+        )
+        OutlinedTextField(
+            value = form.county,
+            onValueChange = { value -> viewModel.updateCreateForm { it.copy(county = value) } },
+            label = { Text("County (optional)") },
+            singleLine = true,
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = form.region,
+            onValueChange = { value -> viewModel.updateCreateForm { it.copy(region = value) } },
+            label = { Text("Region / country (optional)") },
+            singleLine = true,
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth(),
         )
         var conservationExpanded by remember { mutableStateOf(false) }
         val conservationOptions = listOf("mangrove", "seagrass", "reef")

@@ -31,6 +31,46 @@ function RetirementCertificate({ retirement }: { retirement: RetirementResult })
   );
 }
 
+
+function PendingPaymentPanel({ orderId, checkoutUrl, provider, onPaid }: { orderId: string; checkoutUrl?: string; provider?: string; onPaid: () => void }) {
+  const [checking, setChecking] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const check = async () => {
+    setChecking(true);
+    setMessage('');
+    try {
+      const order = await api.getPaymentOrder(orderId);
+      if (order.status === 'paid') {
+        onPaid();
+      } else if (order.status === 'failed' || order.status === 'expired') {
+        setMessage(order.failureReason || `Payment ${order.status}. Reserved credits were released.`);
+      } else {
+        setMessage(`Payment is still ${order.status}. Complete the charge with your provider, then check again.`);
+      }
+    } catch (cause) {
+      setMessage(cause instanceof Error ? cause.message : 'Could not check payment status.');
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  return (
+    <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 420 }}>
+      {checkoutUrl ? (
+        <>
+          <p>Complete card payment in Stripe Checkout. Credits transfer only after Stripe confirms the payment.</p>
+          <a className="button button-primary" href={checkoutUrl} target="_blank" rel="noreferrer">Open secure checkout <ArrowUpRight size={15} /></a>
+        </>
+      ) : (
+        <p>Check your phone for the {provider === 'mpesa' ? 'M-Pesa STK prompt and enter your PIN' : 'provider payment prompt'}. Credits are held and transfer only after payment is verified.</p>
+      )}
+      <Button variant="secondary" onClick={() => void check()} loading={checking}>Check payment status</Button>
+      {message && <p className="field-help">{message}</p>}
+    </div>
+  );
+}
+
 export function CreditsPage() {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
@@ -60,6 +100,8 @@ export function CreditsPage() {
   const [resales, setResales] = useState<ResaleListing[]>([]);
   const [resaleBuyError, setResaleBuyError] = useState('');
   const [resaleBuyNotice, setResaleBuyNotice] = useState('');
+  const [resalePhone, setResalePhone] = useState('');
+  const [resaleOrder, setResaleOrder] = useState<{ orderId: string; checkoutUrl?: string; provider?: string } | null>(null);
   const [resaleBuyPassword, setResaleBuyPassword] = useState('');
   const [resaleBuyQty, setResaleBuyQty] = useState<Record<string, string>>({});
 
@@ -85,6 +127,8 @@ export function CreditsPage() {
   const [purchaseLoading, setPurchaseLoading] = useState(false);
   const [purchaseError, setPurchaseError] = useState('');
   const [purchase, setPurchase] = useState<PurchaseResult | null>(null);
+  const [methodChoice, setMethodChoice] = useState<'mpesa' | 'stripe' | null>(null);
+  const [paymentPhone, setPaymentPhone] = useState('');
   const [forwardSuccess, setForwardSuccess] = useState<ForwardOrder | null>(null);
 
   // Retirement state
@@ -227,6 +271,7 @@ export function CreditsPage() {
     try { return { amount: multiplyDecimal(quantity, selected.pricePerTonne.amount), currency: selected.pricePerTonne.currency }; }
     catch { return null; }
   }, [quantity, selected]);
+  const chosenMethod: 'mpesa' | 'stripe' = methodChoice ?? (selected?.pricePerTonne.currency === 'KES' ? 'mpesa' : 'stripe');
   const sandbox = selected?.mode === 'sandbox' || purchase?.mode === 'sandbox' || retirement?.mode === 'sandbox';
 
   const buy = async (event: FormEvent) => {
@@ -257,10 +302,19 @@ export function CreditsPage() {
       if (!canPurchase(selected)) { setPurchaseError('This inventory is not reconciled registry-issued credit available for purchase.'); return; }
       if (compareDecimal(quantity, selected.availableTonnes) > 0) { setPurchaseError(`Enter no more than ${selected.availableTonnes} tonnes.`); return; }
       const receipt = await api.stepUp(password, 'marketplace_purchase');
-      const result = await api.purchase({ listingId: selected.id, quantityTonnes: quantity, stepUpCode: receipt.stepUpCode, idempotencyKey: purchaseKey });
+      const result = await api.purchase({
+        listingId: selected.id,
+        quantityTonnes: quantity,
+        stepUpCode: receipt.stepUpCode,
+        idempotencyKey: purchaseKey,
+        paymentMethod: chosenMethod,
+        phoneNumber: chosenMethod === 'mpesa' ? (paymentPhone.trim() || undefined) : undefined,
+      });
       setPurchase(result);
-      setRetireBatch(result.batchId);
-      setRetireQuantity(result.quantityTonnes);
+      if (result.status === 'confirmed' || result.status === 'transferred') {
+        setRetireBatch(result.batchId);
+        setRetireQuantity(result.quantityTonnes);
+      }
       setPassword('');
       setPurchaseKey(crypto.randomUUID());
       reload();
@@ -278,10 +332,25 @@ export function CreditsPage() {
     setResaleBuyNotice('');
     try {
       const receipt = await api.stepUp(resaleBuyPassword, 'marketplace_purchase');
-      const res = await api.purchaseResale(resale.id, { quantityTonnes: qty, stepUpCode: receipt.stepUpCode, idempotencyKey: crypto.randomUUID() });
-      setResaleBuyNotice(`Acquired ${formatQuantity(res.quantityTonnes)} from resale listing.`);
+      const method: 'mpesa' | 'stripe' = resale.pricePerTonne.currency === 'KES' ? 'mpesa' : 'stripe';
+      const res = await api.purchaseResale(resale.id, {
+        quantityTonnes: qty,
+        stepUpCode: receipt.stepUpCode,
+        idempotencyKey: crypto.randomUUID(),
+        paymentMethod: method,
+        phoneNumber: method === 'mpesa' ? (resalePhone.trim() || undefined) : undefined,
+      });
       setResaleBuyPassword('');
-      await loadResales();
+      if (res.status === 'pending_payment') {
+        setResaleOrder({ orderId: res.paymentOrderId ?? res.id, checkoutUrl: res.checkoutUrl, provider: res.paymentProvider });
+        setResaleBuyNotice(`Reserved ${formatQuantity(res.quantityTonnes)} from resale listing. Complete payment to receive custody.`);
+      } else if (res.status === 'payment_failed') {
+        setResaleBuyError(res.detail || 'Resale payment failed.');
+      } else {
+        setResaleOrder(null);
+        setResaleBuyNotice(`Acquired ${formatQuantity(res.quantityTonnes)} from resale listing.`);
+        await loadResales();
+      }
     } catch (cause) {
       setResaleBuyError(cause instanceof Error ? cause.message : 'Could not complete resale purchase.');
       setResaleBuyPassword('');
@@ -535,7 +604,7 @@ export function CreditsPage() {
         {!loading && data && <>
           {!listings.length ? <StatePanel kind="empty" title="No listings match your filters"><p>Verified achievements do not automatically create credits. Inventory appears after a project manager lists a credit batch.</p></StatePanel> : <div className="market-layout">
             <Panel className="market-inventory mw-card" title="Available inventory" description="Availability reconciles registry serials with internal custody, not chain supply alone.">
-              <div className="listing-grid">{listings.map((listing) => <button key={listing.id} className={`listing-card mw-card ${selected?.id === listing.id ? 'is-selected' : ''}`} onClick={() => { setSelectedId(listing.id); setPurchase(null); setForwardSuccess(null); }} aria-pressed={selected?.id === listing.id}>
+              <div className="listing-grid">{listings.map((listing) => <button key={listing.id} className={`listing-card mw-card ${selected?.id === listing.id ? 'is-selected' : ''}`} onClick={() => { setSelectedId(listing.id); setMethodChoice(null); setPurchase(null); setForwardSuccess(null); }} aria-pressed={selected?.id === listing.id}>
                 <div className="listing-top"><StatusBadge status={listing.mode} /><StatusBadge status={listing.productType === 'forward' ? 'forward' : listing.registry.status} label={listing.productType === 'forward' ? 'Forward reservation' : listing.registry.status === 'reconciled' ? 'Registry reconciled' : listing.registry.status} /></div>
                 <div className="listing-project"><span className="listing-leaf"><Leaf size={19} /></span><div><strong>{listing.projectName}</strong><span>{listing.vintage} vintage · {listing.registry.name}</span></div></div>
                 <div className="listing-supply"><strong>{listing.availableTonnes}</strong><span>tCO₂e available</span></div>
@@ -550,6 +619,20 @@ export function CreditsPage() {
                 {selected.productType === 'forward' && (
                   <div className="field"><label className="mw-ttl-xs" htmlFor="forward-notes">Reservation notes</label><input id="forward-notes" className="mw-inp" value={forwardNotes} onChange={(e) => setForwardNotes(e.target.value)} placeholder="Optional delivery or off-take notes" /></div>
                 )}
+                {selected.productType !== 'forward' && (
+                  <>
+                    <div className="field">
+                      <label className="mw-ttl-xs" htmlFor="purchase-method">Payment method</label>
+                      <select id="purchase-method" className="mw-inp" value={chosenMethod} onChange={(e) => setMethodChoice(e.target.value as 'mpesa' | 'stripe')}>
+                        <option value="mpesa" disabled={selected.pricePerTonne.currency !== 'KES'}>M-Pesa (KES STK push)</option>
+                        <option value="stripe">Stripe Checkout (card / international)</option>
+                      </select>
+                    </div>
+                    {chosenMethod === 'mpesa' && (
+                      <div className="field"><label className="mw-ttl-xs" htmlFor="purchase-phone">M-Pesa phone</label><input id="purchase-phone" className="mw-inp" value={paymentPhone} onChange={(e) => setPaymentPhone(e.target.value)} placeholder="0712 345 678 or 254712345678" /><p className="field-help">Leave blank to use your saved M-Pesa payout phone.</p></div>
+                    )}
+                  </>
+                )}
                 <div className="purchase-total"><span>Calculated total <small>Decimal arithmetic</small></span><strong>{total ? formatAmount(total) : 'Enter a valid quantity'}</strong></div>
                 {selected.registry.reference && <div className="registry-reference mw-row"><ShieldCheck size={16} /><span className="grow">Registry reference</span><strong className="mono">{selected.registry.reference}</strong></div>}
                 <div className="field"><label className="mw-ttl-xs" htmlFor="purchase-password">Confirm your password</label><p className="field-help">Mints a single-use ticket for this request only.</p><input id="purchase-password" type="password" autoComplete="current-password" className="mw-inp" value={password} onChange={(event) => setPassword(event.target.value)} required /></div>
@@ -558,12 +641,26 @@ export function CreditsPage() {
                   {selected.productType === 'forward' ? 'Reserve forward credits' : selected.mode === 'sandbox' ? 'Submit sandbox purchase' : 'Purchase registry credits'}
                 </Button>
                 {selected.productType === 'registry_issued' && !canPurchase(selected) && <p className="field-help">Purchase is blocked until this is reconciled, registry-issued inventory with an enabled adapter.</p>}
-                <p className="secure-caption"><LockKeyhole size={13} />Idempotent request · no card details collected here</p>
+                <p className="secure-caption"><LockKeyhole size={13} />Idempotent request · card details are entered only on Stripe Checkout</p>
               </form> : <StatePanel kind="empty" title="Select a listing"><p>Choose an inventory item to review its price and settlement state.</p></StatePanel>}
             </Panel>
           </div>}
           {forwardSuccess && <InlineNotice tone="warning" title="Forward reservation recorded (not an issued credit)">Reserved {formatQuantity(forwardSuccess.quantity)} under ID {forwardSuccess.id}. No credits are issued until registry reconciliation completes.</InlineNotice>}
-          {purchase && <section className="transaction-result" aria-live="polite"><div><Coins size={22} /><div><span>{purchase.mode === 'sandbox' ? 'Sandbox purchase response' : 'Purchase response'}</span><h2>{purchase.status === 'confirmed' ? 'Custody event confirmed' : 'Purchase requires attention'}</h2></div><StatusBadge status={purchase.status} /></div><dl><div><dt>Purchase ID</dt><dd className="mono">{purchase.id}</dd></div><div><dt>Quantity</dt><dd>{formatQuantity(purchase.quantityTonnes)}</dd></div><div><dt>Total</dt><dd>{formatAmount(purchase.total)}</dd></div><div><dt>Custody reference</dt><dd className="mono">{purchase.custodyReference ?? 'Pending'}</dd></div><div><dt>Settlement reference</dt><dd className="mono">{purchase.settlementReference ?? 'Pending'}</dd></div></dl></section>}
+          {purchase && (
+            <section className="transaction-result" aria-live="polite">
+              <div><Coins size={22} /><div><span>{purchase.mode === 'sandbox' ? 'Sandbox purchase response' : 'Purchase response'}</span><h2>{purchase.status === 'confirmed' || purchase.status === 'transferred' ? 'Payment verified and custody recorded' : purchase.status === 'pending_payment' ? 'Awaiting payment' : purchase.status === 'payment_failed' ? 'Payment not completed' : 'Purchase status'}</h2></div><StatusBadge status={purchase.status} /></div>
+              <dl><div><dt>Purchase ID</dt><dd className="mono">{purchase.id}</dd></div><div><dt>Quantity</dt><dd>{formatQuantity(purchase.quantityTonnes)}</dd></div><div><dt>Total</dt><dd>{formatAmount(purchase.total)}</dd></div><div><dt>Custody reference</dt><dd className="mono">{purchase.custodyReference ?? 'Pending payment'}</dd></div><div><dt>Settlement reference</dt><dd className="mono">{purchase.settlementReference ?? 'Pending payment'}</dd></div></dl>
+              {purchase.detail && <p className="field-help">{purchase.detail}</p>}
+              {purchase.status === 'pending_payment' && purchase.paymentOrderId && (
+                <PendingPaymentPanel
+                  orderId={purchase.paymentOrderId}
+                  checkoutUrl={purchase.checkoutUrl}
+                  provider={purchase.paymentProvider}
+                  onPaid={() => { setPurchase({ ...purchase, status: 'confirmed' }); void loadPortfolio(); reload(); }}
+                />
+              )}
+            </section>
+          )}
         </>}
 
         {resales.length > 0 && (
@@ -574,6 +671,16 @@ export function CreditsPage() {
               <label htmlFor="resale-password">Password to authorize resale purchase</label>
               <input id="resale-password" type="password" value={resaleBuyPassword} onChange={(e) => setResaleBuyPassword(e.target.value)} />
             </div>
+            <div className="field" style={{ maxWidth: '300px', marginBottom: '12px' }}>
+              <label htmlFor="resale-phone">M-Pesa phone (for KES resale listings)</label>
+              <input id="resale-phone" className="mw-inp" value={resalePhone} onChange={(e) => setResalePhone(e.target.value)} placeholder="0712 345 678 (optional if saved)" />
+            </div>
+            {resaleOrder && (
+              <InlineNotice tone="info" title="Resale payment pending">
+                Complete payment to receive custody.
+                <PendingPaymentPanel orderId={resaleOrder.orderId} checkoutUrl={resaleOrder.checkoutUrl} provider={resaleOrder.provider} onPaid={() => { setResaleOrder(null); setResaleBuyNotice('Payment verified. Resale custody transferred.'); void loadResales(); }} />
+              </InlineNotice>
+            )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {resales.map((r) => (
                 <div key={r.id} className="mw-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>

@@ -145,6 +145,8 @@ class ProjectsViewModel @Inject constructor(
                     communityShareBasisPoints = form.communityShareBasisPoints.trim().toInt(),
                     sites = siteList,
                     plots = listOf(plot),
+                    county = form.county,
+                    region = form.region,
                 )
                 _state.update {
                     it.copy(

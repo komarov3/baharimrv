@@ -35,6 +35,7 @@ type fixture struct {
 	t             *testing.T
 	app           *app.App
 	methodologyID string
+	emu           *providerEmulators
 }
 
 func newFixture(t *testing.T) *fixture {
