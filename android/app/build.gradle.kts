@@ -7,7 +7,6 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
     id("com.google.dagger.hilt.android")
-    id("com.google.gms.google-services")
 }
 
 val localProperties = Properties().apply {
@@ -24,6 +23,7 @@ fun redirectPart(part: (URI) -> String?, fallback: String): String = runCatching
 android {
     namespace = "ke.co.baharilink.baharimrv"
     compileSdk = 35
+    buildToolsVersion = "35.0.0"
 
     defaultConfig {
         applicationId = "ke.co.baharilink.baharimrv"
@@ -79,6 +79,7 @@ android {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
     testOptions {
+        unitTests.isIncludeAndroidResources = true
         unitTests.all { it.useJUnit() }
     }
 }
@@ -123,4 +124,11 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    implementation("com.google.zxing:core:3.5.3")
+
+    testImplementation("androidx.test:core:1.6.1")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.room:room-testing:2.6.1")
+    testImplementation("androidx.work:work-testing:2.10.0")
 }

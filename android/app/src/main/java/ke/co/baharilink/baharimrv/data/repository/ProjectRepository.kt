@@ -6,7 +6,22 @@ import java.math.BigDecimal
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import java.lang.reflect.Type
+import ke.co.baharilink.baharimrv.data.local.ReferenceCacheDao
+import ke.co.baharilink.baharimrv.data.local.ReferenceCacheEntity
+import ke.co.baharilink.baharimrv.data.remote.ActivitiesResponse
+import ke.co.baharilink.baharimrv.data.remote.MethodologyDto
+import ke.co.baharilink.baharimrv.data.remote.PlotDto
+import ke.co.baharilink.baharimrv.data.remote.ProjectActivityDto
+import ke.co.baharilink.baharimrv.data.remote.ProjectRowDto
+import ke.co.baharilink.baharimrv.data.remote.ProjectsResponse
 import ke.co.baharilink.baharimrv.data.remote.BahariMrvApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import retrofit2.HttpException
 import ke.co.baharilink.baharimrv.data.remote.CreateCreditBatchRequest
 import ke.co.baharilink.baharimrv.data.remote.CreateListingRequest
 import ke.co.baharilink.baharimrv.data.remote.DecisionRequest
@@ -34,7 +49,11 @@ private const val ACTION_RETIREMENT = "credit_retirement"
 private const val ACTION_TRANSFER = "credit_transfer"
 
 @Singleton
-class ProjectRepository @Inject constructor(private val api: BahariMrvApi) {
+class ProjectRepository @Inject constructor(
+    private val api: BahariMrvApi,
+    // Default keeps manual construction (e.g. plain Retrofit unit tests) source-compatible.
+    private val referenceCacheDao: ReferenceCacheDao? = null,
+) {
     suspend fun health() = api.health()
     suspend fun projects() = api.projects()
     suspend fun activities(projectId: String) = api.activities(projectId).items
@@ -250,4 +269,111 @@ class ProjectRepository @Inject constructor(private val api: BahariMrvApi) {
     }
 
     private fun newKey(): String = UUID.randomUUID().toString()
+
+    // ── Offline-cached field reference data (Room reference_cache) ────────────
+
+    data class CachedReference<T>(
+        val value: T,
+        val fromCache: Boolean,
+        val notice: String? = null,
+    )
+
+    private val gson: Gson by lazy { Gson() }
+
+    suspend fun loadCachedProjectsList(): CachedReference<List<ProjectRowDto>> {
+        val result = loadCachedReference(
+            cacheKey = CACHE_KEY_PROJECTS,
+            type = ProjectsResponse::class.java,
+            emptyValue = ProjectsResponse(),
+            fetch = { api.projects() },
+        )
+        return CachedReference(result.value.rows, result.fromCache, result.notice)
+    }
+
+    suspend fun loadCachedMethodologiesList(): CachedReference<List<MethodologyDto>> =
+        loadCachedReference(
+            cacheKey = CACHE_KEY_METHODOLOGIES,
+            type = TypeToken.getParameterized(List::class.java, MethodologyDto::class.java).type,
+            emptyValue = emptyList(),
+            fetch = { api.methodologies().items },
+        )
+
+    suspend fun loadCachedPlots(projectId: String): CachedReference<List<PlotDto>> =
+        loadCachedReference(
+            cacheKey = "$CACHE_KEY_PROJECT_PREFIX$projectId.plots",
+            type = TypeToken.getParameterized(List::class.java, PlotDto::class.java).type,
+            emptyValue = emptyList(),
+            fetch = { api.dashboard(projectId).plots },
+        )
+
+    suspend fun loadCachedActivitiesList(projectId: String): CachedReference<List<ProjectActivityDto>> {
+        val result = loadCachedReference(
+            cacheKey = "$CACHE_KEY_PROJECT_PREFIX$projectId.activities",
+            type = ActivitiesResponse::class.java,
+            emptyValue = ActivitiesResponse(),
+            fetch = { api.activities(projectId) },
+        )
+        return CachedReference(result.value.items, result.fromCache, result.notice)
+    }
+
+    private suspend fun <T> loadCachedReference(
+        cacheKey: String,
+        type: Type,
+        emptyValue: T,
+        fetch: suspend () -> T,
+    ): CachedReference<T> = withContext(Dispatchers.IO) {
+        try {
+            val fresh = fetch()
+            runCatching {
+                referenceCacheDao?.put(
+                    ReferenceCacheEntity(
+                        cacheKey = cacheKey,
+                        payloadJson = gson.toJson(fresh),
+                        updatedAtEpochMs = System.currentTimeMillis(),
+                    ),
+                )
+            }
+            CachedReference(value = fresh, fromCache = false, notice = null)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            val (cached, corrupted) = readCachedPayload<T>(cacheKey, type)
+            when {
+                cached != null -> CachedReference(
+                    value = cached,
+                    fromCache = true,
+                    notice = "Offline — showing cached field reference data",
+                )
+                corrupted -> CachedReference(
+                    value = emptyValue,
+                    fromCache = false,
+                    notice = "Could not load reference data — the offline cache was unreadable",
+                )
+                else -> CachedReference(
+                    value = emptyValue,
+                    fromCache = false,
+                    notice = "Could not load reference data and no offline cache is available",
+                )
+            }
+        }
+        // Non-IO errors fall back to cache too, and always surface an explicit notice
+        // when no usable cache exists (never silently swallowed).
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private suspend fun <T> readCachedPayload(cacheKey: String, type: Type): Pair<T?, Boolean> {
+        val dao = referenceCacheDao ?: return null to false
+        val row = dao.get(cacheKey) ?: return null to false
+        val parsed = runCatching { gson.fromJson<Any>(row.payloadJson, type) }.getOrNull() ?: run {
+            runCatching { dao.delete(cacheKey) }
+            return null to true
+        }
+        return (parsed as? T) to false
+    }
+
+    companion object {
+        private const val CACHE_KEY_PROJECTS = "reference.projects.v1"
+        private const val CACHE_KEY_METHODOLOGIES = "reference.methodologies.v1"
+        private const val CACHE_KEY_PROJECT_PREFIX = "reference.project."
+    }
 }

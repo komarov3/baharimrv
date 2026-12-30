@@ -107,6 +107,23 @@ func (s *Store) Open(uri string) (io.ReadCloser, int64, error) {
 	return handle, info.Size(), nil
 }
 
+// Delete removes a stored blob resolved strictly inside the evidence root. It is
+// used to clean up an orphaned blob when persisting its metadata row fails.
+func (s *Store) Delete(uri string) error {
+	if !strings.HasPrefix(uri, "file://") {
+		return ErrUnknownFile
+	}
+	target := filepath.Clean(strings.TrimPrefix(uri, "file://"))
+	root := filepath.Clean(s.root)
+	if target == root || !strings.HasPrefix(target, root+string(os.PathSeparator)) {
+		return ErrUnknownFile
+	}
+	if err := os.Remove(target); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
+
 func normaliseDigest(value string) (string, error) {
 	value = strings.ToLower(strings.TrimSpace(value))
 	if len(value) != 64 {

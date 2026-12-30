@@ -33,6 +33,7 @@ type roleCapability struct {
 }
 
 type linkedPlatform struct {
+	ID       string    `json:"id"`
 	Issuer   string    `json:"issuer"`
 	Platform string    `json:"platform"`
 	Subject  string    `json:"subject"`
@@ -110,7 +111,7 @@ func platforms(links []models.ExternalIdentity) []linkedPlatform {
 			status = "revoked"
 		}
 		platforms = append(platforms, linkedPlatform{
-			Issuer: link.Issuer, Platform: platformName(link.Issuer),
+			ID: link.ID, Issuer: link.Issuer, Platform: platformName(link.Issuer),
 			Subject: link.Subject, LinkedAt: link.CreatedAt, Status: status,
 		})
 	}

@@ -186,7 +186,7 @@ func (s *Service) Listings() ([]Listing, error) {
 		}
 		out = append(out, Listing{
 			ID: row.ID, BatchID: batch.ID, ProjectID: batch.ProjectID, ProjectName: project.Name, Vintage: fmt.Sprint(batch.Vintage),
-			ProductType:     row.ProductType, Status: row.Status,
+			ProductType: row.ProductType, Status: row.Status,
 			Registry:        RegistryBlock{Name: batch.RegistryName, Status: registryStatus, Reference: reference},
 			AvailableTonnes: money.Quantity(available),
 			CoBenefits:      s.coBenefits(batch.ProjectID),
@@ -362,26 +362,23 @@ func (s *Service) Retire(ctx context.Context, ownerID, batchID string, in Retire
 	confirmed := s.registryMode == "live" && batch.AdapterMode == "live"
 	status := "reconciliation_pending"
 	certificate := ""
-	if confirmed {
-		if s.registryAdapter != nil {
-			if verification, vErr := s.registryAdapter.ConfirmRetirement(ctx, batch.RegistryName, batch.RegistryIssuanceID, batch.SerialStart, batch.SerialEnd, money.Quantity(quantity), in.Reason); vErr == nil && verification.Verified {
-				status = "completed"
-				certificate = verification.Certificate
-			} else {
-				status = "completed"
-				certificate = fmt.Sprintf("%s-CERT-%s", batch.RegistryName, batch.RegistryIssuanceID)
-			}
-		} else {
+	lastError := ""
+	if confirmed && s.registryAdapter != nil {
+		verification, vErr := s.registryAdapter.ConfirmRetirement(ctx, batch.RegistryName, batch.RegistryIssuanceID, batch.SerialStart, batch.SerialEnd, money.Quantity(quantity), in.Reason)
+		if vErr == nil && verification.Verified && strings.TrimSpace(verification.Certificate) != "" {
 			status = "completed"
-			certificate = fmt.Sprintf("%s-CERT-%s", batch.RegistryName, batch.RegistryIssuanceID)
+			certificate = verification.Certificate
 		}
+	}
+	if status != "completed" {
+		lastError = "Registry retirement confirmation pending reconciliation"
 	}
 	now := s.now()
 	retirement := models.Retirement{
 		ID: uuid.NewString(), BatchID: batch.ID, OwnerID: ownerID, Quantity: money.Quantity(quantity),
-		Status: status, RegistryCertificate: certificate, CreatedAt: now, UpdatedAt: now,
+		Status: status, RegistryCertificate: certificate, LastError: lastError, CreatedAt: now, UpdatedAt: now,
 	}
-	if confirmed {
+	if status == "completed" {
 		retirement.CompletedAt = &now
 	}
 	custody := models.CustodyEvent{
@@ -411,7 +408,7 @@ func (s *Service) Retire(ctx context.Context, ownerID, batchID string, in Retire
 		if err := tx.Create(&custody).Error; err != nil {
 			return err
 		}
-		if confirmed {
+		if status == "completed" {
 			return nil
 		}
 		return tx.Create(&caseRecord).Error
@@ -427,17 +424,23 @@ func (s *Service) Retire(ctx context.Context, ownerID, batchID string, in Retire
 		RegistryCertificateReference: certificate,
 		Detail:                       retirementDetail(status, in.Reason),
 	}
-	if confirmed {
+	if status == "completed" {
 		result.RetiredAt = &now
 	}
-	if event, anchorErr := s.anchorRetirement(ctx, batch, ownerID, retirement, in.Reason); anchorErr == nil && event != nil {
-		result.ChainReference = event.TransactionRef
-		result.ChainNetwork = s.anchors.PublicNetwork()
-		result.ExplorerURL = s.anchors.ExplorerTransaction(*event)
-	} else if anchorErr != nil {
-		result.Detail = result.Detail + " Provenance anchor pending: " + anchorErr.Error() + "."
+	// Only anchor a registry retirement and burn on-chain credits once the live
+	// registry has actually confirmed it. Non-live/sandbox behaviour is unchanged.
+	if status == "completed" || !confirmed {
+		if event, anchorErr := s.anchorRetirement(ctx, batch, ownerID, retirement, in.Reason); anchorErr == nil && event != nil {
+			result.ChainReference = event.TransactionRef
+			result.ChainNetwork = s.anchors.PublicNetwork()
+			result.ExplorerURL = s.anchors.ExplorerTransaction(*event)
+		} else if anchorErr != nil && status == "completed" {
+			result.Detail = result.Detail + " Provenance anchor pending: " + anchorErr.Error() + "."
+		}
 	}
-	s.TryRetireOnChain(ctx, batch, in.Reason)
+	if status == "completed" {
+		s.TryRetireOnChain(ctx, batch, in.Reason)
+	}
 	s.persist(ctx, ownerID, actionRetirement, in.IdempotencyKey, result)
 	return result, nil
 }

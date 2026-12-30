@@ -119,6 +119,31 @@ class SyncMappingTest {
         assertTrue(base != CanonicalMonitoring.commitment(record(averageHeightMeters = 1.6), items))
     }
 
+    @Test
+    fun syncRecordCarriesObservationsCoordinateSourceAndIdentitySignature() {
+        val base = record().copy(
+            observations = "90% survival along western boundary; replanted 4 gaps",
+            coordinateSource = "manual",
+            identityDid = "did:jaha:monitor-1",
+            attestationSignature = "c2lnbmF0dXJl",
+        )
+        val payload = MonitoringWithEvidence(base, emptyList()).toSyncRecord()
+        assertEquals(base.observations, payload.observations)
+        assertEquals("manual", payload.location.source)
+        assertEquals("did:jaha:monitor-1", payload.attestation.identityDid)
+        assertEquals("c2lnbmF0dXJl", payload.attestation.signature)
+        assertEquals(50, SyncPayloadFactory.MAX_BATCH)
+    }
+
+    @Test
+    fun commitmentCoversObservationsAndDefaultsLegacySourceToUnrecorded() {
+        val base = record()
+        val withNotes = base.copy(observations = "Heavy siltation at plot edge")
+        assertTrue(CanonicalMonitoring.commitment(base, emptyList()) != CanonicalMonitoring.commitment(withNotes, emptyList()))
+        assertEquals("unrecorded", MonitoringWithEvidence(base, emptyList()).toSyncRecord().location.source)
+        assertEquals("network", MonitoringWithEvidence(base.copy(coordinateSource = "network"), emptyList()).toSyncRecord().location.source)
+    }
+
     private fun failureMessage(block: () -> Unit): String? =
         try {
             block()

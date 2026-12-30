@@ -111,19 +111,21 @@ private object Routes {
     fun satellite(projectId: String) = "satellite/${Uri.encode(projectId)}"
 }
 
-private data class Destination(val route: String, val label: String, @DrawableRes val iconRes: Int)
+private data class Destination(val route: String, val labelRes: Int, @DrawableRes val iconRes: Int)
 private val destinations = listOf(
-    Destination(Routes.HOME, "Home", R.drawable.ic_home),
-    Destination(Routes.MONITOR, "Monitor", R.drawable.ic_plus),
-    Destination(Routes.CREDITS, "Credits", R.drawable.ic_co2),
-    Destination(Routes.WALLET, "Wallet", R.drawable.ic_wallet),
-    Destination(Routes.PROFILE, "Profile", R.drawable.ic_user),
+    Destination(Routes.HOME, R.string.nav_home, R.drawable.ic_home),
+    Destination(Routes.MONITOR, R.string.nav_monitor, R.drawable.ic_plus),
+    Destination(Routes.CREDITS, R.string.nav_credits, R.drawable.ic_co2),
+    Destination(Routes.WALLET, R.string.nav_wallet, R.drawable.ic_wallet),
+    Destination(Routes.PROFILE, R.string.nav_profile, R.drawable.ic_user),
 )
 
 @Composable
 fun AppRoot(
     authCallback: Uri?,
     onAuthCallbackHandled: () -> Unit,
+    externalRoute: String? = null,
+    onExternalRouteHandled: () -> Unit = {},
     authViewModel: AuthViewModel = hiltViewModel(),
     shellViewModel: ShellViewModel = hiltViewModel(),
     onboardingViewModel: OnboardingViewModel = hiltViewModel(),
@@ -182,7 +184,15 @@ fun AppRoot(
                     },
                 )
             }
-            else -> AuthenticatedShell(online, authViewModel, shellViewModel, landingRoute) { landingRoute = "" }
+            else -> AuthenticatedShell(
+                online = online,
+                authViewModel = authViewModel,
+                shellViewModel = shellViewModel,
+                startRoute = landingRoute,
+                onConsumeStartRoute = { landingRoute = "" },
+                externalRoute = externalRoute,
+                onConsumeExternalRoute = onExternalRouteHandled,
+            )
         }
     }
 }
@@ -205,6 +215,8 @@ private fun AuthenticatedShell(
     shellViewModel: ShellViewModel,
     startRoute: String,
     onConsumeStartRoute: () -> Unit,
+    externalRoute: String? = null,
+    onConsumeExternalRoute: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
@@ -372,6 +384,13 @@ private fun AuthenticatedShell(
             onConsumeStartRoute()
         }
     }
+
+    LaunchedEffect(externalRoute) {
+        if (!externalRoute.isNullOrBlank()) {
+            runCatching { navController.navigate(externalRoute) }
+            onConsumeExternalRoute()
+        }
+    }
 }
 
 @Composable
@@ -397,13 +416,13 @@ private fun AppNavigationBar(navController: NavController, currentRoute: String?
                     icon = {
                         Icon(
                             painter = painterResource(id = destination.iconRes),
-                            contentDescription = destination.label,
+                            contentDescription = stringResource(destination.labelRes),
                             tint = iconColor
                         )
                     },
                     label = {
                         Text(
-                            text = destination.label,
+                            text = stringResource(destination.labelRes),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                             color = iconColor
@@ -438,10 +457,10 @@ private fun AppNavigationRail(navController: NavController, currentRoute: String
                 icon = {
                     Icon(
                         painter = painterResource(id = destination.iconRes),
-                        contentDescription = destination.label
+                        contentDescription = stringResource(destination.labelRes)
                     )
                 },
-                label = { Text(destination.label) },
+                label = { Text(stringResource(destination.labelRes)) },
                 colors = NavigationRailItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.primary,
                     selectedTextColor = MaterialTheme.colorScheme.primary,

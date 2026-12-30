@@ -1,11 +1,10 @@
 package ke.co.baharilink.baharimrv.ui.monitor
 
 import android.Manifest
-import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.ExifInterface
 import android.net.Uri
-import android.os.Build
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -39,6 +38,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -60,9 +60,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -74,13 +76,24 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.UUID
 import ke.co.baharilink.baharimrv.data.local.EvidenceKind
 import ke.co.baharilink.baharimrv.data.local.MonitoringWithEvidence
+import ke.co.baharilink.baharimrv.data.local.SyncState
 import ke.co.baharilink.baharimrv.data.repository.EvidenceSelection
+import ke.co.baharilink.baharimrv.data.repository.MonitoringRepository
+import ke.co.baharilink.baharimrv.domain.HeaderChipTone
+import ke.co.baharilink.baharimrv.domain.coordinateSourceLabel
+import ke.co.baharilink.baharimrv.domain.formatCoordinateAccuracy
+import ke.co.baharilink.baharimrv.domain.syncHeaderSummary
 import ke.co.baharilink.baharimrv.location.AudioRecorder
-import androidx.compose.ui.draw.clip
+import ke.co.baharilink.baharimrv.location.cleanupOldCaptureTempFiles
 import ke.co.baharilink.baharimrv.ui.components.BahariDashedBox
 import ke.co.baharilink.baharimrv.ui.components.BahariIconBackground
 import ke.co.baharilink.baharimrv.ui.components.ChipTone
@@ -104,10 +117,20 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
     val recorder = remember { AudioRecorder(context) }
     var showPlotSheet  by remember { mutableStateOf(false) }
     var showPhotoMenu  by remember { mutableStateOf(false) }
-    var cameraUri      by remember { mutableStateOf<Uri?>(null) }
-    DisposableEffect(Unit) { onDispose { recorder.cancel() } }
+    // Survives rotation/process recreation without losing which temp file the camera wrote.
+    var pendingCameraPath by rememberSaveable { mutableStateOf<String?>(null) }
+    DisposableEffect(Unit) { onDispose { recorder.cancelRecording() } }
 
-    fun selection(uri: Uri, kind: EvidenceKind): EvidenceSelection = EvidenceSelection(
+    fun galleryPhotoSelection(uri: Uri): EvidenceSelection = EvidenceSelection(
+        uri = uri,
+        kind = EvidenceKind.PHOTO,
+        originalFileName = context.displayName(uri) ?: "photo-${System.currentTimeMillis()}.jpg",
+        mimeType = context.contentResolver.getType(uri) ?: "image/*",
+        // Gallery photos use EXIF / DATE_TAKEN time and do NOT borrow form GPS coords.
+        capturedAtEpochMs = galleryCaptureTimestamp(context, uri),
+    )
+
+    fun fileEvidenceSelection(uri: Uri, kind: EvidenceKind): EvidenceSelection = EvidenceSelection(
         uri = uri,
         kind = kind,
         originalFileName = context.displayName(uri) ?: "${kind.name.lowercase()}-${System.currentTimeMillis()}",
@@ -116,51 +139,86 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
     )
 
     val galleryPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let { viewModel.addEvidence(selection(it, EvidenceKind.PHOTO)) }
+        uri?.let { viewModel.addEvidence(galleryPhotoSelection(it), attachCurrentLocation = false) }
     }
     val cameraPicker = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
-        if (captured) cameraUri?.let { viewModel.addEvidence(selection(it, EvidenceKind.PHOTO)) }
-    }
-    fun launchCamera() {
-        val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, "bahari_monitor_${System.currentTimeMillis()}.jpg")
-            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
-                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/BahariMRV")
+        val path = pendingCameraPath
+        pendingCameraPath = null
+        if (captured && path != null) {
+            val file = File(path)
+            if (file.isFile && file.length() > 0L) {
+                viewModel.addEvidence(
+                    EvidenceSelection(
+                        uri = Uri.fromFile(file),
+                        kind = EvidenceKind.PHOTO,
+                        originalFileName = file.name,
+                        mimeType = "image/jpeg",
+                        capturedAtEpochMs = System.currentTimeMillis(),
+                    ),
+                    attachCurrentLocation = true, // live camera photo taken at current field position
+                )
+            } else {
+                runCatching { file.delete() }
+                viewModel.update { it.copy(error = "The camera did not return a saved photo.") }
+            }
+        } else if (!captured && path != null) {
+            runCatching { File(path).delete() }
         }
-        val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-        cameraUri = uri
-        uri?.let { cameraPicker.launch(it) }
+    }
+
+    fun launchCamera() {
+        runCatching { cleanupOldCaptureTempFiles(context.cacheDir) }
+        val dir = File(context.cacheDir, "camera").apply { mkdirs() }
+        val file = File(dir, "camera-${UUID.randomUUID()}.jpg")
+        try {
+            file.createNewFile()
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            pendingCameraPath = file.absolutePath
+            cameraPicker.launch(uri)
+        } catch (error: Exception) {
+            runCatching { file.delete() }
+            pendingCameraPath = null
+            viewModel.update { it.copy(error = "Camera could not be opened: ${error.message ?: "unavailable"}") }
+        }
     }
 
     val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let { viewModel.addEvidence(selection(it, EvidenceKind.VOICE)) }
+        uri?.let { viewModel.addEvidence(fileEvidenceSelection(it, EvidenceKind.VOICE)) }
     }
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (grants.values.any { it }) viewModel.locate()
-        else viewModel.update { it.copy(error = "Location permission is needed for a device GPS fix.") }
+        else viewModel.update { it.copy(error = "Location permission is needed for a device location fix.") }
     }
     val audioPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             runCatching { recorder.start() }
-                .onSuccess { viewModel.update { it.copy(recording = true, error = null) } }
-                .onFailure { e -> viewModel.update { it.copy(error = e.message ?: "Voice recording could not start") } }
+                .onSuccess { viewModel.update { it.copy(recording = recorder.isRecording, error = null) } }
+                .onFailure { e ->
+                    viewModel.update { it.copy(recording = recorder.isRecording, error = e.message ?: "Voice recording could not start") }
+                }
         } else viewModel.update { it.copy(error = "Microphone permission is needed to record a voice observation.") }
     }
 
     fun recordVoice() {
-        if (state.recording) {
-            runCatching { recorder.stop() }.onSuccess { viewModel.addEvidence(it) }
-                .onFailure { e -> viewModel.update { it.copy(error = e.message ?: "Recording could not be saved") } }
-            viewModel.update { it.copy(recording = false) }
+        if (recorder.isRecording || state.recording) {
+            val saved = recorder.stop()
+            if (saved != null) viewModel.addEvidence(saved)
+            viewModel.update {
+                it.copy(
+                    recording = recorder.isRecording,
+                    error = if (saved == null) recorder.lastError ?: "Recording could not be saved" else it.error,
+                )
+            }
         } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             runCatching { recorder.start() }
-                .onSuccess { viewModel.update { it.copy(recording = true, error = null) } }
-                .onFailure { e -> viewModel.update { it.copy(error = e.message ?: "Voice recording could not start") } }
+                .onSuccess { viewModel.update { it.copy(recording = recorder.isRecording, error = null) } }
+                .onFailure { e ->
+                    viewModel.update { it.copy(recording = recorder.isRecording, error = e.message ?: "Voice recording could not start") }
+                }
         } else audioPermission.launch(Manifest.permission.RECORD_AUDIO)
     }
 
-    fun readGps() {
+    fun readLocation() {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (granted) viewModel.locate()
@@ -169,10 +227,16 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
 
     val photoCount = state.evidence.count { it.kind == EvidenceKind.PHOTO }
     val voiceCount = state.evidence.count { it.kind == EvidenceKind.VOICE }
+    val headerSummary = syncHeaderSummary(
+        pendingCount = state.pendingCount,
+        pendingEvidenceCount = state.pendingEvidenceCount,
+        conflictCount = state.conflictCount,
+        failedCount = state.failedCount,
+        failedEvidenceCount = state.failedEvidenceCount,
+    )
 
-    // Photo source dialog
     if (showPhotoMenu) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { showPhotoMenu = false },
             title = { Text("Add photo evidence") },
             text = {
@@ -207,8 +271,8 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                 subtitle = "Plot ${state.plotId.ifBlank { "not set" }} · MRV capture",
                 trailing = {
                     StatusChip(
-                        text = if (state.pendingCount > 0) "${state.pendingCount} queued" else "Synced",
-                        tone = if (state.pendingCount > 0) ChipTone.WARNING else ChipTone.POSITIVE,
+                        text = headerSummary.text,
+                        tone = headerSummary.tone.toChipTone(),
                     )
                 },
             )
@@ -221,13 +285,32 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val (gpsLabel, gpsTone) = when (state.coordinateSource) {
-                    CoordinateSource.DEVICE_FIX -> "GPS ±${state.gpsAccuracy.ifBlank { "?" }} m" to ChipTone.POSITIVE
+                    CoordinateSource.DEVICE_FIX -> {
+                        val label = coordinateSourceLabel("gps", state.gpsAccuracy.ifBlank { "?" })
+                        label.text to ChipTone.POSITIVE
+                    }
+                    CoordinateSource.NETWORK -> {
+                        val label = coordinateSourceLabel("network", state.gpsAccuracy.ifBlank { "?" })
+                        label.text to ChipTone.NEUTRAL
+                    }
                     CoordinateSource.MANUAL     -> "Manual coords · unverified" to ChipTone.WARNING
                     CoordinateSource.NONE       -> "No GPS fix yet" to ChipTone.NEUTRAL
                 }
                 StatusChip(gpsLabel, tone = gpsTone)
                 StatusChip("Plot ${state.plotId.ifBlank { "not set" }}", tone = if (state.plotId.isBlank()) ChipTone.WARNING else ChipTone.NEUTRAL)
                 if (state.methodologyVersion.isNotBlank()) StatusChip("v${state.methodologyVersion}")
+            }
+        }
+
+        state.offlineNotice?.let { notice ->
+            item {
+                LedgerCard(contentPadding = 12.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.Warning, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(notice, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    }
+                    TextButton(onClick = viewModel::refreshReferenceData) { Text("Retry loading reference data") }
+                }
             }
         }
 
@@ -245,7 +328,27 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
             }
         }
 
-        // Photo evidence — tappable dashed box
+        item {
+            OutlinedTextField(
+                value = state.observations,
+                onValueChange = { value ->
+                    if (value.length <= MonitoringRepository.MAX_OBSERVATIONS_LENGTH) {
+                        viewModel.update { it.copy(observations = value) }
+                    }
+                },
+                label = { Text("Field observations (optional)") },
+                minLines = 3,
+                maxLines = 5,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                "${state.observations.length}/${MonitoringRepository.MAX_OBSERVATIONS_LENGTH} characters · included in the signed/synced payload",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
         item {
             BahariDashedBox(
                 modifier = Modifier
@@ -262,17 +365,17 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                         Icon(Icons.Default.PhotoCamera, null, modifier = Modifier.size(20.dp))
                     }
                     Text(
-                        if (photoCount > 0) "Geo-tagged photos · $photoCount taken" else "Add geo-tagged photos",
+                        if (photoCount > 0) "Photos · $photoCount attached" else "Add photos",
                         style = MaterialTheme.typography.titleSmall,
                         textAlign = TextAlign.Center,
                     )
-                    Text("Camera or gallery · hashed on this device", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                    Text("Camera photos keep field coords · gallery photos keep their own time and no claimed GPS", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
             }
         }
 
         state.evidence.forEachIndexed { index, evidence ->
-            item {
+            item(key = "${evidence.uri}-${index}") {
                 LedgerCard(contentPadding = 12.dp) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         BahariIconBackground(color = if (evidence.kind == EvidenceKind.PHOTO) IconBackgroundColor.GREEN else IconBackgroundColor.VIOLET) {
@@ -284,12 +387,22 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                         }
                         Column(Modifier.weight(1f)) {
                             Text(evidence.originalFileName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            val coords = evidence.latitude?.let { lat -> evidence.longitude?.let { lon -> "GPS $lat, $lon" } } ?: "Coordinates pending"
-                            Text("${evidence.kind.name.lowercase()} · hash computed · $coords", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val coords = evidence.latitude?.let { lat -> evidence.longitude?.let { lon -> "coords $lat, $lon" } } ?: "coords inherited from record or none"
+                            Text("${evidence.kind.name.lowercase()} · hashed on save · $coords", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         IconButton(onClick = { viewModel.removeEvidence(index) }) {
                             Icon(Icons.Default.Delete, "Remove ${evidence.originalFileName}", tint = MaterialTheme.colorScheme.error)
                         }
+                    }
+                    if (evidence.kind == EvidenceKind.VOICE) {
+                        OutlinedTextField(
+                            value = evidence.transcription.orEmpty(),
+                            onValueChange = { text -> viewModel.updateEvidenceTranscription(index, text) },
+                            label = { Text("Voice transcript (optional)") },
+                            maxLines = 4,
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        )
                     }
                 }
             }
@@ -327,7 +440,7 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                         Icon(Icons.Default.Edit, null, modifier = Modifier.size(20.dp))
                     }
                     Column(Modifier.weight(1f)) {
-                        Text("Plot, activity & GPS", style = MaterialTheme.typography.titleSmall)
+                        Text("Plot, activity & location", style = MaterialTheme.typography.titleSmall)
                         Text(
                             if (contextSet) "Context set for this record" else "Required before saving",
                             style = MaterialTheme.typography.bodySmall,
@@ -347,7 +460,7 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
 
         if (state.error == null && state.message == null) {
             item {
-                Text("Hash anchors to CreditMRV contract on sync", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth())
+                Text("Local commitment fingerprint syncs with your record", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth())
             }
         }
 
@@ -362,7 +475,7 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
         }
 
         item {
-            Button(onClick = viewModel::save, enabled = !state.saving, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Button(onClick = viewModel::save, enabled = !state.saving && !state.recording, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 if (state.saving) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                     Text("Saving on device…", modifier = Modifier.padding(start = 8.dp))
@@ -371,14 +484,26 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                 }
             }
         }
-        item { OutlinedButton(onClick = viewModel::syncNow, enabled = state.pendingCount > 0, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(if (state.pendingCount > 0) "Sync ${state.pendingCount} queued records" else "No queued records") } }
+        val hasSyncableWork = state.pendingCount > 0 || state.pendingEvidenceCount > 0
+        item {
+            OutlinedButton(onClick = viewModel::syncNow, enabled = hasSyncableWork, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                Text(
+                    when {
+                        state.pendingCount > 0 && state.pendingEvidenceCount > 0 -> "Sync ${state.pendingCount} records & ${state.pendingEvidenceCount} uploads"
+                        state.pendingCount > 0 -> "Sync ${state.pendingCount} queued records"
+                        state.pendingEvidenceCount > 0 -> "Upload ${state.pendingEvidenceCount} pending media files"
+                        else -> "No queued records"
+                    },
+                )
+            }
+        }
 
         item {
             ExpandableSection("Submission history (${state.records.size})") {
                 if (state.records.isEmpty()) {
                     Text("No field records on this device.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    state.records.forEach { QueuedRecordRow(it) }
+                    state.records.forEach { QueuedRecordRow(it, viewModel) }
                 }
             }
         }
@@ -392,12 +517,18 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 ContextHeader(
-                    title = "Plot & GPS",
+                    title = "Plot & location",
                     subtitle = "Identifiers and coordinates carried by this record",
                     trailing = { TextButton(onClick = { showPlotSheet = false }, modifier = Modifier.height(48.dp)) { Text("Done") } },
                 )
 
-                // ── Project selector ─────────────────────────────────────
+                state.offlineNotice?.let { notice ->
+                    Column {
+                        Text(notice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = viewModel::refreshReferenceData) { Text("Reload reference data") }
+                    }
+                }
+
                 var projectExpanded by remember { mutableStateOf(false) }
                 val selectedProject = state.availableProjects.find { it.id == state.projectId }
                 ExposedDropdownMenuBox(expanded = projectExpanded, onExpandedChange = { if (!state.projectsLoading) projectExpanded = it }) {
@@ -405,7 +536,7 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                         value = when {
                             state.projectsLoading -> "Loading projects…"
                             selectedProject != null -> selectedProject.name
-                            state.availableProjects.isEmpty() -> state.projectId.ifBlank { "No projects found" }
+                            state.availableProjects.isEmpty() -> state.projectId.ifBlank { "No projects loaded — check connection or cache" }
                             else -> "Select a project"
                         },
                         onValueChange = {},
@@ -431,7 +562,6 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                     }
                 }
 
-                // ── Plot selector ────────────────────────────────────────
                 var plotExpanded by remember { mutableStateOf(false) }
                 val selectedPlot = state.availablePlots.find { it.id == state.plotId }
                 ExposedDropdownMenuBox(expanded = plotExpanded, onExpandedChange = { if (!state.plotsLoading) plotExpanded = it }) {
@@ -439,7 +569,7 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                         value = when {
                             state.plotsLoading -> "Loading plots…"
                             selectedPlot != null -> "${selectedPlot.label} · ${selectedPlot.status}"
-                            state.availablePlots.isEmpty() && state.projectId.isNotBlank() -> "No plots found"
+                            state.availablePlots.isEmpty() && state.projectId.isNotBlank() -> "No plots loaded — check connection or cache"
                             else -> if (state.plotId.isBlank()) "Select a plot" else state.plotId
                         },
                         onValueChange = {},
@@ -465,7 +595,6 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                     }
                 }
 
-                // ── Activity selector ─────────────────────────────────────
                 var activityExpanded by remember { mutableStateOf(false) }
                 val selectedActivity = state.availableActivities.find { it.id == state.activityId }
                 ExposedDropdownMenuBox(expanded = activityExpanded, onExpandedChange = { if (!state.activitiesLoading) activityExpanded = it }) {
@@ -473,7 +602,7 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                         value = when {
                             state.activitiesLoading -> "Loading activities…"
                             selectedActivity != null -> "${selectedActivity.activityType} · ${selectedActivity.status}"
-                            state.availableActivities.isEmpty() && state.projectId.isNotBlank() -> "No activities found"
+                            state.availableActivities.isEmpty() && state.projectId.isNotBlank() -> "No activities loaded — check connection or cache"
                             else -> if (state.activityId.isBlank()) "Select an activity" else state.activityId
                         },
                         onValueChange = {},
@@ -499,15 +628,14 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                     }
                 }
 
-                // ── Methodology dropdown ──────────────────────────────────
                 var methodExpanded by remember { mutableStateOf(false) }
-                val selectedMethod = state.availableMethodologies.find { "${it.code} ${it.version}" == state.methodologyVersion || it.id == state.methodologyVersion }
+                val selectedMethod = state.availableMethodologies.find { "${it.code} ${it.version}" == state.methodologyVersion || it.id == state.methodologyVersion || it.version == state.methodologyVersion }
                 ExposedDropdownMenuBox(expanded = methodExpanded, onExpandedChange = { if (!state.methodologiesLoading) methodExpanded = it }) {
                     OutlinedTextField(
                         value = when {
                             state.methodologiesLoading -> "Loading methodologies…"
                             selectedMethod != null -> "${selectedMethod.name} · v${selectedMethod.version}"
-                            state.availableMethodologies.isEmpty() -> "No methodologies found"
+                            state.availableMethodologies.isEmpty() -> "No methodologies loaded — check connection or cache"
                             else -> if (state.methodologyVersion.isBlank()) "Select methodology" else state.methodologyVersion
                         },
                         onValueChange = {},
@@ -533,23 +661,29 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                     }
                 }
 
-                // ── GPS ───────────────────────────────────────────────────
-                OutlinedButton(onClick = ::readGps, enabled = !state.locating, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                OutlinedButton(onClick = ::readLocation, enabled = !state.locating, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                     Icon(Icons.Default.LocationOn, null, modifier = Modifier.size(18.dp))
-                    Text(if (state.locating) "  Reading GPS…" else "  Use device GPS", modifier = Modifier.padding(start = 4.dp))
+                    Text(if (state.locating) "  Reading location…" else "  Use device location", modifier = Modifier.padding(start = 4.dp))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CaptureField(state.latitude,  viewModel::setLatitude,  "Latitude",  Modifier.weight(1f), KeyboardType.Decimal)
                     CaptureField(state.longitude, viewModel::setLongitude, "Longitude", Modifier.weight(1f), KeyboardType.Decimal)
                 }
-                CaptureField(state.gpsAccuracy, viewModel::setGpsAccuracy, "GPS accuracy (m)", keyboardType = KeyboardType.Decimal)
-                Text("Manual coordinates are allowed but the record is marked unverified until a device fix is read.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                CaptureField(state.gpsAccuracy, viewModel::setGpsAccuracy, "Location accuracy (m)", keyboardType = KeyboardType.Decimal)
+                Text("Manual coordinates are allowed but marked unverified. Network provider fixes are labelled network, never satellite GPS.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
 
-// ── Supporting composables ────────────────────────────────────────────────────
+// ── Supporting composables & pure helpers ──────────────────────────────────────
+
+private fun HeaderChipTone.toChipTone(): ChipTone = when (this) {
+    HeaderChipTone.POSITIVE -> ChipTone.POSITIVE
+    HeaderChipTone.WARNING -> ChipTone.WARNING
+    HeaderChipTone.ERROR -> ChipTone.ERROR
+    HeaderChipTone.NEUTRAL -> ChipTone.NEUTRAL
+}
 
 @Composable
 private fun Notice(text: String, container: Color, content: Color, icon: ImageVector?) {
@@ -562,20 +696,94 @@ private fun Notice(text: String, container: Color, content: Color, icon: ImageVe
 }
 
 @Composable
-private fun QueuedRecordRow(item: MonitoringWithEvidence) {
+private fun QueuedRecordRow(item: MonitoringWithEvidence, viewModel: MonitorViewModel) {
+    val record = item.record
+    var confirmDiscard by remember { mutableStateOf(false) }
+
     LedgerCard(contentPadding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("${item.record.plotId} • ${item.record.species}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            StatusChip(item.record.syncState.name.replace('_', ' '), tone = stateTone(item.record.syncState.name))
+            Text("${record.plotId.ifBlank { "Plot" }} • ${record.species}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            StatusChip(record.syncState.name.replace('_', ' '), tone = stateTone(record.syncState.name))
         }
-        Text("${item.record.aliveCount}/${item.record.plantedCount} alive • ${item.record.averageHeightMeters} m avg • GPS ±${item.record.gpsAccuracyMeters} m", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val locationLabel = coordinateSourceLabel(record.coordinateSource, formatCoordinateAccuracy(record.gpsAccuracyMeters)).text
+        Text("${record.aliveCount}/${record.plantedCount} alive • ${record.averageHeightMeters} m avg • $locationLabel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (record.observations.isNotBlank()) {
+            Text("Notes: ${record.observations}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
         Text("${item.evidence.size} evidence • ${item.evidence.joinToString { "${it.kind.name.lowercase()}: ${it.uploadState.name}" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        ExpandableSection("Record IDs & commitment", initiallyExpanded = false) {
-            Text("Client ID: ${item.record.clientId}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-            Text("Server ID: ${item.record.serverId ?: "Not assigned"}", style = MaterialTheme.typography.bodySmall)
-            Text("Commitment: ${item.record.contentCommitment.take(20)}…", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+        item.evidence.filter { it.uploadState.name == "FAILED" && !it.lastError.isNullOrBlank() }.take(2).forEach { failedEv ->
+            Text("Media error: ${failedEv.lastError}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
-        item.record.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        ExpandableSection("Record IDs & commitment", initiallyExpanded = false) {
+            Text("Client ID: ${record.clientId}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+            Text("Server ID: ${record.serverId ?: "Not assigned"}", style = MaterialTheme.typography.bodySmall)
+            Text("Commitment: ${record.contentCommitment.take(20)}…", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+        }
+        record.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+
+        when (record.syncState) {
+            SyncState.ON_DEVICE -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { viewModel.retryRecord(record.clientId) }) { Text("Retry") }
+                    TextButton(onClick = { confirmDiscard = true }) { Text("Discard local draft", color = MaterialTheme.colorScheme.error) }
+                }
+            }
+
+            SyncState.SYNC_FAILED -> {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { viewModel.retryRecord(record.clientId) }) { Text("Retry") }
+                    TextButton(onClick = { viewModel.copyAsNewDraft(record.clientId) }) { Text("Copy as new draft") }
+                    TextButton(onClick = { confirmDiscard = true }) { Text("Discard", color = MaterialTheme.colorScheme.error) }
+                }
+            }
+
+            SyncState.SYNC_CONFLICT -> {
+                Text(
+                    record.lastError ?: "Server already has a different record with this clientId. Resubmit corrections as a new record (new clientId).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                Text(
+                    "Resubmitting as a new draft gives it a fresh clientId and copies media bytes. The original conflict is kept until you discard it.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { viewModel.copyAsNewDraft(record.clientId) }) { Text("Resubmit as new draft") }
+                    TextButton(onClick = { confirmDiscard = true }) { Text("Discard local copy", color = MaterialTheme.colorScheme.error) }
+                }
+            }
+
+            SyncState.UPLOADING -> {
+                Text("Upload in progress — local draft cannot be discarded while uploading.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            else -> Unit
+        }
+    }
+
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text("Discard local draft?") },
+            text = {
+                Text(
+                    "This deletes only the unsynced local draft on this device and its local media files. Any copy already on the server is not affected. This cannot be undone.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDiscard = false
+                        viewModel.discardRecord(record.clientId)
+                    },
+                ) { Text("Discard local draft", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDiscard = false }) { Text("Keep draft") }
+            },
+        )
     }
 }
 
@@ -584,5 +792,34 @@ private fun CaptureField(value: String, onValueChange: (String) -> Unit, label: 
     OutlinedTextField(value = value, onValueChange = onValueChange, label = { Text(label) }, keyboardOptions = KeyboardOptions(keyboardType = keyboardType), singleLine = true, shape = MaterialTheme.shapes.small, modifier = modifier.fillMaxWidth())
 }
 
-private fun Context.displayName(uri: Uri): String? =
+private fun Context.displayName(uri: Uri): String? = runCatching {
     contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+}.getOrNull()
+
+private fun galleryCaptureTimestamp(context: Context, uri: Uri): Long {
+    readExifCaptureTime(context, uri)?.let { return it }
+    queryDateTaken(context, uri)?.let { return it }
+    return System.currentTimeMillis()
+}
+
+private fun readExifCaptureTime(context: Context, uri: Uri): Long? = runCatching {
+    context.contentResolver.openInputStream(uri)?.use { stream ->
+        val exif = ExifInterface(stream)
+        val raw = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL) ?: exif.getAttribute(ExifInterface.TAG_DATETIME)
+        raw?.let { value ->
+            runCatching { SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).parse(value)?.time }.getOrNull()
+        }
+    }
+}.getOrNull()?.takeIf { it > 0L }
+
+private fun queryDateTaken(context: Context, uri: Uri): Long? = runCatching {
+    context.contentResolver.query(
+        uri,
+        arrayOf(MediaStore.Images.ImageColumns.DATE_TAKEN),
+        null,
+        null,
+        null,
+    )?.use { cursor ->
+        if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0).takeIf { it > 0L } else null
+    }
+}.getOrNull()

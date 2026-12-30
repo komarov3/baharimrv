@@ -91,6 +91,31 @@ func (h *Handler) Refresh(c *gin.Context) {
 	c.JSON(http.StatusOK, result)
 }
 
+// SetPassword lets a signed-in user set an initial password (SSO-only accounts)
+// or change an existing one after confirming the current password.
+func (h *Handler) SetPassword(c *gin.Context) {
+	var request struct {
+		CurrentPassword string `json:"currentPassword"`
+		NewPassword     string `json:"newPassword"`
+	}
+	if !httpx.BindJSON(c, &request) {
+		return
+	}
+	err := h.service.SetPassword(c.GetString("user_id"), request.CurrentPassword, request.NewPassword)
+	switch {
+	case errors.Is(err, ErrInvalidCurrentPassword):
+		httpx.Error(c, http.StatusForbidden, "invalid_current_password", "The current password is incorrect.")
+		return
+	case errors.Is(err, ErrInvalidNewPassword):
+		httpx.Error(c, http.StatusBadRequest, "invalid_password", "The new password must contain 12 to 128 characters.")
+		return
+	case err != nil:
+		httpx.Error(c, http.StatusInternalServerError, "password_update_failed", "The password could not be updated.")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
 func (h *Handler) Logout(c *gin.Context) {
 	if err := h.service.Logout(bearerToken(c)); err != nil {
 		httpx.Error(c, http.StatusInternalServerError, "logout_failed", "The session could not be revoked.")

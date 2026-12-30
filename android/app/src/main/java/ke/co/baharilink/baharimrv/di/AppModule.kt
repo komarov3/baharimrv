@@ -14,6 +14,7 @@ import javax.inject.Named
 import javax.inject.Singleton
 import ke.co.baharilink.baharimrv.BuildConfig
 import ke.co.baharilink.baharimrv.data.local.BahariMrvDatabase
+import ke.co.baharilink.baharimrv.data.local.MIGRATION_1_2
 import ke.co.baharilink.baharimrv.data.local.SecureSessionStore
 import ke.co.baharilink.baharimrv.data.local.SessionMetadataStore
 import ke.co.baharilink.baharimrv.data.remote.BahariMrvApi
@@ -42,10 +43,11 @@ object AppModule {
         context,
         BahariMrvDatabase::class.java,
         "baharimrv.db",
-    ).build()
+    ).addMigrations(MIGRATION_1_2).build()
 
     @Provides fun monitoringDao(database: BahariMrvDatabase) = database.monitoringDao()
     @Provides fun evidenceDao(database: BahariMrvDatabase) = database.evidenceDao()
+    @Provides fun referenceCacheDao(database: BahariMrvDatabase) = database.referenceCacheDao()
 
     @Provides
     @Singleton

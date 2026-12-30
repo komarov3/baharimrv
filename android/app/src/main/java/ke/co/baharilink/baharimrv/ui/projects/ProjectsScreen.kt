@@ -23,14 +23,28 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import ke.co.baharilink.baharimrv.data.remote.CreatePlotRequestDto
+import ke.co.baharilink.baharimrv.domain.PROJECT_FIELD_AREA
+import ke.co.baharilink.baharimrv.domain.PROJECT_FIELD_COMMUNITY_GROUP
+import ke.co.baharilink.baharimrv.domain.PROJECT_FIELD_COMMUNITY_SHARE
+import ke.co.baharilink.baharimrv.domain.PROJECT_FIELD_CONSERVATION_TYPE
+import ke.co.baharilink.baharimrv.domain.PROJECT_FIELD_LATITUDE
+import ke.co.baharilink.baharimrv.domain.PROJECT_FIELD_LONGITUDE
+import ke.co.baharilink.baharimrv.domain.PROJECT_FIELD_METHODOLOGY
+import ke.co.baharilink.baharimrv.domain.PROJECT_FIELD_NAME
+import ke.co.baharilink.baharimrv.domain.PROJECT_FIELD_PLOT_CODE
+import ke.co.baharilink.baharimrv.domain.PROJECT_FIELD_PLOT_SITE
+import ke.co.baharilink.baharimrv.domain.PROJECT_FIELD_SITES
+import ke.co.baharilink.baharimrv.domain.PROJECT_FIELD_SPECIES
+import ke.co.baharilink.baharimrv.domain.validateProjectForm
 import ke.co.baharilink.baharimrv.ui.components.BahariCard
 import ke.co.baharilink.baharimrv.ui.components.EmptyState
 import ke.co.baharilink.baharimrv.ui.components.ErrorState
@@ -47,7 +61,7 @@ fun ProjectsScreen(
     viewModel: ProjectsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var showCreate by remember { mutableStateOf(false) }
+    var showCreate by rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.padding(16.dp),
@@ -113,30 +127,46 @@ private fun CreateProjectForm(
     viewModel: ProjectsViewModel,
     onDone: () -> Unit,
 ) {
-    var name by remember { mutableStateOf("") }
-    var conservationType by remember { mutableStateOf("mangrove") }
-    var communityGroup by remember { mutableStateOf("") }
-    var species by remember { mutableStateOf("Rhizophora mucronata") }
-    var communityShare by remember { mutableStateOf("6000") }
-    var sites by remember { mutableStateOf("") }
-    var plotCode by remember { mutableStateOf("") }
-    var plotSite by remember { mutableStateOf("") }
-    var area by remember { mutableStateOf("") }
-    var latitude by remember { mutableStateOf("") }
-    var longitude by remember { mutableStateOf("") }
-    var methodologyId by remember { mutableStateOf(state.methodologies.firstOrNull()?.id ?: "") }
+    val form = state.createForm
+    val methodologyIds = if (state.methodologiesLoaded) state.methodologies.map { it.id } else null
+    val errors = validateProjectForm(form, methodologyIds)
 
-    LaunchedEffect(conservationType) {
-        species = when (conservationType) {
-            "seagrass" -> "Thalassia hemprichii"
-            "reef" -> "Acropora spp."
-            else -> "Rhizophora mucronata"
+    fun shouldShowError(field: String): Boolean =
+        field in state.createTouchedFields || state.createSubmitAttempted
+
+    fun fieldError(field: String): String? =
+        if (shouldShowError(field)) errors[field] else null
+
+    fun Modifier.trackFieldTouch(field: String): Modifier = composed {
+        var gainedFocus by rememberSaveable { mutableStateOf(false) }
+        onFocusChanged { focusState ->
+            if (focusState.isFocused) {
+                gainedFocus = true
+            } else if (gainedFocus) {
+                viewModel.markCreateFieldTouched(field)
+            }
         }
     }
 
     LedgerCard {
-        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Project name") }, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = communityGroup, onValueChange = { communityGroup = it }, label = { Text("Community group") }, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(
+            value = form.name,
+            onValueChange = { value -> viewModel.updateCreateForm { it.copy(name = value) } },
+            label = { Text("Project name") },
+            isError = fieldError(PROJECT_FIELD_NAME) != null,
+            supportingText = { fieldError(PROJECT_FIELD_NAME)?.let { Text(it) } },
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth().trackFieldTouch(PROJECT_FIELD_NAME),
+        )
+        OutlinedTextField(
+            value = form.communityGroup,
+            onValueChange = { value -> viewModel.updateCreateForm { it.copy(communityGroup = value) } },
+            label = { Text("Community group") },
+            isError = fieldError(PROJECT_FIELD_COMMUNITY_GROUP) != null,
+            supportingText = { fieldError(PROJECT_FIELD_COMMUNITY_GROUP)?.let { Text(it) } },
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth().trackFieldTouch(PROJECT_FIELD_COMMUNITY_GROUP),
+        )
         var conservationExpanded by remember { mutableStateOf(false) }
         val conservationOptions = listOf("mangrove", "seagrass", "reef")
         ExposedDropdownMenuBox(
@@ -144,7 +174,7 @@ private fun CreateProjectForm(
             onExpandedChange = { conservationExpanded = !conservationExpanded },
         ) {
             OutlinedTextField(
-                value = conservationType,
+                value = form.conservationType,
                 onValueChange = {},
                 readOnly = true,
                 label = { Text("Type of conservation") },
@@ -155,13 +185,14 @@ private fun CreateProjectForm(
             ExposedDropdownMenu(expanded = conservationExpanded, onDismissRequest = { conservationExpanded = false }) {
                 conservationOptions.forEach { option ->
                     DropdownMenuItem(text = { Text(option) }, onClick = {
-                        conservationType = option
+                        viewModel.setCreateConservationType(option)
+                        viewModel.markCreateFieldTouched(PROJECT_FIELD_CONSERVATION_TYPE)
                         conservationExpanded = false
                     })
                 }
             }
         }
-        val speciesOptions = when (conservationType) {
+        val speciesOptions = when (form.conservationType) {
             "seagrass" -> listOf("Thalassia hemprichii", "Cymodocea rotundata", "Enhalus acoroides", "Halodule uninervis")
             "reef" -> listOf("Acropora spp.", "Porites spp.", "Pocillopora spp.", "Mixed hard coral")
             else -> listOf("Rhizophora mucronata", "Avicennia marina", "Sonneratia alba", "Bruguiera gymnorrhiza")
@@ -172,35 +203,63 @@ private fun CreateProjectForm(
             onExpandedChange = { speciesExpanded = !speciesExpanded },
         ) {
             OutlinedTextField(
-                value = species,
-                onValueChange = {},
-                readOnly = true,
+                value = form.species,
+                onValueChange = { value -> viewModel.updateCreateForm { it.copy(species = value) } },
                 label = { Text("Species") },
+                isError = fieldError(PROJECT_FIELD_SPECIES) != null,
+                supportingText = { fieldError(PROJECT_FIELD_SPECIES)?.let { Text(it) } },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = speciesExpanded) },
-                modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
+                modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryEditable, true).fillMaxWidth().trackFieldTouch(PROJECT_FIELD_SPECIES),
                 shape = MaterialTheme.shapes.small,
             )
             ExposedDropdownMenu(expanded = speciesExpanded, onDismissRequest = { speciesExpanded = false }) {
                 speciesOptions.forEach { option ->
                     DropdownMenuItem(text = { Text(option) }, onClick = {
-                        species = option
+                        viewModel.updateCreateForm { it.copy(species = option) }
+                        viewModel.markCreateFieldTouched(PROJECT_FIELD_SPECIES)
                         speciesExpanded = false
                     })
                 }
             }
         }
-        OutlinedTextField(value = communityShare, onValueChange = { communityShare = it }, label = { Text("Community share (basis points)") }, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = sites, onValueChange = { sites = it }, label = { Text("Sites (comma separated)") }, placeholder = { Text("e.g. Mikoko Park, Mtwapa Creek") }, supportingText = { Text("Enter one or more site names separated by commas; the first plot will use the first site.") }, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(
+            value = form.communityShareBasisPoints,
+            onValueChange = { value -> viewModel.updateCreateForm { it.copy(communityShareBasisPoints = value) } },
+            label = { Text("Community share (basis points)") },
+            supportingText = {
+                val message = fieldError(PROJECT_FIELD_COMMUNITY_SHARE)
+                if (message != null) Text(message) else Text("0 to 10000 basis points; listings require a share above 0%.")
+            },
+            isError = fieldError(PROJECT_FIELD_COMMUNITY_SHARE) != null,
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth().trackFieldTouch(PROJECT_FIELD_COMMUNITY_SHARE),
+        )
+        OutlinedTextField(
+            value = form.sites,
+            onValueChange = { value -> viewModel.updateCreateForm { it.copy(sites = value) } },
+            label = { Text("Sites (comma separated)") },
+            placeholder = { Text("e.g. Mikoko Park, Mtwapa Creek") },
+            isError = fieldError(PROJECT_FIELD_SITES) != null,
+            supportingText = { fieldError(PROJECT_FIELD_SITES)?.let { Text(it) } },
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth().trackFieldTouch(PROJECT_FIELD_SITES),
+        )
         var methodologyExpanded by remember { mutableStateOf(false) }
         ExposedDropdownMenuBox(
             expanded = methodologyExpanded,
             onExpandedChange = { methodologyExpanded = !methodologyExpanded },
         ) {
             OutlinedTextField(
-                value = state.methodologies.firstOrNull { it.id == methodologyId }?.name ?: methodologyId,
+                value = state.methodologies.firstOrNull { it.id == form.methodologyId }?.let { "${it.name} (${it.version})" } ?: form.methodologyId,
                 onValueChange = {},
                 readOnly = true,
                 label = { Text("Methodology") },
+                isError = fieldError(PROJECT_FIELD_METHODOLOGY) != null,
+                supportingText = {
+                    val message = fieldError(PROJECT_FIELD_METHODOLOGY)
+                        ?: if (!state.methodologiesLoaded) "Loading methodologies from the server…" else null
+                    message?.let { Text(it) }
+                },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = methodologyExpanded) },
                 modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
                 shape = MaterialTheme.shapes.small,
@@ -208,41 +267,71 @@ private fun CreateProjectForm(
             ExposedDropdownMenu(expanded = methodologyExpanded, onDismissRequest = { methodologyExpanded = false }) {
                 state.methodologies.forEach { methodology ->
                     DropdownMenuItem(text = { Text("${methodology.name} ${methodology.version}") }, onClick = {
-                        methodologyId = methodology.id
+                        viewModel.updateCreateForm { it.copy(methodologyId = methodology.id) }
+                        viewModel.markCreateFieldTouched(PROJECT_FIELD_METHODOLOGY)
                         methodologyExpanded = false
                     })
                 }
             }
         }
-        OutlinedTextField(value = plotCode, onValueChange = { plotCode = it }, label = { Text("First plot code") }, placeholder = { Text("e.g. P1") }, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = plotSite, onValueChange = { plotSite = it }, label = { Text("First plot site name") }, placeholder = { Text("Defaults to first site above") }, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = area, onValueChange = { area = it }, label = { Text("Area (ha)") }, placeholder = { Text("e.g. 2.5") }, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = latitude, onValueChange = { latitude = it }, label = { Text("Latitude") }, placeholder = { Text("e.g. -4.0532") }, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = longitude, onValueChange = { longitude = it }, label = { Text("Longitude") }, placeholder = { Text("e.g. 39.6741") }, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
+        if (!state.methodologiesLoaded || state.methodologies.isEmpty()) {
+            TextButton(onClick = viewModel::loadMethodologies) { Text("Reload methodologies") }
+        }
+        OutlinedTextField(
+            value = form.plotCode,
+            onValueChange = { value -> viewModel.updateCreateForm { it.copy(plotCode = value) } },
+            label = { Text("First plot code") },
+            placeholder = { Text("e.g. P1") },
+            isError = fieldError(PROJECT_FIELD_PLOT_CODE) != null,
+            supportingText = { fieldError(PROJECT_FIELD_PLOT_CODE)?.let { Text(it) } },
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth().trackFieldTouch(PROJECT_FIELD_PLOT_CODE),
+        )
+        OutlinedTextField(
+            value = form.plotSite,
+            onValueChange = { value -> viewModel.updateCreateForm { it.copy(plotSite = value) } },
+            label = { Text("First plot site name") },
+            placeholder = { Text("Must match one of the sites listed above") },
+            isError = fieldError(PROJECT_FIELD_PLOT_SITE) != null,
+            supportingText = { fieldError(PROJECT_FIELD_PLOT_SITE)?.let { Text(it) } },
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth().trackFieldTouch(PROJECT_FIELD_PLOT_SITE),
+        )
+        OutlinedTextField(
+            value = form.areaHectares,
+            onValueChange = { value -> viewModel.updateCreateForm { it.copy(areaHectares = value) } },
+            label = { Text("Area (ha)") },
+            placeholder = { Text("e.g. 2.5") },
+            isError = fieldError(PROJECT_FIELD_AREA) != null,
+            supportingText = { fieldError(PROJECT_FIELD_AREA)?.let { Text(it) } },
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth().trackFieldTouch(PROJECT_FIELD_AREA),
+        )
+        OutlinedTextField(
+            value = form.latitude,
+            onValueChange = { value -> viewModel.updateCreateForm { it.copy(latitude = value) } },
+            label = { Text("Latitude") },
+            placeholder = { Text("e.g. -4.0532") },
+            isError = fieldError(PROJECT_FIELD_LATITUDE) != null,
+            supportingText = { fieldError(PROJECT_FIELD_LATITUDE)?.let { Text(it) } },
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth().trackFieldTouch(PROJECT_FIELD_LATITUDE),
+        )
+        OutlinedTextField(
+            value = form.longitude,
+            onValueChange = { value -> viewModel.updateCreateForm { it.copy(longitude = value) } },
+            label = { Text("Longitude") },
+            placeholder = { Text("e.g. 39.6741") },
+            isError = fieldError(PROJECT_FIELD_LONGITUDE) != null,
+            supportingText = { fieldError(PROJECT_FIELD_LONGITUDE)?.let { Text(it) } },
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth().trackFieldTouch(PROJECT_FIELD_LONGITUDE),
+        )
 
+        val formValid = state.methodologiesLoaded && errors.isEmpty()
         Button(
-            onClick = {
-                val siteList = sites.split(',').map { it.trim() }.filter { it.isNotBlank() }
-                val firstSite = siteList.firstOrNull() ?: "Site 1"
-                val plot = CreatePlotRequestDto(
-                    siteName = plotSite.trim().ifBlank { firstSite },
-                    code = plotCode.trim().ifBlank { "P1" },
-                    latitude = latitude.toDoubleOrNull() ?: 0.0,
-                    longitude = longitude.toDoubleOrNull() ?: 0.0,
-                    areaHectares = area.trim().ifBlank { "1.0" },
-                )
-                viewModel.createProject(
-                    name = name,
-                    methodologyId = methodologyId,
-                    conservationType = conservationType,
-                    communityGroup = communityGroup,
-                    species = species,
-                    communityShareBasisPoints = communityShare.toIntOrNull() ?: 6000,
-                    sites = if (siteList.isEmpty()) listOf("Site 1") else siteList,
-                    plots = listOf(plot),
-                )
-            },
-            enabled = !state.creating,
+            onClick = viewModel::createProject,
+            enabled = !state.creating && formValid,
             modifier = Modifier.fillMaxWidth().height(48.dp),
         ) {
             if (state.creating) {

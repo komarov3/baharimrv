@@ -24,6 +24,7 @@ backend/config/firebase-adminsdk.json
 .agents/pipeline/
 chain.zip
 backend/baharimrv-local.db
+.worktrees/
 
 # Python worker services
 .venv/

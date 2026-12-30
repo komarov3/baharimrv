@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -77,6 +78,7 @@ type Location struct {
 	Latitude       float64 `json:"latitude"`
 	Longitude      float64 `json:"longitude"`
 	AccuracyMetres float64 `json:"accuracyMetres"`
+	Source         string  `json:"source,omitempty"`
 }
 
 type Attestation struct {
@@ -120,13 +122,14 @@ type Conflict struct {
 
 // Result is one synchronisation outcome per client record ID.
 type Result struct {
-	ClientID           string    `json:"clientId"`
-	MonitoringRecordID string    `json:"monitoringRecordId,omitempty"`
-	Status             string    `json:"status"`
-	Error              string    `json:"error,omitempty"`
-	Conflict           *Conflict `json:"conflict,omitempty"`
-	Signed             bool      `json:"signed"`
-	LowAccuracy        bool      `json:"lowAccuracy"`
+	ClientID           string     `json:"clientId"`
+	MonitoringRecordID string     `json:"monitoringRecordId,omitempty"`
+	Status             string     `json:"status"`
+	Error              string     `json:"error,omitempty"`
+	Conflict           *Conflict  `json:"conflict,omitempty"`
+	Signed             bool       `json:"signed"`
+	LowAccuracy        bool       `json:"lowAccuracy"`
+	ServerReceiptTime  *time.Time `json:"serverReceiptTime,omitempty"`
 }
 
 type BatchResponse struct {
@@ -203,9 +206,11 @@ func (s *Service) syncOne(ctx context.Context, userID string, payload Payload) (
 	case lookup != nil:
 		return nil, fmt.Errorf("the record lookup failed")
 	case existing.ContentCommitment == commitment:
+		receiptTime := existing.ServerReceiptTime
 		return &Result{
 			ClientID: payload.ClientID, MonitoringRecordID: existing.ID, Status: existing.SyncStatus,
 			Signed: existing.Signed, LowAccuracy: existing.GPSAccuracyMeters > lowAccuracyMetres,
+			ServerReceiptTime: &receiptTime,
 		}, nil
 	default:
 		return &Result{
@@ -223,9 +228,10 @@ func (s *Service) syncOne(ctx context.Context, userID string, payload Payload) (
 		DeviceTimestamp: payload.DeviceTimestamp.UTC(), ServerReceiptTime: receipt,
 		MethodologyVersion: activity.MethodologyVersion, SchemaVersion: payload.SchemaVersion,
 		Latitude: payload.Location.Latitude, Longitude: payload.Location.Longitude,
-		GPSAccuracyMeters: payload.Location.AccuracyMetres, AliveCount: payload.AliveCount,
+		GPSAccuracyMeters: payload.Location.AccuracyMetres, CoordinateSource: normalizeCoordinateSource(payload.Location.Source),
+		AliveCount:   payload.AliveCount,
 		PlantedCount: payload.PlantedCount, AverageHeightMetres: money.Quantity(height),
-		Species: datatypes.JSON(species), Attestation: payload.Attestation.Statement,
+		Species: datatypes.JSON(species), Observations: payload.Observations, Attestation: payload.Attestation.Statement,
 		AttestationHash:  canon.HashBytes([]byte(payload.Attestation.Statement)),
 		EvidenceManifest: datatypes.JSON(manifest), ContentCommitment: commitment,
 		Signed: signed, Version: 1, SyncStatus: models.SyncSubmitted, CreatedAt: receipt, UpdatedAt: receipt,
@@ -242,13 +248,41 @@ func (s *Service) syncOne(ctx context.Context, userID string, payload Payload) (
 	}
 	return &Result{
 		ClientID: payload.ClientID, MonitoringRecordID: record.ID, Status: models.SyncSubmitted,
-		Signed: signed, LowAccuracy: lowAccuracy,
+		Signed: signed, LowAccuracy: lowAccuracy, ServerReceiptTime: &receipt,
 	}, nil
+}
+
+func normalizeCoordinateSource(source string) string {
+	switch strings.ToLower(strings.TrimSpace(source)) {
+	case "gps":
+		return "gps"
+	case "network":
+		return "network"
+	case "manual":
+		return "manual"
+	default:
+		return "unrecorded"
+	}
+}
+
+// EvidenceUploadMeta carries optional capture context supplied alongside an upload.
+type EvidenceUploadMeta struct {
+	CapturedAt    *time.Time
+	Latitude      *float64
+	Longitude     *float64
+	Transcription string
 }
 
 // UploadEvidence stores one media file against an accepted record and refuses it
 // when the bytes do not hash to a value in the record's manifest.
 func (s *Service) UploadEvidence(userID, recordID string, manifest EvidenceManifestItem, upload io.ReadCloser) (models.EvidenceObject, error) {
+	return s.UploadEvidenceWithMetadata(userID, recordID, manifest, EvidenceUploadMeta{}, upload)
+}
+
+// UploadEvidenceWithMetadata is UploadEvidence with optional capture timestamp,
+// geo tag and transcription metadata. Re-uploading the same content hash for the
+// same record is idempotent and returns the already stored evidence object.
+func (s *Service) UploadEvidenceWithMetadata(userID, recordID string, manifest EvidenceManifestItem, meta EvidenceUploadMeta, upload io.ReadCloser) (models.EvidenceObject, error) {
 	defer upload.Close()
 	var record models.MonitoringRecord
 	if err := s.db.Where("id = ?", recordID).First(&record).Error; err != nil {
@@ -263,17 +297,40 @@ func (s *Service) UploadEvidence(userID, recordID string, manifest EvidenceManif
 	if manifest.Kind != "photo" && manifest.Kind != "voice" {
 		return models.EvidenceObject{}, fmt.Errorf("%w: evidence kind must be photo or voice", ErrInvalidRecord)
 	}
+	if meta.Latitude != nil && (math.IsNaN(*meta.Latitude) || math.IsInf(*meta.Latitude, 0) || *meta.Latitude < -90 || *meta.Latitude > 90) {
+		return models.EvidenceObject{}, fmt.Errorf("%w: latitude must be between -90 and 90", ErrInvalidRecord)
+	}
+	if meta.Longitude != nil && (math.IsNaN(*meta.Longitude) || math.IsInf(*meta.Longitude, 0) || *meta.Longitude < -180 || *meta.Longitude > 180) {
+		return models.EvidenceObject{}, fmt.Errorf("%w: longitude must be between -180 and 180", ErrInvalidRecord)
+	}
+
+	digest := strings.ToLower(strings.TrimSpace(manifest.SHA256))
+	var existing models.EvidenceObject
+	lookup := s.db.Where("monitoring_record_id = ? AND sha256 = ?", recordID, digest).First(&existing).Error
+	if lookup == nil {
+		return existing, nil
+	}
+	if !errors.Is(lookup, gorm.ErrRecordNotFound) {
+		return models.EvidenceObject{}, fmt.Errorf("the evidence lookup failed")
+	}
+
 	objectID := uuid.NewString()
 	uri, actual, _, err := s.evidence.Put(recordID, objectID, manifest.SHA256, upload)
 	if err != nil {
 		return models.EvidenceObject{}, evidenceError(err)
 	}
+	capturedAt := record.DeviceTimestamp.UTC()
+	if meta.CapturedAt != nil {
+		capturedAt = meta.CapturedAt.UTC()
+	}
 	object := models.EvidenceObject{
 		ID: objectID, MonitoringRecordID: recordID, Kind: manifest.Kind, StorageURI: uri,
 		SHA256: actual, MediaType: manifest.MediaType, AccessClass: "restricted",
-		CapturedAt: record.DeviceTimestamp.UTC(), CreatedAt: s.now().UTC(),
+		CapturedAt: capturedAt, Latitude: meta.Latitude, Longitude: meta.Longitude,
+		Transcription: strings.TrimSpace(meta.Transcription), CreatedAt: s.now().UTC(),
 	}
 	if err := s.db.Create(&object).Error; err != nil {
+		_ = s.evidence.Delete(uri)
 		return models.EvidenceObject{}, fmt.Errorf("the evidence reference could not be stored")
 	}
 	return object, nil
@@ -381,6 +438,23 @@ func (s *Service) verifyAttestation(monitor models.User, payload Payload) (bool,
 		return false, fmt.Errorf("%w: the monitor signature could not be verified", ErrInvalidRecord)
 	}
 	return true, nil
+}
+
+// SignMonitorAttestation signs a capture payload with the monitor's custodial
+// identity key so clients that cannot sign locally can still upload signed records.
+func (s *Service) SignMonitorAttestation(userID string, payload Payload) (identityDID string, signatureB64 string, err error) {
+	if err := validateShape(payload); err != nil {
+		return "", "", err
+	}
+	monitor, _, err := s.authoriseCapture(userID, payload)
+	if err != nil {
+		return "", "", err
+	}
+	canonical, err := attestationPayload(payload)
+	if err != nil {
+		return "", "", err
+	}
+	return s.identities.SignAttestation(monitor.ID, canonical)
 }
 
 func attestationPayload(payload Payload) ([]byte, error) {

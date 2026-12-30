@@ -170,4 +170,17 @@
     <string name="onboarding_ledger_event_anchored_detail">Confirmation pending · no success state assumed</string>
     <string name="onboarding_ledger_fingerprint">Record fingerprint</string>
     <string name="onboarding_ledger_fingerprint_value">sha256:example-mikoko-p1-388of420</string>
+    <string name="settings_section">App settings</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">System default</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_language_swahili">Kiswahili</string>
+    <string name="settings_satellite_notifications">Satellite pass notifications</string>
+    <string name="settings_satellite_notifications_detail">Receive an alert when a Sentinel-2 pass is expected within 24 hours or has recently completed for your projects.</string>
+    <string name="settings_notifications_permission_needed">Notification permission is not granted. Enable it in system settings to receive pass alerts.</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_monitor">Monitor</string>
+    <string name="nav_credits">Credits</string>
+    <string name="nav_wallet">Wallet</string>
+    <string name="nav_profile">Profile</string>
 </resources>

@@ -1,5 +1,7 @@
 package ke.co.baharilink.baharimrv.data.remote
 
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import okhttp3.ResponseBody
@@ -374,6 +376,7 @@ data class LinkedPlatformDto(
     val subject: String,
     val status: String,
     val linkedAt: String? = null,
+    val id: String? = null,
 )
 
 data class LinksResponse(val links: List<LinkedPlatformDto> = emptyList())
@@ -581,6 +584,9 @@ data class CreditBatchDto(
     val status: String,
     val adapterMode: String,
     val reconciledAt: String? = null,
+    val certificateName: String? = null,
+    val certificateSha256: String? = null,
+    val certificateMime: String? = null,
 )
 
 data class CreditBatchesResponse(val batches: List<CreditBatchDto> = emptyList())
@@ -707,6 +713,7 @@ data class LocationDto(
     val latitude: Double,
     val longitude: Double,
     val accuracyMetres: Double,
+    val source: String = "unrecorded",
 )
 
 data class AttestationDto(
@@ -764,6 +771,7 @@ data class SyncResultDto(
     val conflict: ConflictDto? = null,
     val signed: Boolean = false,
     val lowAccuracy: Boolean = false,
+    val serverReceiptTime: String? = null,
 )
 
 data class SyncBatchResponse(val results: List<SyncResultDto> = emptyList())
@@ -772,6 +780,24 @@ data class EvidenceUploadResponse(
     val id: String,
     val sha256: String,
     val status: String,
+)
+
+data class SignAttestationResponse(
+    val identityDid: String,
+    val signature: String,
+)
+
+data class SetPasswordRequest(
+    val currentPassword: String = "",
+    val newPassword: String,
+)
+
+data class SetPasswordResponse(val ok: Boolean = true)
+
+data class PublicProofResponse(
+    val proof: ProofDto? = null,
+    val verification: JsonElement? = null,
+    val url: String? = null,
 )
 
 data class DisputeRequest(val reason: String)
@@ -1002,6 +1028,14 @@ data class MonitoringRecordViewDto(
     val observations: String? = null,
     val attestationStatement: String? = null,
     val evidence: List<EvidenceViewDto> = emptyList(),
+    val id: String? = null,
+    val monitorId: String? = null,
+    val signed: Boolean = false,
+    val lowAccuracy: Boolean = false,
+    val coordinateSource: String = "unrecorded",
+    val clientId: String? = null,
+    val contentCommitment: String? = null,
+    val syncStatus: String? = null,
 )
 
 data class EvidenceViewDto(
@@ -1010,6 +1044,10 @@ data class EvidenceViewDto(
     val sha256: String,
     val mediaType: String,
     val url: String? = null,
+    val capturedAt: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val transcription: String? = null,
 )
 
 data class ProvViewDto(
@@ -1265,7 +1303,17 @@ interface BahariMrvApi {
         @Part file: MultipartBody.Part,
         @Part("kind") kind: RequestBody,
         @Part("sha256") sha256: RequestBody,
+        @Part("capturedAt") capturedAt: RequestBody? = null,
+        @Part("latitude") latitude: RequestBody? = null,
+        @Part("longitude") longitude: RequestBody? = null,
+        @Part("transcription") transcription: RequestBody? = null,
     ): EvidenceUploadResponse
+
+    @POST("api/v1/monitoring-records/sign-attestation")
+    suspend fun signAttestation(@Body record: SyncRecordDto): SignAttestationResponse
+
+    @GET("api/v1/activities/{id}/monitoring-records")
+    suspend fun activityMonitoringRecords(@Path("id") activityId: String): List<MonitoringRecordViewDto>
 
     @GET("api/v1/activities/{id}/provenance")
     suspend fun provenance(@Path("id") activityId: String): ProvenanceDto
@@ -1373,6 +1421,32 @@ interface BahariMrvApi {
 
     @GET("api/v1/auth/links")
     suspend fun links(): LinksResponse
+
+    @DELETE("api/v1/auth/links/{linkId}")
+    suspend fun unlinkPlatform(@Path("linkId") linkId: String): ResponseBody
+
+    @POST("api/v1/users/me/identity/recover")
+    suspend fun recoverIdentity(@Body body: Map<String, String>): JsonObject
+
+    @POST("api/v1/auth/password")
+    suspend fun setPassword(@Body request: SetPasswordRequest): SetPasswordResponse
+
+    @Multipart
+    @POST("api/v1/credit-batches/{id}/certificate")
+    suspend fun uploadBatchCertificate(
+        @Path("id") creditBatchId: String,
+        @Part file: MultipartBody.Part,
+    ): CreditBatchDto
+
+    @Streaming
+    @GET("api/v1/credit-batches/{id}/certificate")
+    suspend fun downloadBatchCertificate(@Path("id") creditBatchId: String): ResponseBody
+
+    @GET("api/v1/public/proofs/{id}")
+    suspend fun publicProof(@Path("id") proofId: String): PublicProofResponse
+
+    @POST("api/v1/public/proofs/{id}/verify")
+    suspend fun verifyPublicProof(@Path("id") proofId: String): JsonElement
 }
 
 // ── Jahazi federation ─────────────────────────────────────────────────────

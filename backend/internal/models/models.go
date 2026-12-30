@@ -291,10 +291,12 @@ type MonitoringRecord struct {
 	Latitude            float64        `json:"latitude"`
 	Longitude           float64        `json:"longitude"`
 	GPSAccuracyMeters   float64        `gorm:"column:gps_accuracy_meters" json:"gpsAccuracyMeters"`
+	CoordinateSource    string         `gorm:"type:text;not null;default:'unrecorded'" json:"coordinateSource"`
 	AliveCount          int            `json:"aliveCount"`
 	PlantedCount        int            `json:"plantedCount"`
 	AverageHeightMetres string         `gorm:"column:average_height_metres;type:numeric(20,4)" json:"averageHeightMetres"`
 	Species             datatypes.JSON `gorm:"type:jsonb" json:"species"`
+	Observations        string         `gorm:"type:text;not null;default:''" json:"observations"`
 	Attestation         string         `gorm:"type:text;not null" json:"-"`
 	AttestationHash     string         `gorm:"not null" json:"attestationHash"`
 	EvidenceManifest    datatypes.JSON `gorm:"type:jsonb;not null" json:"evidenceManifest"`
@@ -316,6 +318,9 @@ type EvidenceObject struct {
 	MediaType          string    `gorm:"not null" json:"mediaType"`
 	AccessClass        string    `gorm:"not null" json:"accessClass"`
 	CapturedAt         time.Time `json:"capturedAt"`
+	Latitude           *float64  `json:"latitude,omitempty"`
+	Longitude          *float64  `json:"longitude,omitempty"`
+	Transcription      string    `gorm:"type:text;not null;default:''" json:"transcription,omitempty"`
 	CreatedAt          time.Time `json:"createdAt"`
 }
 

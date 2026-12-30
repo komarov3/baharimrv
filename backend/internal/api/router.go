@@ -123,6 +123,7 @@ func New(deps Dependencies) http.Handler {
 		session.GET("/auth/me", deps.AuthHandler.Me)
 		session.POST("/auth/logout", deps.AuthHandler.Logout)
 		session.POST("/auth/step-up", bodyLimit, deps.AuthHandler.StepUp(deps.StepUp))
+		session.POST("/auth/password", bodyLimit, deps.AuthHandler.SetPassword)
 		session.POST("/oauth/grants/revoke", bodyLimit, deps.OIDC.RevokeGrant)
 
 		session.POST("/auth/federation/link", bodyLimit, deps.FederationHandler.Link)
@@ -166,9 +167,11 @@ func New(deps Dependencies) http.Handler {
 		session.GET("/sync/delta", r.syncDelta)
 		session.POST("/activities/:id/monitoring-records", bodyLimit, r.createMonitoringRecord)
 		session.POST("/monitoring-records/:id/evidence", httpx.BodyLimit(MaxEvidenceUploadBytes), r.uploadEvidence)
+		session.POST("/monitoring-records/sign-attestation", bodyLimit, r.signMonitorAttestation)
 
 		session.GET("/activities/:id/provenance", r.activityProvenance)
 		session.GET("/activities/:id/detail", r.activityDetail)
+		session.GET("/activities/:id/monitoring-records", r.activityMonitoringRecords)
 		session.GET("/monitoring-records/evidence/:id", r.evidenceMedia)
 		session.PATCH("/activities/:id", bodyLimit, r.updateActivityTitle)
 		session.GET("/activities/:id/ndvi", r.activityNdvi)

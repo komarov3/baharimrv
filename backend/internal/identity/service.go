@@ -3,6 +3,7 @@ package identity
 import (
 	"bytes"
 	"context"
+	"crypto"
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
@@ -167,6 +168,38 @@ func (s *Service) VerifyAttestation(userID string, payload []byte, encodedSignat
 		return "", fmt.Errorf("invalid monitor attestation")
 	}
 	return provision.DID, nil
+}
+
+// SignAttestation signs payload bytes with the user's active custodial Ed25519 key
+// and returns the provisioned DID alongside the base64 standard signature. Plaintext
+// seed material exists only in memory for the duration of this call and is zeroed.
+func (s *Service) SignAttestation(userID string, payload []byte) (string, string, error) {
+	if s.custody == nil {
+		return "", "", fmt.Errorf("%w: identity key custody is not configured", ErrProvisioning)
+	}
+	provision, err := s.ForUser(userID)
+	if err != nil || provision.State != models.IdentityActive || provision.DID == "" {
+		return "", "", fmt.Errorf("%w: active identity required", ErrProvisioning)
+	}
+	var key models.KeyReference
+	if err := s.db.Where("id = ? AND user_id = ? AND revoked_at IS NULL", provision.KeyReferenceID, userID).First(&key).Error; err != nil {
+		return "", "", fmt.Errorf("%w: identity key unavailable", ErrProvisioning)
+	}
+	seed, err := s.custody.Open(key.WrappedKey, key.Nonce)
+	if err != nil {
+		return "", "", fmt.Errorf("%w: identity key could not be unsealed", ErrProvisioning)
+	}
+	defer func() {
+		for i := range seed {
+			seed[i] = 0
+		}
+	}()
+	privateKey := ed25519.NewKeyFromSeed(seed)
+	signature, err := privateKey.Sign(nil, payload, crypto.Hash(0))
+	if err != nil {
+		return "", "", fmt.Errorf("%w: attestation signing failed", ErrProvisioning)
+	}
+	return provision.DID, base64.StdEncoding.EncodeToString(signature), nil
 }
 
 func (s *Service) Recover(ctx context.Context, userID string) (models.IdentityProvision, error) {

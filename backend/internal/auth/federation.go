@@ -59,6 +59,11 @@ func (s *FederationService) Login(ctx context.Context, rawIDToken, expectedNonce
 	}, nil
 }
 
+// FederatedOnlyPasswordHash marks accounts created through SSO that have no local
+// password yet. Accounts with this hash may set an initial password from an
+// authenticated session without supplying a current password.
+const FederatedOnlyPasswordHash = "!federated-login-only"
+
 func (s *FederationService) createFederatedAccount(ctx context.Context, claims ExternalClaims) (models.ExternalIdentity, error) {
 	now := time.Now().UTC()
 	digest := sha256.Sum256([]byte(claims.Issuer + "\x00" + claims.Subject))
@@ -68,7 +73,7 @@ func (s *FederationService) createFederatedAccount(ctx context.Context, claims E
 	}
 	user := models.User{
 		ID: uuid.NewString(), Email: "fed-" + hex.EncodeToString(digest[:16]) + "@federated.invalid",
-		PasswordHash: "!federated-login-only", DisplayName: name, Phone: claims.Phone,
+		PasswordHash: FederatedOnlyPasswordHash, DisplayName: name, Phone: claims.Phone,
 		Role: models.RoleBuyer, Status: models.IdentityPending, CreatedAt: now, UpdatedAt: now,
 	}
 	provision := models.IdentityProvision{ID: uuid.NewString(), UserID: user.ID, State: models.IdentityPending, Network: s.identities.Network(), CreatedAt: now, UpdatedAt: now}

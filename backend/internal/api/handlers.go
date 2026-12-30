@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -197,12 +198,57 @@ func (r *router) uploadEvidence(c *gin.Context) {
 		Size:      file.Size,
 		SHA256:    strings.TrimSpace(c.PostForm("sha256")),
 	}
-	object, err := r.projects.UploadEvidence(c.GetString("user_id"), c.Param("id"), manifest, upload)
+	meta := mrv.EvidenceUploadMeta{Transcription: c.PostForm("transcription")}
+	if raw := strings.TrimSpace(c.PostForm("capturedAt")); raw != "" {
+		parsed, err := time.Parse(time.RFC3339, raw)
+		if err != nil {
+			_ = upload.Close()
+			httpx.Error(c, http.StatusBadRequest, "invalid_resource", "capturedAt must be a valid RFC3339 timestamp.")
+			return
+		}
+		utc := parsed.UTC()
+		meta.CapturedAt = &utc
+	}
+	if raw := strings.TrimSpace(c.PostForm("latitude")); raw != "" {
+		value, err := strconv.ParseFloat(raw, 64)
+		if err != nil || math.IsNaN(value) || math.IsInf(value, 0) || value < -90 || value > 90 {
+			_ = upload.Close()
+			httpx.Error(c, http.StatusBadRequest, "invalid_resource", "latitude must be a number between -90 and 90.")
+			return
+		}
+		meta.Latitude = &value
+	}
+	if raw := strings.TrimSpace(c.PostForm("longitude")); raw != "" {
+		value, err := strconv.ParseFloat(raw, 64)
+		if err != nil || math.IsNaN(value) || math.IsInf(value, 0) || value < -180 || value > 180 {
+			_ = upload.Close()
+			httpx.Error(c, http.StatusBadRequest, "invalid_resource", "longitude must be a number between -180 and 180.")
+			return
+		}
+		meta.Longitude = &value
+	}
+	object, err := r.projects.UploadEvidenceWithMetadata(c.GetString("user_id"), c.Param("id"), manifest, meta, upload)
 	if err != nil {
 		fail(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, gin.H{"id": object.ID, "sha256": object.SHA256, "status": "stored"})
+}
+
+// signMonitorAttestation signs a monitor capture payload with the caller's
+// custodial identity key. The signature verifies against the exact canonical
+// attestation payload used by batch synchronisation.
+func (r *router) signMonitorAttestation(c *gin.Context) {
+	var payload mrv.Payload
+	if !httpx.BindJSON(c, &payload) {
+		return
+	}
+	did, signature, err := r.projects.SignMonitorAttestation(c.GetString("user_id"), payload)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"identityDid": did, "signature": signature})
 }
 
 func (r *router) activityProvenance(c *gin.Context) {
@@ -233,6 +279,14 @@ type activityDetailView struct {
 }
 
 type monitoringRecordView struct {
+	ID                   string         `json:"id"`
+	ClientID             string         `json:"clientId"`
+	MonitorID            string         `json:"monitorId"`
+	Signed               bool           `json:"signed"`
+	LowAccuracy          bool           `json:"lowAccuracy"`
+	CoordinateSource     string         `json:"coordinateSource"`
+	ContentCommitment    string         `json:"contentCommitment"`
+	SyncStatus           string         `json:"syncStatus"`
 	AliveCount           int            `json:"aliveCount"`
 	PlantedCount         int            `json:"plantedCount"`
 	AverageHeightMetres  string         `json:"averageHeightMetres"`
@@ -249,10 +303,14 @@ type monitoringRecordView struct {
 }
 
 type evidenceView struct {
-	ID        string `json:"id"`
-	Kind      string `json:"kind"`
-	SHA256    string `json:"sha256"`
-	MediaType string `json:"mediaType"`
+	ID            string    `json:"id"`
+	Kind          string    `json:"kind"`
+	SHA256        string    `json:"sha256"`
+	MediaType     string    `json:"mediaType"`
+	CapturedAt    time.Time `json:"capturedAt"`
+	Latitude      *float64  `json:"latitude,omitempty"`
+	Longitude     *float64  `json:"longitude,omitempty"`
+	Transcription string    `json:"transcription,omitempty"`
 	// url is the relative API path a client fetches to stream this evidence
 	// object's bytes; access is gated by the activity the record belongs to.
 	URL string `json:"url"`
@@ -331,29 +389,8 @@ func (r *router) activityDetail(c *gin.Context) {
 
 	// Load monitoring records. If the lookup fails the record stays nil.
 	if records, err := r.projects.RecordsFor(activityID); err == nil && len(records) > 0 {
-		rec := records[0]
-		rv := &monitoringRecordView{
-			AliveCount:           rec.AliveCount,
-			PlantedCount:         rec.PlantedCount,
-			AverageHeightMetres:  rec.AverageHeightMetres,
-			Species:              firstSpecies(rec.Species),
-			Latitude:             rec.Latitude,
-			Longitude:            rec.Longitude,
-			GPSAccuracyMeters:    rec.GPSAccuracyMeters,
-			MethodologyVersion:   rec.MethodologyVersion,
-			DeviceTimestamp:      rec.DeviceTimestamp,
-			ServerReceiptTime:    rec.ServerReceiptTime,
-			AttestationStatement: rec.Attestation,
-		}
-		var evidenceObjects []models.EvidenceObject
-		r.db.Where("monitoring_record_id = ?", rec.ID).Find(&evidenceObjects)
-		for _, e := range evidenceObjects {
-			rv.Evidence = append(rv.Evidence, evidenceView{
-				ID: e.ID, Kind: e.Kind, SHA256: e.SHA256, MediaType: e.MediaType,
-				URL: "api/v1/monitoring-records/evidence/" + e.ID,
-			})
-		}
-		view.Record = rv
+		rv := r.buildMonitoringRecordView(records[0])
+		view.Record = &rv
 	}
 
 	// Load latest provenance event. If the lookup fails provenance stays nil.
@@ -371,6 +408,61 @@ func (r *router) activityDetail(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, view)
+}
+
+func (r *router) buildMonitoringRecordView(rec models.MonitoringRecord) monitoringRecordView {
+	coordinateSource := rec.CoordinateSource
+	if coordinateSource == "" {
+		coordinateSource = "unrecorded"
+	}
+	view := monitoringRecordView{
+		ID: rec.ID, ClientID: rec.ClientID, MonitorID: rec.MonitorID,
+		Signed: rec.Signed, LowAccuracy: rec.GPSAccuracyMeters > 100,
+		CoordinateSource: coordinateSource, ContentCommitment: rec.ContentCommitment,
+		SyncStatus: rec.SyncStatus,
+		AliveCount: rec.AliveCount, PlantedCount: rec.PlantedCount,
+		AverageHeightMetres: rec.AverageHeightMetres,
+		Species:             firstSpecies(rec.Species),
+		Latitude:            rec.Latitude, Longitude: rec.Longitude,
+		GPSAccuracyMeters:  rec.GPSAccuracyMeters,
+		MethodologyVersion: rec.MethodologyVersion,
+		DeviceTimestamp:    rec.DeviceTimestamp, ServerReceiptTime: rec.ServerReceiptTime,
+		Observations: rec.Observations, AttestationStatement: rec.Attestation,
+		Evidence: []evidenceView{},
+	}
+	var evidenceObjects []models.EvidenceObject
+	if err := r.db.Where("monitoring_record_id = ?", rec.ID).Order("created_at asc").Find(&evidenceObjects).Error; err == nil {
+		for _, e := range evidenceObjects {
+			view.Evidence = append(view.Evidence, evidenceView{
+				ID: e.ID, Kind: e.Kind, SHA256: e.SHA256, MediaType: e.MediaType,
+				CapturedAt: e.CapturedAt, Latitude: e.Latitude, Longitude: e.Longitude,
+				Transcription: e.Transcription,
+				URL:           "api/v1/monitoring-records/evidence/" + e.ID,
+			})
+		}
+	}
+	return view
+}
+
+// activityMonitoringRecords lists every monitoring record for an activity the
+// caller can read (including the verifier assigned to a verification request).
+func (r *router) activityMonitoringRecords(c *gin.Context) {
+	userID := c.GetString("user_id")
+	activityID := c.Param("id")
+	if err := r.projects.AssertActivityAccess(userID, activityID); err != nil {
+		fail(c, err)
+		return
+	}
+	records, err := r.projects.RecordsFor(activityID)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	views := make([]monitoringRecordView, 0, len(records))
+	for _, rec := range records {
+		views = append(views, r.buildMonitoringRecordView(rec))
+	}
+	c.JSON(http.StatusOK, views)
 }
 
 // evidenceMedia streams one stored evidence object's bytes to a caller who can

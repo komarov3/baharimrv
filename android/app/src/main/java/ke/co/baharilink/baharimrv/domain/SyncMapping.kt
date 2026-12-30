@@ -63,7 +63,7 @@ object CanonicalMonitoring {
             "plantedCount" to record.plantedCount.toString(),
             "averageHeightMetres" to quantity(record.averageHeightMeters).jsonString(),
             "species" to record.species.jsonString(),
-            "observations" to "".jsonString(),
+            "observations" to record.observations.jsonString(),
             "attestation" to ATTESTATION_STATEMENT.jsonString(),
             "evidenceManifest" to manifest,
         )
@@ -120,8 +120,8 @@ fun EvidenceEntity.toManifestItem(): EvidenceManifestItemDto = EvidenceManifestI
 )
 
 /**
- * The device holds no key material, so it sends no DID or signature. The server
- * accepts the record and reports it as unsigned rather than inventing authorship.
+ * The device holds no key material itself. Any DID and signature attached here were
+ * issued by the server's signing service and are verified again by the server on sync.
  */
 fun MonitoringWithEvidence.toSyncRecord(): SyncRecordDto = SyncRecordDto(
     clientId = record.clientId,
@@ -134,13 +134,18 @@ fun MonitoringWithEvidence.toSyncRecord(): SyncRecordDto = SyncRecordDto(
         latitude = record.latitude,
         longitude = record.longitude,
         accuracyMetres = record.gpsAccuracyMeters,
+        source = normalizeCoordinateSource(record.coordinateSource),
     ),
     aliveCount = record.aliveCount,
     plantedCount = record.plantedCount,
     averageHeightMetres = quantity(record.averageHeightMeters),
     species = record.species,
-    observations = "",
-    attestation = AttestationDto(statement = ATTESTATION_STATEMENT),
+    observations = record.observations,
+    attestation = AttestationDto(
+        statement = ATTESTATION_STATEMENT,
+        identityDid = record.identityDid,
+        signature = record.attestationSignature,
+    ),
     evidenceManifest = evidence.sortedWith(ManifestOrder).map { it.toManifestItem() },
 )
 
@@ -155,7 +160,7 @@ object SyncPayloadFactory {
         )
     }
 
-    private const val MAX_BATCH = 50
+    const val MAX_BATCH = 50
 }
 
 /**

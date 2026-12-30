@@ -1,15 +1,19 @@
 package ke.co.baharilink.baharimrv.ui.verification
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,12 +30,17 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -41,11 +50,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ke.co.baharilink.baharimrv.data.remote.DocumentDto
-import ke.co.baharilink.baharimrv.data.remote.ProofDto
 import ke.co.baharilink.baharimrv.data.remote.ProvenanceDto
 import ke.co.baharilink.baharimrv.data.remote.ProvenanceEventDto
 import ke.co.baharilink.baharimrv.data.remote.QueueItemDto
 import ke.co.baharilink.baharimrv.data.remote.VerificationStageDto
+import ke.co.baharilink.baharimrv.domain.EvidenceReferenceTarget
+import ke.co.baharilink.baharimrv.domain.isReportDocumentKind
+import ke.co.baharilink.baharimrv.domain.mergeDocuments
+import ke.co.baharilink.baharimrv.domain.resolveStageEvidenceReference
 import ke.co.baharilink.baharimrv.ui.components.ChipTone
 import ke.co.baharilink.baharimrv.ui.components.ContextHeader
 import ke.co.baharilink.baharimrv.ui.components.EmptyState
@@ -90,7 +102,9 @@ fun VerificationScreen(
         }
 
         if (state.activityId.isBlank()) {
+            state.error?.let { error -> item { Notice(error, isError = true) } }
             item { ActivityLookup(state, viewModel) }
+            item { PublicProofLookupCard() }
             when (val queue = state.queue) {
                 LoadState.Loading -> item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -118,8 +132,16 @@ fun VerificationScreen(
             state.message?.let { item { Notice(it) } }
             state.error?.let { item { Notice(it, isError = true) } }
             when (val provenance = state.provenance) {
-                LoadState.Loading -> item { SkeletonCard(lines = 4) }
-                is LoadState.Error -> item { ErrorState(provenance.message, viewModel::load) }
+                LoadState.Loading -> {
+                    item { SkeletonCard(lines = 4) }
+                    if (state.detail != null || state.detailLoading || state.detailError != null) {
+                        item { VerificationEvidenceSection(state, viewModel) }
+                    }
+                }
+                is LoadState.Error -> {
+                    item { ErrorState(provenance.message, viewModel::load) }
+                    item { VerificationEvidenceSection(state, viewModel) }
+                }
                 is LoadState.Success -> item { ProvenanceContent(provenance.data, state, viewModel) }
                 null -> item { EmptyState("No activity loaded", "Field, audit, and provenance events will appear here.") }
             }
@@ -132,19 +154,19 @@ private fun ActivityLookup(state: VerificationUiState, viewModel: VerificationVi
     LedgerCard(contentPadding = 12.dp) {
         Text("Load an activity", style = MaterialTheme.typography.titleSmall)
         Text(
-            "Opens the provenance the server publishes for one activity.",
+            "Opens the provenance and field evidence the server publishes for one activity.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         OutlinedTextField(
-            value = state.activityId,
-            onValueChange = viewModel::updateActivityId,
+            value = state.lookupInput,
+            onValueChange = viewModel::updateLookupInput,
             label = { Text("Activity ID") },
             singleLine = true,
             shape = MaterialTheme.shapes.small,
             modifier = Modifier.fillMaxWidth(),
         )
-        Button(onClick = viewModel::load, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Load timeline") }
+        Button(onClick = viewModel::submitLookup, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Load timeline") }
     }
 }
 
@@ -197,24 +219,47 @@ private fun ProvenanceContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        VerificationEvidenceSection(state, viewModel)
+
         MicroLabel("Pipeline")
         if (provenance.stages.isEmpty()) {
             EmptyState("No stages returned", "The server published no pipeline for this activity.")
         } else {
             provenance.stages.forEachIndexed { index, stage ->
-                StageStep(stage = stage, number = (index + 1).toString(), isLast = index == provenance.stages.lastIndex)
+                StageStep(
+                    stage = stage,
+                    number = (index + 1).toString(),
+                    isLast = index == provenance.stages.lastIndex,
+                    state = state,
+                    viewModel = viewModel,
+                    provenanceDocuments = provenance.documents,
+                )
             }
         }
 
-        MicroLabel("Documents")
-        if (provenance.documents.isEmpty()) {
+        val allDocuments = mergeDocuments(state.documents, provenance.documents)
+        var showAllDocuments by remember(state.activityId) { mutableStateOf(false) }
+        val reportDocuments = allDocuments.filter { isReportDocumentKind(it.kind) }
+        val documentsToShow = when {
+            showAllDocuments || reportDocuments.isEmpty() -> allDocuments
+            else -> reportDocuments
+        }
+
+        MicroLabel(if (documentsToShow.size != allDocuments.size) "Documents · PDD and monitoring reports (${documentsToShow.size} of ${allDocuments.size})" else "Documents (${allDocuments.size})")
+        if (allDocuments.isEmpty()) {
             Text(
-                "No documents returned.",
+                "No project documents returned by the server.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            provenance.documents.forEach { document -> DocumentRow(document) }
+            documentsToShow.forEach { document -> DocumentRow(document, state, viewModel) }
+            if (reportDocuments.isNotEmpty() && reportDocuments.size < allDocuments.size) {
+                TextButton(
+                    onClick = { showAllDocuments = !showAllDocuments },
+                    modifier = Modifier.height(48.dp),
+                ) { Text(if (showAllDocuments) "Show PDD / monitoring reports only" else "Show all project documents (${allDocuments.size})") }
+            }
         }
 
         ExpandableSection("Activity actions") { ActivityActions(state, viewModel) }
@@ -231,15 +276,27 @@ private fun ProvenanceContent(
         }
         ExpandableSection("Chain-of-custody proof") { ProofPanel(state, viewModel) }
         if (state.requestId != null) {
-            ExpandableSection("Verifier decision") { DecisionPanel(state, viewModel) }
+            ExpandableSection("Verifier decision", initiallyExpanded = true) { DecisionPanel(state, viewModel) }
+        }
+        ExpandableSection("Verify another proof by ID or QR image") {
+            PublicProofLookupCard()
         }
     }
 }
 
 /** Wireframe C3: numbered circles joined by a rail, stage detail beside each one. */
 @Composable
-private fun StageStep(stage: VerificationStageDto, number: String, isLast: Boolean) {
+private fun StageStep(
+    stage: VerificationStageDto,
+    number: String,
+    isLast: Boolean,
+    state: VerificationUiState,
+    viewModel: VerificationViewModel,
+    provenanceDocuments: List<DocumentDto>,
+) {
     val tone = stateTone(stage.status)
+    val allDocuments = remember(state.documents, provenanceDocuments) { mergeDocuments(state.documents, provenanceDocuments) }
+    val activityEvidence = state.detail?.activityEvidence.orEmpty()
     Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Column(
             modifier = Modifier.width(32.dp),
@@ -280,13 +337,8 @@ private fun StageStep(stage: VerificationStageDto, number: String, isLast: Boole
             if (stage.evidenceReferences.isNotEmpty()) {
                 ExpandableSection("Evidence (${stage.evidenceReferences.size})") {
                     stage.evidenceReferences.forEach { reference ->
-                        Text(
-                            reference,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        val target = resolveStageEvidenceReference(reference, allDocuments, state.monitoringRecords, activityEvidence)
+                        StageEvidenceReferenceRow(target, state, viewModel)
                     }
                 }
             }
@@ -295,34 +347,165 @@ private fun StageStep(stage: VerificationStageDto, number: String, isLast: Boole
 }
 
 @Composable
-private fun DocumentRow(document: DocumentDto) {
-    val tone = stateTone(document.status)
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(
-            Icons.Default.Description,
-            contentDescription = null,
-            modifier = Modifier.size(16.dp),
-            tint = when (tone) {
-                ChipTone.POSITIVE -> MaterialTheme.colorScheme.primary
-                ChipTone.WARNING -> MaterialTheme.colorScheme.tertiary
-                ChipTone.ERROR -> MaterialTheme.colorScheme.error
-                ChipTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        )
-        Column(Modifier.weight(1f)) {
-            Text(document.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val kind = document.kind?.let { "$it • " }.orEmpty()
-            Text(
-                "$kind version ${document.version ?: "unspecified"} • updated ${formatInstant(document.updatedAt)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+private fun StageEvidenceReferenceRow(
+    target: EvidenceReferenceTarget,
+    state: VerificationUiState,
+    viewModel: VerificationViewModel,
+) {
+    when (target) {
+        is EvidenceReferenceTarget.DocumentTarget -> {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                Text("Matched project document", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                DocumentRow(target.document, state, viewModel)
+            }
         }
-        StatusChip(document.status, tone = tone)
+        is EvidenceReferenceTarget.RecordTarget -> {
+            val selected = state.highlightedRecordId == target.recordId
+            Surface(
+                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).clickable { viewModel.focusRecord(target.recordId) },
+            ) {
+                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(target.label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                    Text(
+                        if (selected) "Selected — highlighted in Evidence and monitoring records above" else "Tap to highlight in Evidence and monitoring records above",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text("Ref ${target.recordId.take(16)}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        is EvidenceReferenceTarget.MediaTarget -> {
+            val scopeActivityId = if (target.isActivityEvidence) (target.activityId ?: state.activityId) else null
+            val isLoading = target.evidenceId in state.evidenceLoading
+            val bytes = state.evidenceBytes[target.evidenceId]
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !isLoading) {
+                        viewModel.loadEvidenceMedia(target.evidenceId, target.sha256, scopeActivityId)
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(target.label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Text(if (isLoading) "Loading…" else if (bytes != null) "Reload" else "Load", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+                if (isLoading) Text("Downloading media…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                state.mediaErrors[target.evidenceId]?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = { viewModel.loadEvidenceMedia(target.evidenceId, target.sha256, scopeActivityId) }, enabled = !isLoading) {
+                        Text("Retry download")
+                    }
+                }
+                if (bytes != null) {
+                    when (state.evidenceHashStatus[target.evidenceId]) {
+                        ke.co.baharilink.baharimrv.domain.HashVerification.MISMATCH -> Text(
+                            "Hash mismatch: downloaded bytes do not match the recorded SHA-256. Treat this media as unverified.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        ke.co.baharilink.baharimrv.domain.HashVerification.MATCHED -> Text(
+                            "SHA-256 verified against recorded hash.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        else -> Unit
+                    }
+                    val isImage = target.mediaType?.startsWith("image/") == true || target.mediaType == null
+                    if (isImage) {
+                        var fullScreen by remember(target.evidenceId) { mutableStateOf(false) }
+                        EvidencePhoto(bytes = bytes, description = target.label, onPreview = { fullScreen = true })
+                        if (fullScreen) {
+                            androidx.compose.ui.window.Dialog(
+                                onDismissRequest = { fullScreen = false },
+                                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+                            ) {
+                                androidx.compose.material3.Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Black) {
+                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        val bmp = remember(bytes) {
+                                            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                                        }
+                                        if (bmp != null) {
+                                            Image(
+                                                bitmap = bmp,
+                                                contentDescription = target.label,
+                                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        }
+                                        TextButton(onClick = { fullScreen = false }, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)) {
+                                            Text("Close", color = androidx.compose.ui.graphics.Color.White)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Text("Media downloaded (${bytes.size} bytes). Use Evidence and monitoring above to play it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        is EvidenceReferenceTarget.UnlinkedTarget -> {
+            Column(modifier = Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(target.label, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("No direct download link for this reference", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DocumentRow(
+    document: DocumentDto,
+    state: VerificationUiState,
+    viewModel: VerificationViewModel,
+) {
+    val tone = stateTone(document.status)
+    LedgerCard(contentPadding = 12.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                Icons.Default.Description,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = when (tone) {
+                    ChipTone.POSITIVE -> MaterialTheme.colorScheme.primary
+                    ChipTone.WARNING -> MaterialTheme.colorScheme.tertiary
+                    ChipTone.ERROR -> MaterialTheme.colorScheme.error
+                    ChipTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            Column(Modifier.weight(1f)) {
+                Text(document.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val kind = document.kind?.takeIf { it.isNotBlank() }?.let { "$it • " }.orEmpty()
+                Text(
+                    "${kind}version ${document.version ?: "unspecified"} • updated ${formatInstant(document.updatedAt)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            StatusChip(document.status, tone = tone)
+        }
+        SharedDownloadActionButtons(
+            downloadKey = document.id,
+            download = state.downloadedDocuments[document.id],
+            busy = document.id in state.downloadsInProgress,
+            feedback = state.documentFeedback[document.id],
+            pendingOpenIds = state.pendingDocumentOpenIds,
+            onDownload = { openAfter -> viewModel.downloadDocument(document, openAfter) },
+            onOpenHandled = viewModel::onDocumentOpenHandled,
+            onFeedback = viewModel::setDocumentFeedback,
+            openButtonLabel = "Open",
+        )
     }
 }
 
@@ -376,20 +559,16 @@ private fun EventRow(event: ProvenanceEventDto) {
             "Reference: ${event.chainReference ?: "not anchored"} on ${chainNetworkLabel(event.network)}",
             style = MaterialTheme.typography.bodySmall,
             fontFamily = FontFamily.Monospace,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
         event.commitment?.let {
             Text(
                 "Commitment: $it",
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         event.explorerUrl?.let {
-            Text("Explorer: $it", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Explorer: $it", style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -403,7 +582,7 @@ private fun ProofPanel(state: VerificationUiState, viewModel: VerificationViewMo
             if (proofs.data.isEmpty()) {
                 EmptyState("No proof issued yet", "A proof is built from server state once an achievement exists.")
             }
-            proofs.data.forEach { proof -> ProofCard(proof, state.working, viewModel) }
+            proofs.data.forEach { proof -> VerifiableProofCard(proof, state, viewModel) }
             Button(
                 onClick = viewModel::generateProof,
                 enabled = !state.working && state.achievementId != null,
@@ -415,75 +594,6 @@ private fun ProofPanel(state: VerificationUiState, viewModel: VerificationViewMo
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-@Composable
-private fun ProofCard(proof: ProofDto, working: Boolean, viewModel: VerificationViewModel) {
-    LedgerCard(contentPadding = 12.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Proof v${proof.version}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            StatusChip(proof.status, tone = stateTone(proof.status))
-        }
-        Text(proof.claimSummary, style = MaterialTheme.typography.bodyMedium)
-        Text(
-            "${proof.projectName} • generated ${formatInstant(proof.generatedAt)} • type ${proof.proofType}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        proof.issuerDid?.let {
-            Text(
-                "Issuer: $it",
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        proof.verifierAttestation?.let {
-            Text("Verifier: ${it.organization} • ${it.decision} • ${formatInstant(it.timestamp)}", style = MaterialTheme.typography.bodySmall)
-        }
-        proof.chain?.let { chain ->
-            Text(
-                "Ledger: ${chainNetworkLabel(chain.network)} • ${chain.transactionReference ?: "no reference"}",
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            chain.explorerUrl?.let {
-                Text("Explorer: $it", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        if (proof.evidenceManifest.isNotEmpty()) {
-            ExpandableSection("Evidence manifest (${proof.evidenceManifest.size})") {
-                proof.evidenceManifest.forEach { entry ->
-                    Text(
-                        "${entry.name} • ${entry.access} • ${entry.sha256}",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-        if (proof.registryReferences.isNotEmpty()) {
-            Text("Registry: ${proof.registryReferences.joinToString()}", style = MaterialTheme.typography.bodySmall)
-        }
-        proof.sandboxNotice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
-        proof.supersededBy?.let { Text("Superseded by proof $it", style = MaterialTheme.typography.bodySmall) }
-        if (proof.availableFormats.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                proof.availableFormats.forEach { format ->
-                    OutlinedButton(
-                        onClick = { viewModel.downloadProof(proof, format) },
-                        enabled = !working,
-                        modifier = Modifier.height(48.dp),
-                    ) { Text(format.uppercase()) }
-                }
-            }
-        }
     }
 }
 
@@ -511,20 +621,33 @@ private fun DecisionPanel(state: VerificationUiState, viewModel: VerificationVie
         OutlinedTextField(
             value = state.notes,
             onValueChange = { value -> viewModel.update { it.copy(notes = value) } },
-            label = { Text("Written rationale") },
+            label = { Text("Written rationale (required)") },
             shape = MaterialTheme.shapes.small,
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
             value = state.password,
             onValueChange = { value -> viewModel.update { it.copy(password = value) } },
-            label = { Text("Password") },
+            label = { Text("Confirmation password") },
             singleLine = true,
             shape = MaterialTheme.shapes.small,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
         )
+        if (state.decisionStepUpError) {
+            Surface(
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                shape = MaterialTheme.shapes.small,
+            ) {
+                Text(
+                    "Step-up password confirmation failed. If you sign in with SSO and have no local password, open Profile and set a local confirmation password, then return here and enter it. Also confirm your account is the assigned verifier.",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(10.dp),
+                )
+            }
+        }
         Button(
             onClick = viewModel::submitDecision,
             enabled = !state.working && state.decision.isNotBlank() && state.password.isNotBlank(),
@@ -537,7 +660,7 @@ private fun DecisionPanel(state: VerificationUiState, viewModel: VerificationVie
 private fun DecisionChip(value: String, label: String, selected: String, viewModel: VerificationViewModel) {
     FilterChip(
         selected = selected == value,
-        onClick = { viewModel.update { it.copy(decision = value) } },
+        onClick = { viewModel.selectDecision(value) },
         label = { Text(label) },
     )
 }

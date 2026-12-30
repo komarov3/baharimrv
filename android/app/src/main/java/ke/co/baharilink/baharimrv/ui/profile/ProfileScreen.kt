@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.ChevronRight
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.SatelliteAlt
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -39,6 +41,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,6 +59,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -86,7 +91,10 @@ fun ProfileScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val session by authViewModel.session.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    
+    var linkToUnlink by remember { mutableStateOf<LinkedPlatformDto?>(null) }
+    var showRecoverDialog by remember { mutableStateOf(false) }
+    var showPasswordDialog by remember { mutableStateOf(false) }
+
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -116,14 +124,22 @@ fun ProfileScreen(
 
         // Alert messages
         state.message?.let { item { AlertCard(it, isError = false) } }
+        state.warning?.let { item { AlertCard(it, isError = false) } }
         state.error?.let { item { AlertCard(it, isError = true) } }
-        
+
         // Identity Section
         item { SectionHeader("Blockchain Identity") }
         when (val identity = state.identity) {
             LoadState.Loading -> item { SkeletonCard(lines = 4) }
             is LoadState.Error -> item { ErrorState(identity.message, viewModel::load) }
-            is LoadState.Success -> item { EnhancedIdentityCard(identity.data, state.working, viewModel) }
+            is LoadState.Success -> item {
+                EnhancedIdentityCard(
+                    profile = identity.data,
+                    working = state.working,
+                    viewModel = viewModel,
+                    onRecoverClick = { showRecoverDialog = true },
+                )
+            }
             null -> item { EmptyState("No identity loaded", "Your IOTA identity will appear here.") }
         }
         
@@ -143,7 +159,14 @@ fun ProfileScreen(
                         )
                     }
                 } else {
-                    items(links.data) { link -> EnhancedLinkCard(link) }
+                    items(links.data) { link ->
+                        EnhancedLinkCard(
+                            link = link,
+                            working = state.working,
+                            onUnlinkClick = { linkToUnlink = it },
+                            onRefreshClick = viewModel::refreshLinks,
+                        )
+                    }
                     item {
                         OutlinedButton(
                             onClick = authViewModel::startJahaziLink,
@@ -160,6 +183,15 @@ fun ProfileScreen(
             null -> Unit
         }
         
+        // Confirmation password used for step-up actions (including SSO-only accounts)
+        item { SectionHeader("Security & confirmation") }
+        item {
+            ConfirmationPasswordCard(
+                working = state.working,
+                onSetPassword = { showPasswordDialog = true },
+            )
+        }
+
         // Settings & Information Section
         item { SectionHeader("Settings & Information") }
         item {
@@ -175,7 +207,8 @@ fun ProfileScreen(
                 }
             )
         }
-        
+        item { AppSettingsSection() }
+
         // App Information
         item {
             AppInfoCard()
@@ -219,16 +252,167 @@ fun ProfileScreen(
             }
         }
     }
+
+    linkToUnlink?.let { target ->
+        AlertDialog(
+            onDismissRequest = { if (!state.working) linkToUnlink = null },
+            title = { Text("Unlink ${target.platform}?") },
+            text = {
+                Text("Unlink ${target.platform}? This revokes linked grants and signs out that connection. Your local account and MRV data are unchanged.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.unlinkPlatform(target)
+                        linkToUnlink = null
+                    },
+                    enabled = !state.working,
+                ) { Text("Unlink", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { linkToUnlink = null }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (showRecoverDialog) {
+        var recoveryPassword by remember { mutableStateOf("") }
+        fun closeRecover() {
+            recoveryPassword = ""
+            showRecoverDialog = false
+        }
+        AlertDialog(
+            onDismissRequest = { closeRecover() },
+            title = { Text("Recover identity") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Custodial key recovery resumes your existing identity reference on the server. It does not create a new seed phrase or ask for a mnemonic, and private keys never leave server custody.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        "Signed in with SSO? Set a local confirmation password below first.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(
+                        onClick = {
+                            closeRecover()
+                            showPasswordDialog = true
+                        },
+                    ) { Text("Set local confirmation password") }
+                    OutlinedTextField(
+                        value = recoveryPassword,
+                        onValueChange = { recoveryPassword = it },
+                        label = { Text("Account password") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val password = recoveryPassword
+                        closeRecover()
+                        viewModel.recoverIdentity(password)
+                    },
+                    enabled = !state.working && recoveryPassword.isNotBlank(),
+                ) { Text(if (state.working) "Working…" else "Recover identity") }
+            },
+            dismissButton = {
+                TextButton(onClick = { closeRecover() }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (showPasswordDialog) {
+        var currentPassword by remember { mutableStateOf("") }
+        var newPassword by remember { mutableStateOf("") }
+        var confirmNewPassword by remember { mutableStateOf("") }
+        val lengthValid = newPassword.length in 12..128
+        val matches = newPassword == confirmNewPassword
+        fun closePasswordDialog() {
+            currentPassword = ""
+            newPassword = ""
+            confirmNewPassword = ""
+            showPasswordDialog = false
+        }
+        AlertDialog(
+            onDismissRequest = { closePasswordDialog() },
+            title = { Text("Set / change local password") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Used to confirm transfers, purchases, retirements, identity recovery and verifier decisions. SSO accounts can set one here.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = currentPassword,
+                        onValueChange = { currentPassword = it },
+                        label = { Text("Current password (leave blank if SSO-only account has none)") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = newPassword,
+                        onValueChange = { newPassword = it },
+                        label = { Text("New password (12–128 characters)") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        isError = newPassword.isNotEmpty() && !lengthValid,
+                        supportingText = {
+                            if (newPassword.isNotEmpty() && !lengthValid) {
+                                Text("Password must be between 12 and 128 characters.")
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = confirmNewPassword,
+                        onValueChange = { confirmNewPassword = it },
+                        label = { Text("Confirm new password") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        isError = confirmNewPassword.isNotEmpty() && !matches,
+                        supportingText = {
+                            if (confirmNewPassword.isNotEmpty() && !matches) {
+                                Text("Passwords do not match.")
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val current = currentPassword
+                        val next = newPassword
+                        closePasswordDialog()
+                        viewModel.setConfirmationPassword(current, next)
+                    },
+                    enabled = !state.working && lengthValid && matches,
+                ) { Text("Save password") }
+            },
+            dismissButton = {
+                TextButton(onClick = { closePasswordDialog() }) { Text("Cancel") }
+            },
+        )
+    }
 }
 
 @Composable
 private fun PlantingImpactCard(identity: IdentityProfileDto) {
-    // Derive planted/alive counts from role capabilities or show placeholders.
-    // The IdentityProfileDto carries monitoring record counts via roleCapabilities;
-    // actual seedling counts come from the dashboard/metrics API. Until a dedicated
-    // /users/me/impact endpoint exists, we surface the structure with the data we
-    // have and clearly label unverified values.
-    val isActive = identity.status.equals("active", ignoreCase = true)
+    // IdentityProfileDto carries no personal seedling/survival totals, and no personal
+    // impact endpoint exists; state that honestly rather than rendering "—" or fake zeros.
     val fieldMonitorCap = identity.roleCapabilities.find {
         it.role.equals("field_monitor", ignoreCase = true)
     }
@@ -243,40 +427,27 @@ private fun PlantingImpactCard(identity: IdentityProfileDto) {
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // ── seedling counts row ───────────────────────────────────────
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                shape = MaterialTheme.shapes.small,
             ) {
-                ImpactStatBox(
-                    label = "Seedlings planted",
-                    value = "—",
-                    modifier = Modifier.weight(1f),
-                )
-                ImpactStatBox(
-                    label = "Surviving (latest MRV)",
-                    value = "—",
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            // ── survival rate ─────────────────────────────────────────────
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "Survival rate",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    "—",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Icon(
+                        Icons.Default.Info,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        "Personal impact metrics are not yet published by the server",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
 
             HorizontalDivider()
@@ -332,32 +503,6 @@ private fun PlantingImpactCard(identity: IdentityProfileDto) {
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ImpactStatBox(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        shape = MaterialTheme.shapes.small,
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-            Text(
-                value,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
         }
     }
 }
@@ -613,7 +758,12 @@ private fun AlertCard(message: String, isError: Boolean) {
 }
 
 @Composable
-private fun EnhancedIdentityCard(profile: IdentityProfileDto, working: Boolean, viewModel: ProfileViewModel) {
+private fun EnhancedIdentityCard(
+    profile: IdentityProfileDto,
+    working: Boolean,
+    viewModel: ProfileViewModel,
+    onRecoverClick: () -> Unit,
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -718,6 +868,13 @@ private fun EnhancedIdentityCard(profile: IdentityProfileDto, working: Boolean, 
                     Text(if (working) "Retrying provisioning…" else "Retry identity provisioning")
                 }
             }
+            OutlinedButton(
+                onClick = onRecoverClick,
+                enabled = !working,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) {
+                Text("Recover identity")
+            }
         }
     }
     
@@ -789,7 +946,14 @@ private fun RoleCapabilityCard(capability: ke.co.baharilink.baharimrv.data.remot
 }
 
 @Composable
-private fun EnhancedLinkCard(link: LinkedPlatformDto) {
+private fun EnhancedLinkCard(
+    link: LinkedPlatformDto,
+    working: Boolean,
+    onUnlinkClick: (LinkedPlatformDto) -> Unit,
+    onRefreshClick: () -> Unit,
+) {
+    val isRevokedOrUnlinked = link.status.equals("revoked", ignoreCase = true) ||
+        link.status.equals("unlinked", ignoreCase = true)
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -797,35 +961,87 @@ private fun EnhancedLinkCard(link: LinkedPlatformDto) {
         ),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.Link,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    link.platform,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Link,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.primary
                 )
-                Text(
-                    "Issuer: ${link.issuer}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    "Linked ${formatInstant(link.linkedAt)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        link.platform,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Issuer: ${link.issuer}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "Linked ${formatInstant(link.linkedAt)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                StatusChip(link.status, tone = stateTone(link.status))
             }
-            StatusChip(link.status, tone = stateTone(link.status))
+            if (!isRevokedOrUnlinked) {
+                Spacer(modifier = Modifier.height(8.dp))
+                if (link.id.isNullOrBlank()) {
+                    Text(
+                        "Server link ID is unavailable; refresh to update linked platforms before unlinking.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = onRefreshClick, enabled = !working) { Text("Refresh links") }
+                }
+                OutlinedButton(
+                    onClick = { onUnlinkClick(link) },
+                    enabled = !working && !link.id.isNullOrBlank(),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) { Text("Unlink ${link.platform}") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConfirmationPasswordCard(working: Boolean, onSetPassword: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp),
+                )
+                Text("Confirmation password", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            }
+            Text(
+                "Used to confirm transfers, purchases, retirements, identity recovery and verifier decisions. SSO accounts can set one here.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+                onClick = onSetPassword,
+                enabled = !working,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) { Text("Set / change password") }
         }
     }
 }

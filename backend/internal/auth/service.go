@@ -293,6 +293,36 @@ func (s *Service) Logout(token string) error {
 	return s.db.Model(&models.LocalSession{}).Where("token_hash = ? AND revoked_at IS NULL", tokenHash(token)).Update("revoked_at", now).Error
 }
 
+var (
+	ErrInvalidCurrentPassword = errors.New("invalid current password")
+	ErrInvalidNewPassword     = errors.New("password must contain 12 to 128 characters")
+)
+
+// SetPassword sets or changes the local password. Federated-only accounts may set
+// an initial password without confirming a current one; local accounts must
+// confirm their current password.
+func (s *Service) SetPassword(userID, currentPassword, newPassword string) error {
+	var user models.User
+	if err := s.db.Select("id, password_hash").Where("id = ?", userID).First(&user).Error; err != nil {
+		return ErrInvalidCurrentPassword
+	}
+	federatedOnly := user.PasswordHash == FederatedOnlyPasswordHash || strings.HasPrefix(user.PasswordHash, "!")
+	if !federatedOnly && !s.CheckPassword(userID, currentPassword) {
+		return ErrInvalidCurrentPassword
+	}
+	if len(newPassword) < 12 || len(newPassword) > 128 {
+		return ErrInvalidNewPassword
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(newPassword), 12)
+	if err != nil {
+		return err
+	}
+	now := s.now().UTC()
+	return s.db.Model(&models.User{}).Where("id = ?", userID).Updates(map[string]any{
+		"password_hash": string(hash), "updated_at": now,
+	}).Error
+}
+
 func (s *Service) CheckPassword(userID, password string) bool {
 	var user models.User
 	if err := s.db.Select("id,password_hash").Where("id = ?", userID).First(&user).Error; err != nil {

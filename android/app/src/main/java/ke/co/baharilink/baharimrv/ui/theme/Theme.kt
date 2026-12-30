@@ -181,10 +181,21 @@ private val DarkColors = darkColorScheme(
 
 @Composable
 fun BahariMrvTheme(content: @Composable () -> Unit) {
-    val extendedColors = if (isSystemInDarkTheme()) DarkExtendedColors else LightExtendedColors
+    val darkTheme = isSystemInDarkTheme()
+    val extendedColors = if (darkTheme) DarkExtendedColors else LightExtendedColors
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (!androidx.compose.ui.platform.LocalInspectionMode.current) {
+        androidx.compose.runtime.SideEffect {
+            val window = (view.context as android.app.Activity).window
+            androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !darkTheme
+                isAppearanceLightNavigationBars = !darkTheme
+            }
+        }
+    }
 
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
+        colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = BahariTypography,
         shapes = Shapes(
             extraSmall = RoundedCornerShape(8.dp),
