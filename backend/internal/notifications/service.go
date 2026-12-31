@@ -19,6 +19,7 @@ package notifications
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -26,6 +27,7 @@ import (
 	"time"
 
 	"github.com/baharilink/baharimrv/internal/models"
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
@@ -47,53 +49,51 @@ func NewService(db *gorm.DB) *Service {
 	}
 }
 
-// Notification is a DB record of one sent notification.
-type Notification struct {
-	ID        string    `gorm:"type:uuid;primaryKey"`
-	UserID    string    `gorm:"type:uuid;index"`
-	Title     string    `gorm:"not null"`
-	Body      string    `gorm:"type:text;not null"`
-	Type      string    `gorm:"not null"` // planting_anchored | verification_decision | restoration_claim | certificate_issued
-	Data      string    `gorm:"type:text"` // JSON metadata
-	IsRead    bool      `gorm:"default:false"`
-	CreatedAt time.Time `gorm:"default:CURRENT_TIMESTAMP"`
-}
+// Notification is the persisted row for one sent notification. It is defined in
+// internal/models (and registered in models.All) so the migration-vs-schema
+// guard in internal/database fails when its columns drift.
+type Notification = models.Notification
 
-// Notify sends a notification to a user via all available channels.
-// Always persists to DB; SMS/Email are best-effort.
-func (s *Service) Notify(ctx context.Context, userID, title, body, notifType string, data map[string]string) {
-	// 1. Persist to DB
-	if s.db != nil {
-		var user models.User
-		if err := s.db.Where("id = ?", userID).First(&user).Error; err == nil {
-			dataJSON, _ := json.Marshal(data)
-			notif := Notification{
-				ID:        fmt.Sprintf("notif_%d", time.Now().UnixNano()),
-				UserID:    userID,
-				Title:     title,
-				Body:      body,
-				Type:      notifType,
-				Data:      string(dataJSON),
-				IsRead:    false,
-				CreatedAt: time.Now(),
-			}
-			if err := s.db.Create(&notif).Error; err != nil {
-				s.logger.Warn("failed to persist notification", "userId", userID, "error", err)
-			}
-
-			// 2. SMS (Twilio) — best-effort
-			if user.Phone != "" {
-				go s.sendSMS(user.Phone, body)
-			}
-
-			// 3. Email (Resend) — best-effort
-			if user.Email != "" {
-				go s.sendEmail(user.Email, title, body)
-			}
-		}
+// Notify persists an in-app notification for a user and fires the best-effort
+// SMS/email channels. The persisted row is the source of truth: if it cannot be
+// written the call reports the failure rather than logging a sent notification
+// that no client will ever list.
+func (s *Service) Notify(ctx context.Context, userID, title, body, notifType string, data map[string]string) error {
+	if s.db == nil {
+		return errors.New("notifications: no database")
+	}
+	var user models.User
+	if err := s.db.Where("id = ?", userID).First(&user).Error; err != nil {
+		s.logger.Error("notification recipient not found", "userId", userID, "type", notifType, "error", err)
+		return fmt.Errorf("notification recipient %s: %w", userID, err)
+	}
+	dataJSON, _ := json.Marshal(data)
+	notif := Notification{
+		ID:        uuid.NewString(),
+		UserID:    userID,
+		Title:     title,
+		Body:      body,
+		Type:      notifType,
+		Data:      string(dataJSON),
+		IsRead:    false,
+		CreatedAt: time.Now().UTC(),
+	}
+	if err := s.db.Create(&notif).Error; err != nil {
+		s.logger.Error("failed to persist notification", "userId", userID, "type", notifType, "error", err)
+		return fmt.Errorf("persist notification: %w", err)
 	}
 
-	s.logger.Info("notification sent", "userId", userID, "type", notifType, "title", title)
+	// SMS (Twilio) and email (Resend) are best-effort side effects of the same
+	// event; an unread in-app row survives either one failing.
+	if user.Phone != "" {
+		go s.sendSMS(user.Phone, body)
+	}
+	if user.Email != "" {
+		go s.sendEmail(user.Email, title, body)
+	}
+
+	s.logger.Info("notification sent", "userId", userID, "type", notifType, "id", notif.ID)
+	return nil
 }
 
 // ── Conservation-specific notification helpers ──────────────────────────────
@@ -106,11 +106,11 @@ func (s *Service) NotifyPlantingAnchored(ctx context.Context, pmID, monitorID, p
 		seedlings, species, projectName, truncateHash(txHash))
 
 	data := map[string]string{
-		"type":         "planting_anchored",
-		"species":      species,
-		"seedlings":    fmt.Sprintf("%d", seedlings),
-		"txHash":       txHash,
-		"projectName":  projectName,
+		"type":        "planting_anchored",
+		"species":     species,
+		"seedlings":   fmt.Sprintf("%d", seedlings),
+		"txHash":      txHash,
+		"projectName": projectName,
 	}
 
 	s.Notify(ctx, pmID, title, body, "planting_anchored", data)
@@ -131,8 +131,8 @@ func (s *Service) NotifyVerificationDecision(ctx context.Context, pmID, activity
 	}
 
 	data := map[string]string{
-		"type":       "verification_decision",
-		"activityId": activityID,
+		"type":        "verification_decision",
+		"activityId":  activityID,
 		"decision":    decision,
 		"projectName": projectName,
 	}
@@ -182,11 +182,11 @@ func (s *Service) NotifyCertificateIssued(ctx context.Context, pmID, certCode, t
 		certCode, touristName, seedlings, co2eKg)
 
 	data := map[string]string{
-		"type":          "certificate_issued",
-		"certCode":      certCode,
-		"touristName":   touristName,
-		"seedlings":     fmt.Sprintf("%d", seedlings),
-		"co2eKg":        fmt.Sprintf("%.1f", co2eKg),
+		"type":        "certificate_issued",
+		"certCode":    certCode,
+		"touristName": touristName,
+		"seedlings":   fmt.Sprintf("%d", seedlings),
+		"co2eKg":      fmt.Sprintf("%.1f", co2eKg),
 	}
 
 	s.Notify(ctx, pmID, title, body, "certificate_issued", data)
@@ -220,9 +220,18 @@ func (s *Service) sendEmail(to, subject, body string) {
 	s.logger.Debug("Email sent", "to", to, "subject", subject)
 }
 
-// ── List notifications for a user ────────────────────────────────────────────
+// ── Reading the feed ─────────────────────────────────────────────────────────
 
+// ErrNotificationNotFound is returned when a mark-read call names a row that is
+// not an unread notification belonging to the caller.
+var ErrNotificationNotFound = errors.New("notification not found")
+
+// ListForUser returns the newest notifications for one user, unread first is not
+// implied: the client renders the feed in arrival order and badges the unread.
 func (s *Service) ListForUser(userID string, limit int) ([]Notification, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
 	var notifs []Notification
 	if err := s.db.Where("user_id = ?", userID).Order("created_at desc").Limit(limit).Find(&notifs).Error; err != nil {
 		return nil, err
@@ -230,8 +239,34 @@ func (s *Service) ListForUser(userID string, limit int) ([]Notification, error) 
 	return notifs, nil
 }
 
-func (s *Service) MarkRead(notifID string) error {
-	return s.db.Model(&Notification{}).Where("id = ?", notifID).Update("is_read", true).Error
+func (s *Service) UnreadCount(userID string) (int64, error) {
+	var count int64
+	if err := s.db.Model(&Notification{}).Where("user_id = ? AND is_read = ?", userID, false).Count(&count).Error; err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
+// MarkRead scopes the update to the caller: a notification id is not an
+// authorisation to change somebody else's feed.
+func (s *Service) MarkRead(userID, notifID string) error {
+	result := s.db.Model(&Notification{}).
+		Where("id = ? AND user_id = ? AND is_read = ?", notifID, userID, false).
+		Update("is_read", true)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return ErrNotificationNotFound
+	}
+	return nil
+}
+
+func (s *Service) MarkAllRead(userID string) (int64, error) {
+	result := s.db.Model(&Notification{}).
+		Where("user_id = ? AND is_read = ?", userID, false).
+		Update("is_read", true)
+	return result.RowsAffected, result.Error
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────

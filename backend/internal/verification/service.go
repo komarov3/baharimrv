@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -41,12 +42,23 @@ type Service struct {
 	provenance *provenance.Service
 	mrv        *mrv.Service
 	stepUp     *auth.StepUp
+	notifier   DecisionNotifier
 	now        func() time.Time
+}
+
+// DecisionNotifier tells the monitor who captured a record and the manager who
+// registered the activity what an independent verifier decided. A decision that
+// nobody is told about is a dead end in the field, so this is wired whenever a
+// notification service exists.
+type DecisionNotifier interface {
+	Notify(ctx context.Context, userID, title, body, kind string, data map[string]string) error
 }
 
 func NewService(db *gorm.DB, identities *identity.Service, anchors *provenance.Service, projects *mrv.Service, stepUp *auth.StepUp) *Service {
 	return &Service{db: db, identities: identities, provenance: anchors, mrv: projects, stepUp: stepUp, now: time.Now}
 }
+
+func (s *Service) SetNotifier(n DecisionNotifier) { s.notifier = n }
 
 type Input struct {
 	Decision           string `json:"decision"`
@@ -154,7 +166,7 @@ func (s *Service) Decide(ctx context.Context, requestID, verifierID string, in I
 	if err := s.stepUp.Consume(verifierID, in.StepUpCode, StepUpAction); err != nil {
 		return Decision{}, err
 	}
-	activity, _, err := s.mrv.Activity(request.ActivityID)
+	activity, project, err := s.mrv.Activity(request.ActivityID)
 	if err != nil {
 		return Decision{}, err
 	}
@@ -213,6 +225,7 @@ func (s *Service) Decide(ctx context.Context, requestID, verifierID string, in I
 		if err := s.persistIdempotency(ctx, verifierID, in.IdempotencyKey, Decision{Status: "corrections_requested", AttestationReference: attestation.ID}); err != nil {
 			return Decision{}, err
 		}
+		s.notifyDecision(ctx, activity, project, records, attestation.ID, "corrections_requested", attestation.Statement)
 		return Decision{Status: "corrections_requested", AttestationReference: attestation.ID}, nil
 
 	case models.DecisionReject:
@@ -232,6 +245,7 @@ func (s *Service) Decide(ctx context.Context, requestID, verifierID string, in I
 		if err := s.persistIdempotency(ctx, verifierID, in.IdempotencyKey, Decision{Status: "rejected", AttestationReference: attestation.ID}); err != nil {
 			return Decision{}, err
 		}
+		s.notifyDecision(ctx, activity, project, records, attestation.ID, "rejected", attestation.Statement)
 		return Decision{Status: "rejected", AttestationReference: attestation.ID}, nil
 	}
 
@@ -274,7 +288,56 @@ func (s *Service) Decide(ctx context.Context, requestID, verifierID string, in I
 	if err := s.persistIdempotency(ctx, verifierID, in.IdempotencyKey, decision); err != nil {
 		return Decision{}, err
 	}
+	s.notifyDecision(ctx, activity, project, records, attestation.ID, "approved", attestation.Statement)
 	return decision, nil
+}
+
+// notifyDecision tells the manager who registered the activity and every monitor
+// who captured a record what the independent verifier decided. The row carries a
+// stable machine type so a client can render its own localised heading; the
+// English body remains the fallback for surfaces without a key for it.
+func (s *Service) notifyDecision(ctx context.Context, activity models.ConservationActivity, project models.ConservationProject, records []models.MonitoringRecord, attestationID, status, statement string) {
+	if s.notifier == nil {
+		return
+	}
+	title, summary := decisionCopy(status)
+	plot := plotCode(s.db, activity.PlotID)
+	body := fmt.Sprintf("%s · plot %s: %s", project.Name, plot, summary)
+	if strings.TrimSpace(statement) != "" {
+		body += " — " + strings.TrimSpace(statement)
+	}
+	data := map[string]string{
+		"activityId": activity.ID, "projectId": activity.ProjectID,
+		"decision": status, "attestationId": attestationID, "plotCode": plot,
+	}
+	seen := map[string]bool{}
+	recipients := append([]string{activity.ManagerID}, monitorIDs(records)...)
+	for _, userID := range recipients {
+		if userID == "" || seen[userID] {
+			continue
+		}
+		seen[userID] = true
+		_ = s.notifier.Notify(ctx, userID, title, body, "verification_decision", data)
+	}
+}
+
+func monitorIDs(records []models.MonitoringRecord) []string {
+	ids := make([]string, 0, len(records))
+	for _, record := range records {
+		ids = append(ids, record.MonitorID)
+	}
+	return ids
+}
+
+func decisionCopy(status string) (string, string) {
+	switch status {
+	case "approved":
+		return "Verification approved", "An independent verifier approved these field records."
+	case "rejected":
+		return "Verification rejected", "An independent verifier rejected these field records."
+	default:
+		return "Corrections requested", "An independent verifier asked for corrections on these field records."
+	}
 }
 
 // Assign lets a project manager or administrator set the independent verifier.

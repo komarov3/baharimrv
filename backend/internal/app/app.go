@@ -128,6 +128,7 @@ func Build(cfg config.Config) (*App, error) {
 	jahaziChain := jahazi.NewChainOps(db, adapter)
 	notifier := notifications.NewService(db)
 	jahaziService.SetNotifier(notifier)
+	verifications.SetNotifier(notifier)
 	projects.SetRestorationMatcher(jahazi.NewMatcherAdapter(jahaziService))
 
 	if cfg.SeedDemoData {
@@ -153,8 +154,9 @@ func Build(cfg config.Config) (*App, error) {
 			Satellite:    imagery,
 			Verification: verification.NewHandler(verifications), VerificationService: verifications,
 			Market: marketplace, Proof: proofs, Evidence: store,
-			Jahazi:      jahaziService,
-			JahaziChain: jahaziChain,
+			Jahazi:        jahaziService,
+			JahaziChain:   jahaziChain,
+			Notifications: notifier,
 		}),
 		DB: db, Evidence: store, Satellite: imagery, Market: marketplace,
 	}, nil

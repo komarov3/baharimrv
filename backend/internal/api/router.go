@@ -15,6 +15,7 @@ import (
 	"github.com/baharilink/baharimrv/internal/jahazi"
 	"github.com/baharilink/baharimrv/internal/market"
 	"github.com/baharilink/baharimrv/internal/mrv"
+	"github.com/baharilink/baharimrv/internal/notifications"
 	"github.com/baharilink/baharimrv/internal/proof"
 	"github.com/baharilink/baharimrv/internal/provenance"
 	"github.com/baharilink/baharimrv/internal/satellite"
@@ -52,25 +53,27 @@ type Dependencies struct {
 	Jahazi              *jahazi.Service
 	JahaziChain         *jahazi.ChainOps
 	Environment         *environment.Service
+	Notifications       *notifications.Service
 }
 
 type router struct {
-	config       config.Config
-	db           *gorm.DB
-	auth         *auth.Service
-	identities   *identity.Service
-	links        *auth.FederationService
-	projects     *mrv.Service
-	anchors      *provenance.Service
-	satellite    *satellite.Service
-	market       *market.Service
-	proof        *proof.Service
-	evidence     *evidence.Store
-	stepUp       *auth.StepUp
-	verification *verification.Service
-	jahazi       *jahazi.Service
-	jahaziChain  *jahazi.ChainOps
-	environment  *environment.Service
+	config        config.Config
+	db            *gorm.DB
+	auth          *auth.Service
+	identities    *identity.Service
+	links         *auth.FederationService
+	projects      *mrv.Service
+	anchors       *provenance.Service
+	satellite     *satellite.Service
+	market        *market.Service
+	proof         *proof.Service
+	evidence      *evidence.Store
+	stepUp        *auth.StepUp
+	verification  *verification.Service
+	jahazi        *jahazi.Service
+	jahaziChain   *jahazi.ChainOps
+	environment   *environment.Service
+	notifications *notifications.Service
 }
 
 func New(deps Dependencies) http.Handler {
@@ -83,13 +86,17 @@ func New(deps Dependencies) http.Handler {
 	if envSvc == nil {
 		envSvc = environment.NewServiceFromEnv()
 	}
+	notifSvc := deps.Notifications
+	if notifSvc == nil {
+		notifSvc = notifications.NewService(deps.DB)
+	}
 	r := &router{
 		config: deps.Config, db: deps.DB, auth: deps.Auth, identities: deps.Identities, anchors: deps.Anchors,
 		satellite: deps.Satellite, links: deps.Federation, projects: deps.Projects, market: deps.Market, proof: deps.Proof,
 		evidence: deps.Evidence, stepUp: deps.StepUp, verification: deps.VerificationService,
 		jahazi:      deps.Jahazi,
 		jahaziChain: deps.JahaziChain,
-		environment: envSvc,
+		environment: envSvc, notifications: notifSvc,
 	}
 
 	authLimit := httpx.NewIPRateLimiter(deps.Config.AuthRatePerMinute).Middleware()
@@ -138,6 +145,11 @@ func New(deps Dependencies) http.Handler {
 		session.GET("/auth/me", deps.AuthHandler.Me)
 		session.PATCH("/users/me", bodyLimit, deps.AuthHandler.UpdateMe)
 		session.POST("/auth/logout", deps.AuthHandler.Logout)
+
+		// In-app feed. The service has produced these rows since it was built;
+		// until now nothing listed them.
+		session.GET("/notifications", r.listNotifications)
+		session.POST("/notifications/read", bodyLimit, r.readNotifications)
 		session.POST("/auth/step-up", bodyLimit, deps.AuthHandler.StepUp(deps.StepUp))
 		session.POST("/auth/password", bodyLimit, deps.AuthHandler.SetPassword)
 		session.POST("/oauth/grants/revoke", bodyLimit, deps.OIDC.RevokeGrant)

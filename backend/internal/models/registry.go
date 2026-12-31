@@ -14,7 +14,7 @@ func All() []any {
 		&SatellitePass{}, &FinancialImport{}, &ProjectDocument{}, &StepUpToken{},
 		&ProjectNdviSummary{}, &SatelliteRefreshJob{}, &ActivityNdviRequest{},
 		&SystemConfig{}, &Alert{}, &Incident{}, &AdminNote{}, &ExportJob{}, &SavedView{},
-		&VerificationOverride{}, &PublicProofVerificationLog{},
+		&VerificationOverride{}, &PublicProofVerificationLog{}, &Notification{},
 		&RestorationRequest{},
 	}
 }

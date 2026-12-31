@@ -908,6 +908,21 @@ type PublicProofVerificationLog struct {
 	IPHash       string    `json:"ipHash,omitempty"`
 }
 
+// Notification is one in-app message queued for a user: an anchor landing, a
+// verification decision, a matched restoration claim. SMS and email are
+// best-effort side effects of the same event, so the row is the record of
+// whether the user was told at all.
+type Notification struct {
+	ID        string    `gorm:"type:uuid;primaryKey" json:"id"`
+	UserID    string    `gorm:"type:uuid;not null;index" json:"userId"`
+	Title     string    `gorm:"not null" json:"title"`
+	Body      string    `gorm:"type:text;not null" json:"body"`
+	Type      string    `gorm:"not null;index" json:"type"`
+	Data      string    `gorm:"type:text" json:"data,omitempty"`
+	IsRead    bool      `gorm:"not null;default:false" json:"isRead"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
 // ── Jahazi cross-platform integration ─────────────────────────────────────────
 
 // RestorationClaimStatus constants for the RestorationRequest lifecycle.
