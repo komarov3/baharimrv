@@ -15,9 +15,20 @@
 #   * Neither package has a lint script and neither has an ESLint config file
 #     (no web/.eslintrc*, no web/eslint.config.*), so there is NO lint step here.
 #     Introducing a linter is tracked in TODO.md rather than pretended at.
-# Tests that exist: web/src/lib/environment.test.ts and web/src/lib/api.refresh.test.ts.
-# admin-dashboard has a `test` script but no *.test.ts files, so vitest exits non-zero
-# with "No test files found" — handled explicitly below instead of being dropped.
+# Tests that exist, counted from the tree rather than recalled: web has 2 spec files with
+#   10 `it`/`test` declarations (src/lib/environment.test.ts, src/lib/api.refresh.test.ts);
+#   admin-dashboard has 3 with 23 (src/lib/adminActions.test.ts 15, src/lib/useApiData.test.ts
+#   4, src/components/RowAction.test.tsx 4). Both packages set `environment: 'jsdom'` and
+#   `setupFiles: ['./src/test/setup.ts']`, both setup files exist, and neither overrides
+#   vitest's `include`, so the default pattern is what discovers the .ts and .tsx specs.
+#   * The one root lockfile (lockfileVersion 3, 416 `packages` entries) was compared against
+#     all three workspace manifests: web 21 declared entries, admin-dashboard 13, executor 7
+#     — 0 missing, 0 unexpected, 0 version drift. That is the half of `npm ci` provable
+#     without npm; the transitive resolution still needs a runner.
+# An earlier version of this header stated admin-dashboard had "no *.test.ts files", and the
+# test step below was gated on that sentence. It was false in the commit that added this file:
+# `c813204` — an ancestor of `7d59f5d`, landed the same day — had already committed all three
+# specs. The gate is gone, and the counts above are the ones to re-measure, not to trust.
 name: Web
 
 on:
@@ -98,20 +109,13 @@ jobs:
       - name: Typecheck
         run: npm run typecheck --workspace baharimrv-admin-dashboard
 
+      # 3 spec files, 23 `it`/`test` declarations, so vitest has real work here. This step
+      # used to be wrapped in `if find … then … else … --passWithNoTests; fi` on the belief
+      # that the package had no specs — see the header. That branch was dead on arrival and
+      # would have reported success while executing nothing, which is the one thing a test
+      # step must not be able to do.
       - name: Unit tests
-        run: |
-          set -euo pipefail
-          # admin-dashboard/package.json defines "test": "vitest run" but the package
-          # has no test files, so vitest fails with "No test files found". That is a
-          # real gap (TODO.md), not a reason to hide the step. --passWithNoTests keeps
-          # the job meaningful for the typecheck/build steps while still running
-          # vitest the moment a spec file is added.
-          if find admin-dashboard/src -name '*.test.ts' -o -name '*.test.tsx' | grep -q .; then
-            npm run test --workspace baharimrv-admin-dashboard
-          else
-            echo "No spec files under admin-dashboard/src — vitest would exit 1."
-            npm run test --workspace baharimrv-admin-dashboard -- --passWithNoTests
-          fi
+        run: npm run test --workspace baharimrv-admin-dashboard
 
       - name: Production build
         run: npm run build --workspace baharimrv-admin-dashboard

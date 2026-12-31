@@ -129,9 +129,12 @@ jobs:
           echo "/tmp/iota-cli" >> "$GITHUB_PATH"
           /tmp/iota-cli/iota --version
 
-      # Build in a copy so the compiler cannot rewrite the tracked chain/Move.lock,
-      # and so the stale committed lock (which still records /Users/... sources)
-      # cannot mask a resolution problem.
+      # Build in a copy so the compiler cannot rewrite the tracked chain/Move.lock, and so no
+      # lock at all can mask a resolution problem. The claim this step used to make — that the
+      # committed lock still records /Users/... sources — is false: `7d59f5d` rewrote it to the
+      # v1.19.1 git dependency and it holds zero `source = { local = "` lines. It does hold
+      # compiler-version 1.38.2 (chain/Move.lock:24) against the 1.19.1 installed below, which
+      # is the reason to force resolution from Move.toml alone rather than argue about it.
       - name: Build conservation_chain
         run: |
           set -euo pipefail

@@ -12,8 +12,11 @@
 # Deliberately NO emulator / connectedAndroidTest step:
 #   android/app/src/androidTest does not exist (`ls android/app/src/androidTest`
 #   -> No such file or directory), so there are no instrumented tests to run. The
-#   35 files under android/app/src/test/ are JVM unit tests (JUnit4 + Robolectric)
-#   and run without a device. Adding a generic CI emulator would only produce a
+#   Every file under android/app/src/test/ is a JVM unit test (JUnit4 + Robolectric) and runs
+#   without a device. Re-measure this rather than trusting it: `find android/app/src/test
+#   -name '*.kt' | wc -l` — 46 files / 48 test classes / 331 `@Test` methods at `0725e45`, all
+#   executed by the two commands below with 0 failures, 0 errors, 0 skipped. (Written as "35
+#   files" when the tree already held 37.) Adding a generic CI emulator would only produce a
 #   green job that executes nothing. Gap recorded in TODO.md.
 #
 # Deliberately NO google-services plugin handling: com.google.gms.google-services is
