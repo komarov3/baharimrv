@@ -143,17 +143,19 @@ func (r *router) adminIntegrations(c *gin.Context) {
 	})
 }
 
-
 func (r *router) adminEvidence(c *gin.Context) {
 	var items []models.EvidenceObject
-	if err := r.db.Order("created_at desc").Limit(1000).Find(&items).Error; err != nil { fail(c, err); return }
+	if err := r.db.Order("created_at desc").Limit(1000).Find(&items).Error; err != nil {
+		fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
 func (r *router) adminDataQuality(c *gin.Context) {
 	type out struct {
-		Activities int64 `json:"activities"`
-		EvidenceObjects int64 `json:"evidenceObjects"`
+		Activities        int64 `json:"activities"`
+		EvidenceObjects   int64 `json:"evidenceObjects"`
 		MonitoringRecords int64 `json:"monitoringRecords"`
 	}
 	var o out
@@ -164,47 +166,65 @@ func (r *router) adminDataQuality(c *gin.Context) {
 }
 
 func (r *router) adminDisableUser(c *gin.Context) {
-	var body struct { Password string `json:"password"` }
-	if !httpx.BindJSON(c, &body) { return }
+	var body struct {
+		Password string `json:"password"`
+	}
+	if !httpx.BindJSON(c, &body) {
+		return
+	}
 	if !r.auth.CheckPassword(c.GetString("user_id"), body.Password) {
 		httpx.Error(c, http.StatusForbidden, "step_up_failed", "Recent password confirmation is required.")
 		return
 	}
 	if err := r.db.Model(&models.User{}).Where("id = ?", c.Param("id")).Update("status", "disabled").Error; err != nil {
-		fail(c, err); return
+		fail(c, err)
+		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "disabled"})
 }
 
 func (r *router) adminEnableUser(c *gin.Context) {
-	var body struct { Password string `json:"password"` }
-	if !httpx.BindJSON(c, &body) { return }
+	var body struct {
+		Password string `json:"password"`
+	}
+	if !httpx.BindJSON(c, &body) {
+		return
+	}
 	if !r.auth.CheckPassword(c.GetString("user_id"), body.Password) {
 		httpx.Error(c, http.StatusForbidden, "step_up_failed", "Recent password confirmation is required.")
 		return
 	}
 	if err := r.db.Model(&models.User{}).Where("id = ?", c.Param("id")).Update("status", models.IdentityActive).Error; err != nil {
-		fail(c, err); return
+		fail(c, err)
+		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "active"})
 }
 
 func (r *router) adminRetryAnchor(c *gin.Context) {
-	var body struct { Password string `json:"password"` }
-	if !httpx.BindJSON(c, &body) { return }
+	var body struct {
+		Password string `json:"password"`
+	}
+	if !httpx.BindJSON(c, &body) {
+		return
+	}
 	if !r.auth.CheckPassword(c.GetString("user_id"), body.Password) {
 		httpx.Error(c, http.StatusForbidden, "step_up_failed", "Recent password confirmation is required.")
 		return
 	}
 	if err := r.db.Model(&models.AnchorAttempt{}).Where("id = ?", c.Param("id")).Update("status", "pending").Error; err != nil {
-		fail(c, err); return
+		fail(c, err)
+		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "pending"})
 }
 
 func (r *router) adminGetConfig(c *gin.Context) {
 	var items []models.SystemConfig
-	if err := r.db.Order("key asc").Find(&items).Error; err != nil { fail(c, err); return }
+	if err := r.db.Order("key asc").Find(&items).Error; err != nil {
+		fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
@@ -213,20 +233,26 @@ func (r *router) adminPatchConfig(c *gin.Context) {
 		Password string `json:"password"`
 		Value    string `json:"value"`
 	}
-	if !httpx.BindJSON(c, &body) { return }
+	if !httpx.BindJSON(c, &body) {
+		return
+	}
 	if !r.auth.CheckPassword(c.GetString("user_id"), body.Password) {
 		httpx.Error(c, http.StatusForbidden, "step_up_failed", "Recent password confirmation is required.")
 		return
 	}
 	if err := r.db.Model(&models.SystemConfig{}).Where("key = ?", c.Param("key")).Update("value", body.Value).Error; err != nil {
-		fail(c, err); return
+		fail(c, err)
+		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "updated"})
 }
 
 func (r *router) adminAlerts(c *gin.Context) {
 	var items []models.Alert
-	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil { fail(c, err); return }
+	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil {
+		fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
@@ -235,38 +261,35 @@ func (r *router) adminPatchAlert(c *gin.Context) {
 		Password string `json:"password"`
 		Status   string `json:"status"`
 	}
-	if !httpx.BindJSON(c, &body) { return }
+	if !httpx.BindJSON(c, &body) {
+		return
+	}
 	if !r.auth.CheckPassword(c.GetString("user_id"), body.Password) {
 		httpx.Error(c, http.StatusForbidden, "step_up_failed", "Recent password confirmation is required.")
 		return
 	}
 	if err := r.db.Model(&models.Alert{}).Where("id = ?", c.Param("id")).Update("status", body.Status).Error; err != nil {
-		fail(c, err); return
+		fail(c, err)
+		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": body.Status})
 }
 
-func (r *router) adminDisputes(c *gin.Context) {
-	var items []models.Dispute
-	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil { fail(c, err); return }
-	c.JSON(http.StatusOK, gin.H{"items": items})
-}
-
-func (r *router) adminCorrections(c *gin.Context) {
-	var items []models.Correction
-	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil { fail(c, err); return }
-	c.JSON(http.StatusOK, gin.H{"items": items})
-}
-
 func (r *router) adminProvenanceEvents(c *gin.Context) {
 	var items []models.ProvenanceEvent
-	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil { fail(c, err); return }
+	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil {
+		fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
 func (r *router) adminCreditBatches(c *gin.Context) {
 	var items []models.CreditBatch
-	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil { fail(c, err); return }
+	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil {
+		fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
@@ -277,7 +300,9 @@ func (r *router) adminReconcileBatch(c *gin.Context) {
 		SerialStart        string `json:"serialStart"`
 		SerialEnd          string `json:"serialEnd"`
 	}
-	if !httpx.BindJSON(c, &body) { return }
+	if !httpx.BindJSON(c, &body) {
+		return
+	}
 	if !r.auth.CheckPassword(c.GetString("user_id"), body.Password) {
 		httpx.Error(c, http.StatusForbidden, "step_up_failed", "Recent password confirmation is required.")
 		return
@@ -287,14 +312,20 @@ func (r *router) adminReconcileBatch(c *gin.Context) {
 		SerialStart:        body.SerialStart,
 		SerialEnd:          body.SerialEnd,
 	})
-	if err != nil { fail(c, err); return }
+	if err != nil {
+		fail(c, err)
+		return
+	}
 	batch = r.market.TryIssueOnChain(c.Request.Context(), batch)
 	c.JSON(http.StatusOK, batch)
 }
 
 func (r *router) adminListings(c *gin.Context) {
 	var items []models.MarketplaceListing
-	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil { fail(c, err); return }
+	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil {
+		fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
@@ -306,7 +337,9 @@ func (r *router) adminUpdateListing(c *gin.Context) {
 		Currency      string `json:"currency"`
 		Status        string `json:"status"`
 	}
-	if !httpx.BindJSON(c, &body) { return }
+	if !httpx.BindJSON(c, &body) {
+		return
+	}
 	if !r.auth.CheckPassword(c.GetString("user_id"), body.Password) {
 		httpx.Error(c, http.StatusForbidden, "step_up_failed", "Recent password confirmation is required.")
 		return
@@ -317,13 +350,19 @@ func (r *router) adminUpdateListing(c *gin.Context) {
 		Currency:      body.Currency,
 		Status:        body.Status,
 	})
-	if err != nil { fail(c, err); return }
+	if err != nil {
+		fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, listing)
 }
 
 func (r *router) adminReconciliationCases(c *gin.Context) {
 	items, err := r.market.ReconciliationCases()
-	if err != nil { fail(c, err); return }
+	if err != nil {
+		fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
@@ -332,55 +371,81 @@ func (r *router) adminResolveReconciliationCase(c *gin.Context) {
 		Password string `json:"password"`
 		Status   string `json:"status"`
 	}
-	if !httpx.BindJSON(c, &body) { return }
+	if !httpx.BindJSON(c, &body) {
+		return
+	}
 	if !r.auth.CheckPassword(c.GetString("user_id"), body.Password) {
 		httpx.Error(c, http.StatusForbidden, "step_up_failed", "Recent password confirmation is required.")
 		return
 	}
 	record, err := r.market.ResolveReconciliationCase(c.Param("id"), body.Status)
-	if err != nil { fail(c, err); return }
+	if err != nil {
+		fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, record)
 }
 
 func (r *router) adminForwardOrders(c *gin.Context) {
 	items, err := r.market.ListAllForwardOrders()
-	if err != nil { fail(c, err); return }
+	if err != nil {
+		fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
 func (r *router) adminPurchases(c *gin.Context) {
 	var items []models.Purchase
-	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil { fail(c, err); return }
+	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil {
+		fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
 func (r *router) adminRetirements(c *gin.Context) {
 	var items []models.Retirement
-	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil { fail(c, err); return }
+	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil {
+		fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
 func (r *router) adminFinancialImports(c *gin.Context) {
 	var items []models.FinancialImport
-	if err := r.db.Order("occurred_at desc").Find(&items).Error; err != nil { fail(c, err); return }
+	if err := r.db.Order("occurred_at desc").Find(&items).Error; err != nil {
+		fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
 func (r *router) adminSatellitePasses(c *gin.Context) {
 	var items []models.SatellitePass
-	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil { fail(c, err); return }
+	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil {
+		fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
 func (r *router) adminSyncActions(c *gin.Context) {
 	var items []models.SyncAction
-	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil { fail(c, err); return }
+	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil {
+		fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
 func (r *router) adminMethodologies(c *gin.Context) {
 	var items []models.Methodology
-	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil { fail(c, err); return }
+	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil {
+		fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
@@ -412,4 +477,3 @@ func (r *router) requireAdmin(c *gin.Context) {
 	}
 	c.Next()
 }
-

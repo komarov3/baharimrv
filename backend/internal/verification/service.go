@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -395,9 +396,13 @@ func (s *Service) Dispute(activityID, userID, reason string) (models.Dispute, er
 		return models.Dispute{}, err
 	}
 	now := s.now().UTC()
+	var previous models.ConservationActivity
+	if err := s.db.Select("status").First(&previous, "id = ?", activityID).Error; err != nil {
+		return models.Dispute{}, err
+	}
 	dispute := models.Dispute{
 		ID: uuid.NewString(), ActivityID: activityID, Status: "open",
-		Reason: strings.TrimSpace(reason), CreatedAt: now,
+		Reason: strings.TrimSpace(reason), PreviousStatus: previous.Status, CreatedAt: now,
 	}
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&dispute).Error; err != nil {
@@ -539,4 +544,173 @@ func (h *Handler) Queue(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
+// ResolveDispute closes an open dispute. An upheld dispute changes nothing on the
+// record: the claim stays disputed and whoever raised it keeps the burden of proof.
+// A dismissed dispute restores the event statuses and, when the dispute captured the
+// prior activity status, puts the activity back where it was.
+func (s *Service) ResolveDispute(ctx context.Context, disputeID, adminID, outcome, resolution string) (models.Dispute, error) {
+	if outcome != "upheld" && outcome != "dismissed" {
+		return models.Dispute{}, domain.Invalid("the outcome must be upheld or dismissed")
+	}
+	if strings.TrimSpace(resolution) == "" {
+		return models.Dispute{}, domain.Invalid("a written resolution is required")
+	}
+	var dispute models.Dispute
+	if err := s.db.First(&dispute, "id = ?", disputeID).Error; err != nil {
+		return models.Dispute{}, ErrNotFound
+	}
+	if dispute.Status != "open" {
+		return models.Dispute{}, ErrClosed
+	}
+	now := s.now().UTC()
+	updates := map[string]any{
+		"status": "resolved", "outcome": outcome,
+		"resolution": strings.TrimSpace(resolution), "resolved_by": adminID, "resolved_at": now,
+	}
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.Dispute{}).Where("id = ? AND status = ?", disputeID, "open").
+			Updates(updates).Error; err != nil {
+			return err
+		}
+		if outcome != "dismissed" {
+			return nil
+		}
+		// Only the events the dispute itself moved are restored; superseded and revoked
+		// events keep their terminal status.
+		if err := tx.Model(&models.ProvenanceEvent{}).
+			Where("activity_id = ? AND status = ? AND confirmed_at IS NOT NULL", dispute.ActivityID, provenance.StatusDisputed).
+			Update("status", provenance.StatusAnchored).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&models.ProvenanceEvent{}).
+			Where("activity_id = ? AND status = ? AND confirmed_at IS NULL", dispute.ActivityID, provenance.StatusDisputed).
+			Update("status", provenance.StatusPending).Error; err != nil {
+			return err
+		}
+		restored := dispute.PreviousStatus
+		if restored == "" {
+			// Disputes opened before previous_status existed have nothing to restore
+			// from, so fall back to what the surviving events support.
+			restored = models.ActivityMonitoring
+			var anchored int64
+			if err := tx.Model(&models.ProvenanceEvent{}).
+				Where("activity_id = ? AND status = ?", dispute.ActivityID, provenance.StatusAnchored).
+				Count(&anchored).Error; err != nil {
+				return err
+			}
+			if anchored > 0 {
+				restored = models.ActivityCompletionClaimed
+			}
+		}
+		return tx.Model(&models.ConservationActivity{}).Where("id = ?", dispute.ActivityID).
+			Update("status", restored).Error
+	})
+	if err != nil {
+		return models.Dispute{}, err
+	}
+	dispute.Status = "resolved"
+	dispute.Outcome = outcome
+	dispute.Resolution = strings.TrimSpace(resolution)
+	dispute.ResolvedBy = adminID
+	dispute.ResolvedAt = &now
+	s.notifyResolution(ctx, dispute.ActivityID, "dispute", outcome, dispute.Resolution)
+	return dispute, nil
+}
+
+// ResolveCorrection ends a verifier's corrections request. "satisfied" means the
+// manager's corrected submission has landed: the request goes back to the verifier who
+// raised it, because Decide refuses anything outside requested/in_review. "withdrawn"
+// closes the request without re-queueing it, which is the record of an admin deciding
+// the correction demand no longer applies.
+func (s *Service) ResolveCorrection(ctx context.Context, correctionID, adminID, outcome, resolution string) (models.Correction, error) {
+	if outcome != "satisfied" && outcome != "withdrawn" {
+		return models.Correction{}, domain.Invalid("the outcome must be satisfied or withdrawn")
+	}
+	if strings.TrimSpace(resolution) == "" {
+		return models.Correction{}, domain.Invalid("a written resolution is required")
+	}
+	var correction models.Correction
+	if err := s.db.First(&correction, "id = ?", correctionID).Error; err != nil {
+		return models.Correction{}, ErrNotFound
+	}
+	if correction.Status != "open" {
+		return models.Correction{}, ErrClosed
+	}
+	now := s.now().UTC()
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.Correction{}).Where("id = ? AND status = ?", correctionID, "open").
+			Updates(map[string]any{
+				"status": outcome, "resolution": strings.TrimSpace(resolution),
+				"resolved_by": adminID, "resolved_at": now,
+			}).Error; err != nil {
+			return err
+		}
+		if outcome != "satisfied" {
+			return nil
+		}
+		res := tx.Model(&models.VerificationRequest{}).
+			Where("activity_id = ? AND status = ?", correction.ActivityID, "corrections_requested").
+			Updates(map[string]any{"status": "in_review", "decided_at": nil, "updated_at": now})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return domain.Reject("no verification request is waiting on these corrections")
+		}
+		return tx.Model(&models.ConservationActivity{}).Where("id = ?", correction.ActivityID).
+			Update("status", models.ActivityAwaitingVerification).Error
+	})
+	if err != nil {
+		return models.Correction{}, err
+	}
+	correction.Status = outcome
+	correction.Resolution = strings.TrimSpace(resolution)
+	correction.ResolvedBy = adminID
+	correction.ResolvedAt = &now
+	s.notifyResolution(ctx, correction.ActivityID, "correction", outcome, correction.Resolution)
+	return correction, nil
+}
+
+// notifyResolution tells the activity's manager how their dispute or correction was
+// closed. The manager id is read here rather than passed in: the admin route only knows
+// the record id.
+// resolutionCopy keeps the notification vocabulary in one place so a client can render
+// the line from the type and outcome instead of parsing prose.
+func resolutionCopy(kind, outcome string) (title, verb, noun string) {
+	switch kind + "/" + outcome {
+	case "dispute/upheld":
+		return "Dispute upheld", "upheld", "dispute"
+	case "dispute/dismissed":
+		return "Dispute dismissed", "dismissed", "dispute"
+	case "correction/satisfied":
+		return "Corrections accepted", "accepted", "corrections request"
+	default:
+		return "Corrections withdrawn", "withdrawn", "corrections request"
+	}
+}
+
+func orDefault(value, fallback string) string {
+	if strings.TrimSpace(value) == "" {
+		return fallback
+	}
+	return value
+}
+
+func (s *Service) notifyResolution(ctx context.Context, activityID, kind, outcome, resolution string) {
+	if s.notifier == nil {
+		return
+	}
+	var activity models.ConservationActivity
+	if err := s.db.Select("id, project_id, manager_id, title").First(&activity, "id = ?", activityID).Error; err != nil {
+		slog.Warn("resolution notification skipped: activity unreadable", "activity", activityID, "error", err)
+		return
+	}
+	title, verb, noun := resolutionCopy(kind, outcome)
+	body := fmt.Sprintf("An admin %s the %s raised on %s. %s", verb, noun,
+		orDefault(activity.Title, activity.ID), strings.TrimSpace(resolution))
+	_ = s.notifier.Notify(ctx, activity.ManagerID, title, body, kind+"_resolved", map[string]string{
+		"activityId": activity.ID, "projectId": activity.ProjectID, "outcome": outcome,
+	})
 }

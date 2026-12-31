@@ -441,16 +441,30 @@ type Correction struct {
 	SupersedingEventID string    `gorm:"type:uuid;index" json:"supersedingEventId,omitempty"`
 	Reason             string    `gorm:"type:text;not null" json:"reason"`
 	RequestedBy        string    `gorm:"type:uuid;not null" json:"requestedBy"`
-	CreatedAt          time.Time `json:"createdAt"`
+	// Status stays "open" until an admin records whether the corrected submission
+	// landed. A verifier requesting corrections closes the request, so without this the
+	// activity has no way back into the verification queue.
+	Status     string     `gorm:"not null;default:'open';index" json:"status"`
+	Resolution string     `gorm:"type:text;not null;default:''" json:"resolution,omitempty"`
+	ResolvedBy string     `gorm:"type:uuid;not null;default:''" json:"resolvedBy,omitempty"`
+	ResolvedAt *time.Time `json:"resolvedAt,omitempty"`
+	CreatedAt  time.Time  `json:"createdAt"`
 }
 
 type Dispute struct {
 	ID         string     `gorm:"type:uuid;primaryKey" json:"id"`
 	ActivityID string     `gorm:"type:uuid;index;not null" json:"activityId"`
-	Status     string     `gorm:"not null" json:"status"`
+	Status     string     `gorm:"not null;default:'open';index" json:"status"`
 	Reason     string     `gorm:"type:text;not null" json:"reason"`
-	ResolvedAt *time.Time `json:"resolvedAt,omitempty"`
-	CreatedAt  time.Time  `json:"createdAt"`
+	// PreviousStatus is the activity status the dispute displaced. Without it a
+	// dismissed dispute has nothing to restore, because the lifecycle status is
+	// overwritten when the dispute opens.
+	PreviousStatus string     `gorm:"column:previous_status;not null;default:''" json:"previousStatus,omitempty"`
+	Outcome        string     `gorm:"not null;default:''" json:"outcome,omitempty"`
+	Resolution     string     `gorm:"type:text;not null;default:''" json:"resolution,omitempty"`
+	ResolvedBy     string     `gorm:"type:uuid;not null;default:''" json:"resolvedBy,omitempty"`
+	ResolvedAt     *time.Time `json:"resolvedAt,omitempty"`
+	CreatedAt      time.Time  `json:"createdAt"`
 }
 
 // StepUpToken is a single-use confirmation ticket for sensitive operations such as
