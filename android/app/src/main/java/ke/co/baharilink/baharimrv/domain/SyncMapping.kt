@@ -23,8 +23,14 @@ import java.time.temporal.ChronoUnit
 private const val SYNC_ACTION_TYPE = "monitoring_record"
 
 /**
- * Shown to the monitor at capture and stored with the record. The server hashes this
- * text as part of the record's commitment, so it must stay byte-stable.
+ * The attestation text stored with every record and hashed into its content commitment, here
+ * (`commitment`) and on the server (`contentCommitment` in backend/internal/mrv/monitoring.go), so it
+ * must stay byte-stable: rewording it changes the fingerprint of any record re-uploaded afterwards.
+ *
+ * It is NOT the sentence a monitor reads. The capture sheet shows `R.string.mon_attest_label`, and the
+ * tick that gates the save (`MonitoringRepository.validate`) is neither stored nor sent, so every record
+ * carries these words whether or not anyone agreed to exactly these. Making the affirmation per-record is
+ * tracked in TODO.md item 18; until that lands, do not describe this constant as shown to the monitor.
  */
 const val ATTESTATION_STATEMENT =
     "I recorded these observations at the plot and attest they describe what I measured."
