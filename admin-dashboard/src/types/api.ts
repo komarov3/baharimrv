@@ -1,4 +1,7 @@
-export interface User { id: string; name: string; email: string; role: string; status: string; createdAt?: string; }
+// `closedAt` distinguishes a suspension an admin can reverse from an erasure nobody can:
+// both leave the row readable, and the email of a closed account is a pseudonym
+// (closed-<id>@closed.invalid) rather than an address that will ever sign in again.
+export interface User { id: string; name: string; email: string; role: string; status: string; createdAt?: string; closedAt?: string; }
 export interface IdentityProvision { id: string; userId: string; state: string; did?: string; address?: string; network: string; attempts: number; lastError?: string; createdAt: string; }
 export interface Project { id: string; name: string; communityGroup?: string; conservationType?: string; createdAt: string; }
 export interface Activity { id: string; projectId: string; status: string; createdAt: string; }

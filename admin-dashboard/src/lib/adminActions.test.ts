@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CORRECTION_OUTCOMES,
   DISPUTE_OUTCOMES,
+  accountState,
   exportDownloadable,
   exportFileName,
   exportStatusLabel,
@@ -127,5 +128,17 @@ describe('formatting', () => {
     expect(shortId('abc')).toBe('abc');
     expect(truncateHash('0x' + 'a'.repeat(40), 20)).toBe(`0x${'a'.repeat(18)}…`);
     expect(truncateHash('short', 20)).toBe('short');
+  });
+});
+
+describe('account state', () => {
+  it('separates a reversible suspension from a final closure', () => {
+    expect(accountState({ status: 'active' })).toBe('active');
+    expect(accountState({ status: 'disabled' })).toBe('suspended');
+    expect(accountState({ status: 'closed' })).toBe('closed');
+    // Either marker alone is enough: re-enabling an erased account is not a thing.
+    expect(accountState({ status: 'disabled', closedAt: '2026-12-31T18:00:00Z' })).toBe('closed');
+    expect(accountState({ status: 'active', closedAt: '2026-12-31T18:00:00Z' })).toBe('closed');
+    expect(accountState({})).toBe('active');
   });
 });

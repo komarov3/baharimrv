@@ -60,6 +60,20 @@ export function revokeAvailability(event: any): { enabled: boolean; reason: stri
   return { enabled: true, reason: '' };
 }
 
+/**
+ * Which control an account row earns. Closure is decisive on either marker: the erasure
+ * writes both status='closed' and closedAt, so a row carrying one without the other was
+ * edited outside the API, and offering "Re-enable" for it would spend a password and come
+ * back 409 account_closed.
+ */
+export type AccountState = 'closed' | 'suspended' | 'active';
+
+export function accountState(user: { status?: string; closedAt?: string | null }): AccountState {
+  if (user.status === 'closed' || user.closedAt) return 'closed';
+  if (user.status === 'disabled') return 'suspended';
+  return 'active';
+}
+
 /** Export job statuses written by internal/exports: requested -> ready | failed | expired. */
 export function exportDownloadable(job: any, now: number = Date.now()): boolean {
   if (job?.status !== 'ready' || !job?.fileRef) return false;
