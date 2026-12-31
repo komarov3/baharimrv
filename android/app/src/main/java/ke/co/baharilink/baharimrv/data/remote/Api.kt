@@ -538,6 +538,42 @@ data class ProvenanceDto(
     val events: List<ProvenanceEventDto> = emptyList(),
 )
 
+/**
+ * What the server's anchor worker last managed to establish for one provenance event, read back
+ * from `GET api/v1/anchors/{eventId}/status`. Field names mirror `provenance.AnchorStatus` exactly.
+ *
+ * `readback` is the only field that may be rendered as a chain confirmation, and it is the server's
+ * own verdict from a live read: `confirmed`, `failed`, `not_anchored` or `unavailable_in_sandbox`.
+ * `status` alone is the platform's row state, which is not the same claim — a pending row that
+ * carries an object id was never confirmed by anybody. A client must never turn a local flag, an
+ * attempt count or a stored object id into "anchored".
+ *
+ * `mode` and `network` say where the reference came from. `unavailable_in_sandbox` means there is
+ * no public chain to ask, so the surface has to show the mode it was given rather than imply one.
+ */
+data class AnchorStatusDto(
+    val eventId: String,
+    val activityId: String,
+    val claimType: String = "",
+    val version: Int = 0,
+    val status: String,
+    val network: String? = null,
+    val mode: String? = null,
+    val commitment: String? = null,
+    val objectId: String? = null,
+    val transactionReference: String? = null,
+    val explorerUrl: String? = null,
+    val confirmedAt: String? = null,
+    val attempts: Int = 0,
+    val lastError: String? = null,
+    val readback: String? = null,
+    val canRetry: Boolean = false,
+    /** "none", "published" or "unpublished" — a frozen anchor is never rewritten in place. */
+    val revocation: String? = null,
+    val revokedAt: String? = null,
+    val revokeError: String? = null,
+)
+
 data class QueueItemDto(
     val id: String,
     val activityId: String,
@@ -1627,8 +1663,13 @@ interface BahariMrvApi {
     @POST("api/v1/activities/{id}/complete")
     suspend fun complete(@Path("id") activityId: String): CompleteResponse
 
+    /**
+     * Takes a provenance *event* id, not an activity id: `RetryAnchor` and the provenance timeline
+     * are the app's sources for one. The body is [AnchorStatusDto], so `readback` and `network`
+     * arrive instead of being inferred from a stored flag.
+     */
     @GET("api/v1/anchors/{id}/status")
-    suspend fun anchorStatus(@Path("id") eventId: String): ProvenanceEventDto
+    suspend fun anchorStatus(@Path("id") eventId: String): AnchorStatusDto
 
     @POST("api/v1/activities/{id}/anchor/retry")
     suspend fun retryAnchor(@Path("id") activityId: String): AnchorRetryResponse

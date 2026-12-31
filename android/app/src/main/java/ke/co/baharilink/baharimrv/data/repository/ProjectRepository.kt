@@ -13,6 +13,7 @@ import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.local.ReferenceCacheDao
 import ke.co.baharilink.baharimrv.data.local.ReferenceCacheEntity
 import ke.co.baharilink.baharimrv.data.remote.ActivitiesResponse
+import ke.co.baharilink.baharimrv.data.remote.AssignVerifierRequest
 import ke.co.baharilink.baharimrv.data.remote.MethodologyDto
 import ke.co.baharilink.baharimrv.data.remote.PlotDto
 import ke.co.baharilink.baharimrv.data.remote.ProjectActivityDto
@@ -40,6 +41,7 @@ import ke.co.baharilink.baharimrv.data.remote.StepUpRequest
 import ke.co.baharilink.baharimrv.data.remote.TransferRequest
 import ke.co.baharilink.baharimrv.ui.UiText
 import ke.co.baharilink.baharimrv.ui.components.CopyFailure
+import ke.co.baharilink.baharimrv.domain.hasListedField
 
 /**
  * Every gated write mints a fresh single-use step-up ticket from the password the
@@ -136,7 +138,21 @@ class ProjectRepository @Inject constructor(
     suspend fun documents(projectId: String) = api.documents(projectId)
     suspend fun downloadDocument(documentId: String) = api.downloadDocument(documentId)
     suspend fun provenance(activityId: String) = api.provenance(activityId)
-    suspend fun anchorStatus(eventId: String) = api.anchorStatus(eventId)
+
+    /**
+     * What the ledger actually says about one provenance event. The argument is an event id from
+     * [provenance]'s timeline (or from a retry response), never an activity id, and the answer is
+     * the server's readback — this call is the only place the app may take an anchored claim from.
+     */
+    suspend fun anchorStatus(eventId: String) = api.anchorStatus(
+        eventId.ifBlank { throw CopyFailure(UiText(R.string.repo_err_anchor_event_id_required)) },
+    )
+
+    /** Server-published evidence for an activity, as distinct from what this handset still holds. */
+    suspend fun activityEvidence(activityId: String) = api.activityEvidence(
+        activityId.ifBlank { throw CopyFailure(UiText(R.string.repo_err_activity_id_required)) },
+    ).items
+
     suspend fun verificationQueue() = api.verificationQueue()
     suspend fun listings() = api.listings()
     suspend fun holdings() = api.holdings().holdings
@@ -146,8 +162,17 @@ class ProjectRepository @Inject constructor(
         api.createCreditBatch(projectId, request)
     suspend fun projectListings(projectId: String) = api.projectListings(projectId).listings
     suspend fun createListing(request: CreateListingRequest) = api.createListing(request)
-    suspend fun updateListing(listingId: String, request: UpdateListingRequest) =
-        api.updateListing(listingId, request)
+
+    /**
+     * Sends only what the seller changed. `UpdateListing` reads a blank field as "leave it alone"
+     * and answers an all-blank patch with a 422, so an edit that changed nothing is stopped here
+     * rather than sent as a guaranteed failure.
+     */
+    suspend fun updateListing(listingId: String, request: UpdateListingRequest) = api.updateListing(
+        listingId.ifBlank { throw CopyFailure(UiText(R.string.repo_err_listing_id_required)) },
+        request.takeIf { it.hasListedField() }
+            ?: throw CopyFailure(UiText(R.string.cred_err_listing_edit_nothing)),
+    )
     suspend fun transferCredits(
         password: String,
         creditBatchId: String,
@@ -217,6 +242,18 @@ class ProjectRepository @Inject constructor(
         activityId.ifBlank { throw CopyFailure(UiText(R.string.repo_err_activity_id_required)) },
     )
 
+    /**
+     * Names an independent verifier for a completed activity. The server re-checks the caller's
+     * role, that the verifier is active, and that the verifier is not the caller, so this method
+     * only refuses an obviously unusable id before the request leaves the handset.
+     */
+    suspend fun submitVerification(activityId: String, verifierId: String) = api.submitVerification(
+        activityId.ifBlank { throw CopyFailure(UiText(R.string.repo_err_activity_id_required)) },
+        AssignVerifierRequest(
+            verifierId.trim().ifBlank { throw CopyFailure(UiText(R.string.assign_err_verifier_required)) },
+        ),
+    )
+
     /** A proof is rebuilt from current server state on every call; the key only guards retries. */
     suspend fun generateProof(achievementId: String) = api.generateProof(
         achievementId,
@@ -247,6 +284,13 @@ class ProjectRepository @Inject constructor(
     suspend fun projectPayouts(projectId: String) = api.projectPayouts(projectId)
 
     suspend fun projectWithdrawals(projectId: String) = api.projectWithdrawals(projectId).items
+
+    /**
+     * The payout handle the server holds for this account, read fresh. It is not immutable: closing
+     * an account clears `mpesaPhone`, and an empty answer is reported as null rather than as a
+     * previously-shown number, so a shared handset cannot leave one seller's handle on screen.
+     */
+    suspend fun payoutAccount(refresh: Boolean = false) = api.payoutAccount(refresh)
 
     suspend fun updatePayoutAccount(mpesaPhone: String) =
         api.updatePayoutAccount(ke.co.baharilink.baharimrv.data.remote.UpdatePayoutAccountRequest(mpesaPhone.trim()))

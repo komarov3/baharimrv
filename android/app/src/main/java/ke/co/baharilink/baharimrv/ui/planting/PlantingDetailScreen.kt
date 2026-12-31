@@ -26,7 +26,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -37,6 +39,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.remote.ActivityDetailDto
 import ke.co.baharilink.baharimrv.data.remote.EvidenceViewDto
+import ke.co.baharilink.baharimrv.domain.ActivityEvidenceGroups
+import ke.co.baharilink.baharimrv.domain.AnchorSurface
+import ke.co.baharilink.baharimrv.domain.AnchorVerdict
+import ke.co.baharilink.baharimrv.domain.anchorRevocationLabelRes
+import ke.co.baharilink.baharimrv.domain.anchorVerdictLabelRes
+import ke.co.baharilink.baharimrv.domain.anchorVerdictNoteRes
+import ke.co.baharilink.baharimrv.domain.isAlreadyOnServer
+import ke.co.baharilink.baharimrv.ui.UiText
 import ke.co.baharilink.baharimrv.ui.components.BahariAppBar
 import ke.co.baharilink.baharimrv.ui.components.*
 import java.util.Locale
@@ -141,6 +151,22 @@ fun PlantingDetailScreen(
                         activePhoto?.let { viewModel.loadImage(it.evidenceId, it.activityId) }
                     },
                     onPhotoClick = { if (photoBitmap != null) showFullScreenPhoto = true },
+                    anchor = state.anchor,
+                    anchorWorking = state.anchorWorking,
+                    anchorNotice = state.anchorNotice,
+                    onRefreshAnchor = { viewModel.refreshAnchor(activityId) },
+                    onRetryAnchor = { viewModel.retryAnchor(activityId) },
+                    evidence = state.evidence,
+                    evidenceError = state.evidenceError,
+                    evidenceLoaded = state.evidenceLoaded,
+                    canManage = detail.data.canManage,
+                    verifierId = state.verifierId,
+                    assignErrors = state.assignErrors,
+                    assigning = state.assigning,
+                    assignMessage = state.assignMessage,
+                    assignedStatus = state.assignedStatus,
+                    onVerifierIdChange = viewModel::setVerifierId,
+                    onSubmitVerification = { viewModel.submitVerification(activityId) },
                 )
             }
             if (showFullScreenPhoto && photoBitmap != null) {
@@ -158,6 +184,22 @@ private fun ActivityDetailContent(
     onSelectPhoto: (PlantingPhotoRef) -> Unit,
     onRetryPhoto: () -> Unit,
     onPhotoClick: () -> Unit,
+    anchor: AnchorSurface?,
+    anchorWorking: Boolean,
+    anchorNotice: UiText?,
+    onRefreshAnchor: () -> Unit,
+    onRetryAnchor: () -> Unit,
+    evidence: ActivityEvidenceGroups,
+    evidenceError: UiText?,
+    evidenceLoaded: Boolean,
+    canManage: Boolean,
+    verifierId: String,
+    assignErrors: Map<String, UiText>,
+    assigning: Boolean,
+    assignMessage: UiText?,
+    assignedStatus: String?,
+    onVerifierIdChange: (String) -> Unit,
+    onSubmitVerification: () -> Unit,
 ) {
     val measurements = dto.measurements.orEmpty()
     val species = measurements["species"]?.takeIf { it.isNotBlank() }
@@ -502,75 +544,34 @@ private fun ActivityDetailContent(
         }
 
         item {
-            val provenance = dto.provenance
-            NavyLedgerCard {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.Link, contentDescription = null, tint = Color(0xFF6EE7B7), modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.plant_anchor_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                }
-                if (provenance != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Box(
-                            Modifier
-                                .size(9.dp)
-                                .background(statusColor(provenance.status), CircleShape)
-                        )
-                        Text(
-                            provenance.status.replaceFirstChar { c -> c.uppercaseChar() },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = statusColor(provenance.status),
-                        )
-                    }
-                    ProofField(stringResource(R.string.plant_label_ledger), chainNetworkLabel(provenance.network))
-                    ProofField(
-                        stringResource(R.string.plant_label_object),
-                        provenance.objectId?.takeIf { it.isNotBlank() }?.let { shortHash(it) } ?: stringResource(R.string.plant_value_not_issued),
-                        monospace = provenance.objectId?.isNotBlank() == true,
-                    )
-                    val commitment = record?.contentCommitment?.takeIf { it.isNotBlank() }
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(stringResource(R.string.plant_label_content_commitment), style = MaterialTheme.typography.labelSmall)
-                        Text(
-                            commitment ?: stringResource(R.string.plant_value_not_recorded_title),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = FontFamily.Monospace,
-                            color = if (commitment != null) Color(0xFFB9D6E8) else Color(0xFF8FB2CB),
-                        )
-                    }
-                    provenance.explorerUrl?.takeIf { it.isNotBlank() }?.let { explorerUrl ->
-                        val context = LocalContext.current
-                        OutlinedButton(
-                            onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(explorerUrl))) },
-                            shape = MaterialTheme.shapes.extraSmall,
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = Color(0xFF6EE7B7),
-                                containerColor = Color.Transparent,
-                            ),
-                            border = BorderStroke(1.dp, Color(0xFF3D5B73)),
-                        ) {
-                            Text(stringResource(R.string.plant_view_on_iota))
-                            Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                        }
-                    }
-                    Text(
-                        text = if (provenance.objectId.isNullOrBlank()) {
-                            stringResource(R.string.plant_anchor_confirm_network, chainNetworkLabel(provenance.network))
-                        } else {
-                            stringResource(R.string.plant_anchor_proof_note)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF8FB2CB),
-                    )
-                } else {
-                    Text(stringResource(R.string.plant_not_anchored), style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        stringResource(R.string.plant_anchor_absent_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF8FB2CB),
-                    )
-                }
-            }
+            EvidenceLedgerSection(
+                groups = evidence,
+                error = evidenceError,
+                loaded = evidenceLoaded,
+            )
+        }
+
+        item {
+            AnchorStateCard(
+                surface = anchor,
+                working = anchorWorking,
+                notice = anchorNotice,
+                onRefresh = onRefreshAnchor,
+                onRetry = onRetryAnchor,
+            )
+        }
+
+        item {
+            VerificationRequestSection(
+                canManage = canManage,
+                verifierId = verifierId,
+                errors = assignErrors,
+                working = assigning,
+                message = assignMessage,
+                requestedStatus = assignedStatus,
+                onVerifierIdChange = onVerifierIdChange,
+                onSubmit = onSubmitVerification,
+            )
         }
 
         item {
@@ -594,6 +595,408 @@ private fun ActivityDetailContent(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * The ledger's own answer about this activity.
+ *
+ * Nothing here comes from this handset: the verdict word only ever comes from the status call's
+ * `readback`, the network and adapter it came from are always printed, and while the read is still
+ * in flight the card names no chain state at all. An object id on a row is bookkeeping, so an
+ * explorer link appears only when the readback agreed the ledger holds the commitment.
+ */
+@Composable
+private fun AnchorStateCard(
+    surface: AnchorSurface?,
+    working: Boolean,
+    notice: UiText?,
+    onRefresh: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    val context = LocalContext.current
+    NavyLedgerCard {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Default.Link, contentDescription = null, tint = Color(0xFF6EE7B7), modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.plant_anchor_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        }
+        when (surface) {
+            null, AnchorSurface.Loading -> {
+                Text(
+                    stringResource(R.string.plant_anchor_loading),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFFDFF2FB),
+                )
+                Text(
+                    stringResource(R.string.plant_anchor_unavailable_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF8FB2CB),
+                )
+            }
+            AnchorSurface.NoClaim -> {
+                Text(
+                    stringResource(R.string.plant_anchor_no_claim),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF8FB2CB),
+                )
+                Text(
+                    stringResource(R.string.plant_anchor_no_claim_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF8FB2CB),
+                )
+            }
+            is AnchorSurface.Unavailable -> {
+                Text(
+                    stringResource(R.string.plant_anchor_unavailable),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFCA5A5),
+                )
+                Text(
+                    surface.text.resolve(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFFCA5A5),
+                )
+                Text(
+                    stringResource(R.string.plant_anchor_unavailable_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF8FB2CB),
+                )
+            }
+            is AnchorSurface.Read -> {
+                val readout = surface.readout
+                val verdictColor = anchorVerdictColor(readout.verdict)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Box(Modifier.size(9.dp).background(verdictColor, CircleShape))
+                    Text(
+                        stringResource(anchorVerdictLabelRes(readout.verdict)),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = verdictColor,
+                    )
+                }
+                ProofField(stringResource(R.string.plant_label_ledger), chainNetworkLabel(readout.network))
+                ProofField(
+                    stringResource(R.string.plant_anchor_label_adapter),
+                    when (readout.mode?.trim()?.lowercase(Locale.ROOT)) {
+                        "iota" -> stringResource(R.string.plant_anchor_mode_iota)
+                        "sandbox" -> stringResource(R.string.plant_anchor_mode_sandbox)
+                        null, "" -> stringResource(R.string.plant_anchor_value_dash)
+                        else -> readout.mode?.trim().orEmpty()
+                    },
+                )
+                ProofField(
+                    stringResource(R.string.plant_anchor_label_record),
+                    readout.rowStatus.ifBlank { stringResource(R.string.plant_anchor_value_dash) },
+                )
+                ProofField(
+                    stringResource(R.string.plant_label_object),
+                    readout.objectId?.let { shortHash(it) } ?: stringResource(R.string.plant_value_not_issued),
+                    monospace = readout.objectId != null,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(R.string.plant_label_content_commitment), style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        readout.commitment ?: stringResource(R.string.plant_value_not_recorded_title),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = if (readout.commitment != null) Color(0xFFB9D6E8) else Color(0xFF8FB2CB),
+                    )
+                }
+                ProofField(
+                    stringResource(R.string.plant_anchor_label_attempts),
+                    String.format(Locale.US, "%d", readout.attempts),
+                )
+                readout.confirmedAt?.let {
+                    ProofField(
+                        stringResource(R.string.plant_anchor_label_confirmed),
+                        formatInstant(it, stringResource(R.string.plant_anchor_value_dash)),
+                    )
+                }
+                readout.lastError?.let {
+                    ProofField(stringResource(R.string.plant_anchor_label_last_error), it)
+                }
+                anchorRevocationLabelRes(readout.revocation)?.let {
+                    ProofField(stringResource(R.string.plant_anchor_label_revocation), stringResource(it))
+                }
+                Text(
+                    stringResource(anchorVerdictNoteRes(readout.verdict)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF8FB2CB),
+                )
+                notice?.let {
+                    Text(
+                        it.resolve(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFFCD34D),
+                    )
+                }
+                if (readout.offerExplorer) {
+                    OutlinedButton(
+                        onClick = { readout.explorerUrl?.let { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } },
+                        shape = MaterialTheme.shapes.extraSmall,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = Color(0xFF6EE7B7),
+                            containerColor = Color.Transparent,
+                        ),
+                        border = BorderStroke(1.dp, Color(0xFF3D5B73)),
+                    ) {
+                        Text(stringResource(R.string.plant_view_on_iota))
+                        Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onRefresh,
+                        enabled = !working,
+                        shape = MaterialTheme.shapes.extraSmall,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = Color(0xFFDFF2FB),
+                            containerColor = Color.Transparent,
+                        ),
+                        border = BorderStroke(1.dp, Color(0xFF3D5B73)),
+                    ) {
+                        Text(stringResource(if (working) R.string.plant_anchor_working else R.string.plant_anchor_check))
+                    }
+                    if (readout.canRetry) {
+                        OutlinedButton(
+                            onClick = onRetry,
+                            enabled = !working,
+                            shape = MaterialTheme.shapes.extraSmall,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = Color(0xFF6EE7B7),
+                                containerColor = Color.Transparent,
+                            ),
+                            border = BorderStroke(1.dp, Color(0xFF3D5B73)),
+                        ) {
+                            Text(stringResource(R.string.ver_action_retry_anchor))
+                        }
+                    }
+                }
+                if (readout.canRetry) {
+                    Text(
+                        stringResource(R.string.plant_anchor_retry_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF8FB2CB),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun anchorVerdictColor(verdict: AnchorVerdict): Color = when (verdict) {
+    AnchorVerdict.CONFIRMED -> Color(0xFF6EE7B7)
+    AnchorVerdict.PENDING, AnchorVerdict.SANDBOX_ONLY -> Color(0xFFFCD34D)
+    AnchorVerdict.FAILED -> Color(0xFFFCA5A5)
+    AnchorVerdict.NOT_ANCHORED, AnchorVerdict.UNVERIFIED -> Color(0xFF8FB2CB)
+}
+
+/** How many rows of one evidence group the report lists before it counts the rest. */
+private const val EVIDENCE_GROUP_ROWS = 6
+
+/**
+ * The server's published evidence and this handset's unpublished queue, as two named groups.
+ *
+ * They are never merged: a server row has been stored and hash-checked, a queued row is only as
+ * durable as the phone holding it. A queued row whose hash the server already publishes stays under
+ * the handset with that stated, because the local record has not caught up with the upload.
+ */
+@Composable
+private fun EvidenceLedgerSection(
+    groups: ActivityEvidenceGroups,
+    error: UiText?,
+    loaded: Boolean,
+) {
+    val serverRows = groups.server.take(EVIDENCE_GROUP_ROWS)
+    val queuedRows = groups.queued.take(EVIDENCE_GROUP_ROWS)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        GroupHeading(stringResource(R.string.plant_evidence_title))
+        error?.let {
+            Text(it.resolve(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        GroupSheet {
+            SheetDefRow(
+                stringResource(R.string.plant_evidence_server_title),
+                stringResource(R.string.plant_evidence_server_count, groups.serverCount),
+                divider = false,
+            )
+            serverRows.forEach { row ->
+                SheetDefRow(
+                    row.kind.ifBlank { stringResource(R.string.plant_word_item) },
+                    listOfNotNull(
+                        shortHash(row.sha256).takeIf { row.sha256.isNotBlank() },
+                        formatBytes(row.sizeBytes).takeIf { row.sizeBytes > 0 },
+                        row.mediaType.takeIf { it.isNotBlank() },
+                    ).joinToString(" · ").ifBlank { stringResource(R.string.plant_value_dash) },
+                    monospace = true,
+                    muted = row.sha256.isBlank(),
+                    valueColor = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    stringResource(R.string.plant_evidence_label_captured) + " · " +
+                        formatInstant(row.capturedAt ?: row.createdAt, stringResource(R.string.plant_value_dash)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 14.dp, bottom = 10.dp),
+                )
+            }
+            if (groups.serverCount > serverRows.size) {
+                SheetDefRow(
+                    stringResource(R.string.plant_evidence_unlisted, groups.serverCount - serverRows.size),
+                    stringResource(R.string.plant_word_none),
+                    muted = true,
+                    valueColor = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            if (groups.serverCount == 0) {
+                EvidenceGroupNote(
+                    stringResource(
+                        if (loaded) R.string.plant_evidence_server_empty else R.string.plant_anchor_loading,
+                    ),
+                )
+            }
+        }
+        Text(
+            stringResource(R.string.plant_evidence_server_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        GroupSheet {
+            SheetDefRow(
+                stringResource(R.string.plant_evidence_local_title),
+                stringResource(R.string.plant_evidence_local_count, groups.notYetUploadedCount),
+                divider = false,
+            )
+            queuedRows.forEachIndexed { index, row ->
+                SheetDefRow(
+                    stringResource(
+                        R.string.plant_evidence_row,
+                        index + 1,
+                        row.kind.ifBlank { stringResource(R.string.plant_word_item) },
+                    ),
+                    queuedUploadLabel(row.uploadState),
+                    valueColor = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    listOfNotNull(
+                        shortHash(row.sha256).takeIf { row.sha256.isNotBlank() },
+                        formatBytes(row.sizeBytes).takeIf { row.sizeBytes > 0 },
+                        row.mimeType.takeIf { it.isNotBlank() },
+                    ).joinToString(" · ").ifBlank { stringResource(R.string.plant_value_dash) } +
+                        if (row.isAlreadyOnServer(groups.serverHashes)) {
+                            " · " + stringResource(R.string.plant_evidence_already_on_server)
+                        } else {
+                            ""
+                        },
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 14.dp, bottom = 10.dp),
+                )
+            }
+            if (groups.queuedCount > queuedRows.size) {
+                SheetDefRow(
+                    stringResource(R.string.plant_evidence_unlisted, groups.queuedCount - queuedRows.size),
+                    stringResource(R.string.plant_word_none),
+                    muted = true,
+                    valueColor = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            if (groups.queuedCount == 0) {
+                EvidenceGroupNote(stringResource(R.string.plant_evidence_local_empty))
+            }
+        }
+        Text(
+            stringResource(R.string.plant_evidence_local_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun EvidenceGroupNote(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+    )
+}
+
+@Composable
+private fun queuedUploadLabel(state: String): String = when (state.uppercase(Locale.ROOT)) {
+    "UPLOADING" -> stringResource(R.string.plant_evidence_state_uploading)
+    "FAILED" -> stringResource(R.string.plant_evidence_state_failed)
+    "UPLOADED" -> stringResource(R.string.plant_evidence_state_uploaded)
+    else -> stringResource(R.string.plant_evidence_state_pending)
+}
+
+/**
+ * Asks the server to hand this activity to an independent verifier. Offered only when the detail
+ * payload said this account manages the project, which is the same rule the backend applies, and it
+ * states plainly that this request does not move the activity's own status.
+ */
+@Composable
+private fun VerificationRequestSection(
+    canManage: Boolean,
+    verifierId: String,
+    errors: Map<String, UiText>,
+    working: Boolean,
+    message: UiText?,
+    requestedStatus: String?,
+    onVerifierIdChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        GroupHeading(stringResource(R.string.assign_title))
+        if (!canManage) {
+            Text(
+                stringResource(R.string.assign_not_manager),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            return
+        }
+        Text(
+            stringResource(R.string.assign_note_effect),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedTextField(
+            value = verifierId,
+            onValueChange = onVerifierIdChange,
+            label = { Text(stringResource(R.string.assign_verifier_label)) },
+            supportingText = { Text(stringResource(R.string.assign_verifier_hint)) },
+            isError = errors.containsKey("verifierId"),
+            singleLine = true,
+            enabled = !working,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        errors["verifierId"]?.let {
+            Text(it.resolve(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        Button(
+            onClick = onSubmit,
+            enabled = !working,
+            shape = MaterialTheme.shapes.extraSmall,
+        ) {
+            Text(stringResource(if (working) R.string.assign_action_working else R.string.assign_action))
+        }
+        message?.let {
+            Text(
+                it.resolve(),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (requestedStatus != null) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.error
+                },
+            )
         }
     }
 }
@@ -842,13 +1245,6 @@ private fun f5(value: Double): String = String.format(Locale.US, "%.5f", value)
 private fun Modifier.hairlineStart(color: Color): Modifier = drawBehind {
     val stroke = 2.dp.toPx()
     drawLine(color, Offset(stroke / 2f, 0f), Offset(stroke / 2f, size.height), stroke)
-}
-
-private fun statusColor(status: String): Color = when (status.lowercase()) {
-    "anchored" -> Color(0xFF6EE7B7)
-    "pending" -> Color(0xFFFCD34D)
-    "failed" -> Color(0xFFFCA5A5)
-    else -> Color.Unspecified
 }
 
 private fun isPhoto(kind: String, mediaType: String): Boolean =

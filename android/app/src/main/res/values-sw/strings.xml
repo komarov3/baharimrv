@@ -671,6 +671,42 @@
     <string name="plant_anchor_proof_note">Uthibitisho huthibitisha rekodi hii ilikuwepo kwa hashi hii. Si uthibitisho huru wa idadi.</string>
     <string name="plant_anchor_confirm_testnet">Muamala wa uthibitisho utathibitishwa kwenye IOTA testnet ndani ya sekunde chache. Hakuna kiungo cha kivinjari hutolewa hadi kiwepo.</string>
     <string name="plant_anchor_confirm_network">Muamala wa uthibitisho utathibitishwa kwenye %1$s ndani ya sekunde chache. Hakuna kiungo cha kivinjari hutolewa hadi kiwepo.</string>
+    <!-- Kusoma tena mnyororo (GET /api/v1/anchors/{eventId}/status). Neno la hukumu ni `readback` ya
+         seva yenyewe, si rekodi ya kifaa hiki: anchor_verdict_confirmed pekee ndiyo inayodai kuwa kwenye
+         kumbukumbu, na kila maelezo hutaja mtandao jibu lililotoka. -->
+    <string name="anchor_verdict_confirmed">Imethibitishwa kwenye kumbukumbu</string>
+    <string name="anchor_verdict_not_anchored">Haijathibitishwa</string>
+    <string name="anchor_verdict_pending">Uthibitisho umewekwa kwenye foleni</string>
+    <string name="anchor_verdict_failed">Jaribio la uthibitisho lilishindikana</string>
+    <string name="anchor_verdict_sandbox">Hakuna kumbukumbu ya wazi ya kusoma</string>
+    <string name="anchor_verdict_unverified">Hali ya kumbukumbu haijathibitishwa</string>
+    <string name="anchor_note_confirmed">Seva ilisoma kitambulisho hiki tena kutoka kumbukumbu iliyotajwa hapo juu. Kinathibitisha kuwa dai lilikuwepo kwa hashi hii, si kuwa idadi zimekaguliwa kwa huru.</string>
+    <string name="anchor_note_not_anchored">Hakuna kitu cha uthibitisho kilichochapishwa kwa dai hili, kwa hivyo hakuna kinachothibitishwa na kumbukumbu.</string>
+    <string name="anchor_note_pending">Mfanyakazi wa uthibitisho hajamaliza dai hili. Umewekwa kwenye foleni; kumbukumbu haijulishwa bado.</string>
+    <string name="anchor_note_failed">Jaribio la mwisho halikuweza kusomwa tena kutoka kumbukumbu iliyotajwa hapo juu. Kujaribu tena huchapisha kitambulisho hiki tena.</string>
+    <string name="anchor_note_sandbox">Seva hii hutumia kibadilishaji cha majaribio, kwa hivyo hakuna kumbukumbu ya wazi yenye dai hili. Hakuna kiungo cha kivinjari hutolewa.</string>
+    <string name="anchor_note_unverified">Seva haikuweza kusema kumbukumbu ina nini kwa dai hili, kwa hivyo huonyeshwa kama isiyothibitishwa badala ya kudhaniwa.</string>
+    <string name="anchor_revocation_published">Imerudishwa, na kumbukumbu imetajwa</string>
+    <string name="anchor_revocation_unpublished">Imerudishwa hapa, lakini kumbukumbu haijuelishwa</string>
+    <string name="plant_anchor_label_record">Rekodi ya mfumo</string>
+    <string name="plant_anchor_label_adapter">Kibadilishaji cha mnyororo</string>
+    <string name="plant_anchor_mode_iota">Kibadilishaji hai cha mnyororo</string>
+    <string name="plant_anchor_mode_sandbox">Kibadilishaji cha majaribio — hakuna kumbukumbu ya wazi</string>
+    <string name="plant_anchor_label_attempts">Majaribio ya kuweka kwenye kumbukumbu</string>
+    <string name="plant_anchor_label_last_error">Kosa la mwisho</string>
+    <string name="plant_anchor_label_confirmed">Imethibitishwa</string>
+    <string name="plant_anchor_label_revocation">Kudurgu</string>
+    <string name="plant_anchor_value_dash">—</string>
+    <string name="plant_anchor_loading">Inasoma kumbukumbu…</string>
+    <string name="plant_anchor_working">Inakagua…</string>
+    <string name="plant_anchor_unavailable">Hali ya kumbukumbu haikuweza kusomwa</string>
+    <string name="plant_anchor_unavailable_note">Hakuna kitu kwenye ripoti hiki kinachonyeshwa kama kimethibitishwa na kumbukumbu wakati hali haijulikani.</string>
+    <string name="plant_anchor_no_claim">Shughuli hii haina dai lililochapishwa la kuthibitisha</string>
+    <string name="plant_anchor_no_claim_note">Hakuna kilichotumwa kwenye kumbukumbu kwa shughuli hii, kwa hivyo hakuna hali ya uthibitisho ya kusoma.</string>
+    <string name="plant_anchor_check">Angalia hali ya kumbukumbu</string>
+    <string name="plant_anchor_retry_note">Kujaribu tena huomba seva ichapishie dai hili tena. Hakithibitishi chochote kwa chenyewe.</string>
+    <string name="plant_anchor_retry_sent">Jaribio jipya likubalike: %1$s kwenye %2$s. Inasoma kumbukumbu tena.</string>
+    <string name="plant_anchor_reloaded">Hali ya kumbukumbu imefumua.</string>
     <string name="plant_view_on_iota">Tazama kwenye IOTA</string>
     <string name="plant_btn_uploading_photos">Inapakiwa picha %1$d kati ya %2$d</string>
     <string name="plant_btn_upload_remaining">Pakia picha zilizobaki</string>
@@ -782,6 +818,40 @@
     <string name="plant_opt_notes">Maelezo ya ziada</string>
     <string name="plant_not_anchored">Bado haijathibitishwa kwenye mnyororo</string>
     <string name="plant_anchor_absent_note">Hakuna uthibitisho wa shughuli hii bado, kwa hivyo hakuna kitu kwenye ripoti hiki kilichothibitishwa na mnyororo.</string>
+    <!-- Ushahidi wa shughuli moja. Makundi mawili hayounganishwi: safu ya seva ipo kwenye seva na
+         hashi yake ikaguliwa huko, safu ya simu ipo kwenye kifaa hiki tu na hupotea na kifaa. -->
+    <string name="plant_evidence_title">Ushahidi</string>
+    <string name="plant_evidence_server_title">Kwenye seva</string>
+    <string name="plant_evidence_server_count">Yamechapishwa %1$d</string>
+    <string name="plant_evidence_server_note">Yamehifadhiwa kwenye seva na yakalinganishwa na hashi kila faili iliyopakiwa nayo.</string>
+    <string name="plant_evidence_server_empty">Hakuna ushahidi uliofika kwenye seva kwa shughuli hii.</string>
+    <string name="plant_evidence_local_title">Zinangoja kwenye simu hii</string>
+    <string name="plant_evidence_local_count">Hazijapakiwa %1$d</string>
+    <string name="plant_evidence_local_note">Zilianaswa kwenye kifaa hiki na bado zinasubiri usawazishaji. Hazipo kwenye seva bado na hupotea simu hii ikipotea.</string>
+    <string name="plant_evidence_local_empty">Hakuna kilicho kwenye kifaa hiki kinachosubiri kupakiwa kwa shughuli hii.</string>
+    <string name="plant_evidence_state_pending">Inasubiri kupakiwa</string>
+    <string name="plant_evidence_state_uploading">Inapakiwa</string>
+    <string name="plant_evidence_state_failed">Upakiaji ulishindikana</string>
+    <string name="plant_evidence_state_uploaded">Imepakia</string>
+    <string name="plant_evidence_already_on_server">Seva tayari ina faili hili</string>
+    <string name="plant_evidence_unlisted">Zingine %1$d hazioneshwi</string>
+    <string name="plant_evidence_load_failed">Orodha ya ushahidi wa seva haikuweza kusomwa.</string>
+    <string name="plant_evidence_label_captured">Ilianaswa</string>
+    <string name="plant_evidence_label_hash">SHA-256</string>
+    <string name="plant_evidence_label_size">Ukubwa</string>
+    <!-- Kupa shughuli iliyokamilika kwa mkaguzi huru. Seva inakataa mkaguzi ambaye si hai, si
+         mkaguzi huru, au yeye mwenyewe; hakuna linaloamuliwa hapa kwenye simu. -->
+    <string name="assign_title">Ukaguzi wa huru</string>
+    <string name="assign_action">Omba ukaguzi</string>
+    <string name="assign_action_working">Inatumwa kwa mkaguzi…</string>
+    <string name="assign_verifier_label">Kitambulisho cha akaunti ya mkaguzi</string>
+    <string name="assign_verifier_hint">Kitambulisho chake mwenyewe cha akaunti. Programu hii haiweza kuorodhesha wakaguzi kwa ajili yako: seva huorodhesha wakaguzi kwa wasimamizi pekee.</string>
+    <string name="assign_err_verifier_required">Weka kitambulisho cha akaunti ya mkaguzi.</string>
+    <string name="assign_err_verifier_uuid">Kitambulisho cha akaunti ya mkaguzi ni cha herufi 36 kama 6f1c2a34-8b7d-4e10-9a6c-2f5b1d0c7e88.</string>
+    <string name="assign_note_effect">Shughuli hubaki hali yake ya sasa. Uamuzi wa mkaguzi — si ombi hili — ndio unaoiweka kama iliyokaguliwa.</string>
+    <string name="assign_done">Ukaguzi umeombwa. Mkaguzi ataiona shughuli hii kwenye foleni yake.</string>
+    <string name="assign_existing_open">Shughuli hii tayari ina ombi wazi na mkaguzi huyu; seva ililihifadhi badala ya kufungua lingine.</string>
+    <string name="assign_not_manager">Meneja wa mradi pekee ndiye anayeweza kuomba ukaguzi kwa shughuli hii.</string>
     <string name="plant_title_technical">Maelezo ya kiufundi</string>
     <string name="plant_sub_technical">Vitambulisho, mbinu, asili ya rekodi</string>
     <string name="plant_label_selected">Iliyochaguliwa</string>
@@ -845,6 +915,23 @@
     <string name="cred_loading_listings">Inapakia matangazo ya mradi…</string>
     <string name="cred_empty_listings_title">Hakuna matangazo</string>
     <string name="cred_empty_listings_detail">Hakuna tangazo la soko lililoundwa kwa makundi ya mradi huu bado.</string>
+    <!-- Kubadilisha tangazo ambacho mradi unamiliki. Tu nyanza zilizobadilishwa hutumwa; seva hupuuza
+         zilizo wazi na hukataa mabadiliko yasiyo na chochote. -->
+    <string name="cred_listing_edit_action">Badilisha bei au hali</string>
+    <string name="cred_listing_edit_title">Hariri tangazo</string>
+    <string name="cred_listing_edit_sub">Hubadilisha bei, sarafi, aina ya bidhaa au hali ya tangazo hili</string>
+    <string name="cred_listing_edit_note">Ni nyanza ulizobadilisha pekee hutumwa. Seva hupima tena nakala yake yenyewe na hukataa bei isiyokuwa chanya, aina ya bidhaa isiyoijua, au hali nje ya draft, active, paused na delisted.</string>
+    <string name="cred_listing_edit_status_label">Hali ya tangazo</string>
+    <string name="cred_listing_status_draft">draft</string>
+    <string name="cred_listing_status_active">active</string>
+    <string name="cred_listing_status_paused">paused</string>
+    <string name="cred_listing_status_delisted">delisted</string>
+    <string name="cred_err_listing_edit_status">Hali lazima iwe draft, active, paused au delisted.</string>
+    <string name="cred_err_listing_edit_nothing">Hakuna kilichobadilika — hakuna kitu cha kutuma.</string>
+    <string name="cred_msg_listing_edit_saved">Tangazo limeboreshwa: %1$s.</string>
+    <string name="cred_msg_listing_edit_fields">Umetuma %1$s · seva imerudisha %2$s.</string>
+    <string name="cred_listing_edit_working">Inahifadhi…</string>
+    <string name="cred_listing_edit_sold_out">Kuilifungua hukataliwa wakati kundi halina kitu kisichouzwa.</string>
     <string name="cred_action_register_label">Sajili kundi / weka kredhi sokoni</string>
     <string name="cred_detail_register">Sajili kundi na kwa hiari unda tangazo la rasimu au lililochapishwa</string>
     <string name="cred_detail_role_needed">Inahitaji akaunti ya meneja wa mradi au msimamizi wa jukwaa</string>
@@ -1350,6 +1437,16 @@
     <string name="wallet_kv_held">Zinazoshikiliwa / zilizovutwa (%1$s)</string>
     <string name="wallet_kv_available">Zinazopatikana (%1$s)</string>
     <string name="wallet_destination_title">Endapo pa malipo</string>
+    <!-- Namba ambayo seva inayoakaunti hii, ikiwa imesomwa kwa GET /api/v1/payouts/account. Si ya
+         milele: kufunga akaunti hufuta namba hii, kwa hivyo husomwa upya na inaweza kurudi tupu. -->
+    <string name="wallet_payout_saved_title">Namba ya malipo iliyohifadhiwa</string>
+    <string name="wallet_payout_saved_note">Imesomwa kutoka kwa seva, si kutoka kifaa hiki. Kufunga akaunti hufuta namba hii, kwa hivyo akaunti mpya lazima ihifadhi namba upya.</string>
+    <string name="wallet_payout_saved_none">Hakuna namba ya M-Pesa iliyohifadhiwa kwenye akaunti hii.</string>
+    <string name="wallet_payout_saved_mpesa">M-Pesa: %1$s</string>
+    <string name="wallet_payout_saved_loading">Inasoma namba iliyohifadhiwa…</string>
+    <string name="wallet_payout_saved_failed">Namba ya malipo iliyohifadhiwa haikuweza kusomwa.</string>
+    <string name="wallet_payout_saved_refresh">Iosome tena</string>
+    <string name="wallet_payout_stripe_state">Stripe: %1$s</string>
     <string name="wallet_field_mpesa_phone">Simu ya malipo ya M-Pesa (2547… / 0712…)</string>
     <string name="wallet_action_save_phone">Hifadhi simu ya M-Pesa</string>
     <string name="wallet_kv_stripe_account">Akaunti ya Stripe Connect</string>
@@ -1559,6 +1656,8 @@
     <string name="repo_err_rationale_required">Msingi ulioandikwa unahitajika kwa kila uamuzi</string>
     <string name="repo_err_methodology_version_required">Toleo la mbinu linahitajika</string>
     <string name="repo_err_activity_id_required">Kitambulisho cha shughuli kinahitajika</string>
+    <string name="repo_err_anchor_event_id_required">Hakuna kitambulisho cha tukio la asili cha kuuliza kumbukumbu</string>
+    <string name="repo_err_listing_id_required">Kitambulisho cha tangazo kinahitajika</string>
     <string name="repo_err_dispute_reason_required">Eleza unachopinga kabla ya kupinga</string>
     <string name="repo_err_select_listing">Chagua orodha kwanza</string>
     <string name="repo_err_project_id_required">Kitambulisho cha mradi kinahitajika</string>

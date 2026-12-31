@@ -689,6 +689,42 @@
     <string name="plant_anchor_proof_note">The anchor proves this record existed at this hash. It is not an independent verification of the counts.</string>
     <string name="plant_anchor_confirm_testnet">The anchor transaction will confirm on IOTA testnet within a few seconds. No explorer link is offered until one exists.</string>
     <string name="plant_anchor_confirm_network">The anchor transaction will confirm on %1$s within a few seconds. No explorer link is offered until one exists.</string>
+    <!-- Anchor readback (GET /api/v1/anchors/{eventId}/status). The verdict word is the server's own
+         `readback`, never this device's bookkeeping: only anchor_verdict_confirmed may claim a ledger,
+         and every note names the network the answer came from. -->
+    <string name="anchor_verdict_confirmed">Confirmed on the ledger</string>
+    <string name="anchor_verdict_not_anchored">Not anchored</string>
+    <string name="anchor_verdict_pending">Anchor queued</string>
+    <string name="anchor_verdict_failed">Anchor attempt failed</string>
+    <string name="anchor_verdict_sandbox">No public ledger to read</string>
+    <string name="anchor_verdict_unverified">Ledger state unconfirmed</string>
+    <string name="anchor_note_confirmed">The server read this commitment back from the ledger named above. It confirms the claim existed at this hash, not that its counts were verified.</string>
+    <string name="anchor_note_not_anchored">No anchor object has been published for this claim, so nothing about it is chain-confirmed.</string>
+    <string name="anchor_note_pending">The anchor worker has not finished with this claim. The row is queued; the ledger has not been asked.</string>
+    <string name="anchor_note_failed">The last attempt could not be read back from the ledger named above. Retrying publishes the same commitment again.</string>
+    <string name="anchor_note_sandbox">This server uses a sandbox chain adapter, so there is no public ledger that holds this claim. No explorer link is offered.</string>
+    <string name="anchor_note_unverified">The server could not state what the ledger holds for this claim, so it is shown as unconfirmed rather than assumed.</string>
+    <string name="anchor_revocation_published">Withdrawn, and recorded on the ledger</string>
+    <string name="anchor_revocation_unpublished">Withdrawn here, but the ledger was not told</string>
+    <string name="plant_anchor_label_record">Platform record</string>
+    <string name="plant_anchor_label_adapter">Chain adapter</string>
+    <string name="plant_anchor_mode_iota">Live chain adapter</string>
+    <string name="plant_anchor_mode_sandbox">Sandbox adapter — no public ledger</string>
+    <string name="plant_anchor_label_attempts">Anchor attempts</string>
+    <string name="plant_anchor_label_last_error">Last error</string>
+    <string name="plant_anchor_label_confirmed">Confirmed</string>
+    <string name="plant_anchor_label_revocation">Withdrawal</string>
+    <string name="plant_anchor_value_dash">—</string>
+    <string name="plant_anchor_loading">Reading the ledger…</string>
+    <string name="plant_anchor_working">Checking…</string>
+    <string name="plant_anchor_unavailable">Ledger state could not be read</string>
+    <string name="plant_anchor_unavailable_note">Nothing on this report is presented as chain-confirmed while the ledger state is unknown.</string>
+    <string name="plant_anchor_no_claim">This activity has no published claim to anchor</string>
+    <string name="plant_anchor_no_claim_note">Nothing has been submitted to the ledger for this activity, so there is no anchor state to read.</string>
+    <string name="plant_anchor_check">Check ledger state</string>
+    <string name="plant_anchor_retry_note">Retrying asks the server to publish this claim again. It does not confirm anything by itself.</string>
+    <string name="plant_anchor_retry_sent">Anchor retry accepted: %1$s on %2$s. Reading the ledger again.</string>
+    <string name="plant_anchor_reloaded">Ledger state refreshed.</string>
     <string name="plant_view_on_iota">View on IOTA</string>
     <string name="plant_btn_uploading_photos">Uploading %1$d of %2$d photos</string>
     <string name="plant_btn_upload_remaining">Upload remaining photos</string>
@@ -800,6 +836,40 @@
     <string name="plant_opt_notes">Additional notes</string>
     <string name="plant_not_anchored">Not yet anchored on-chain</string>
     <string name="plant_anchor_absent_note">No anchor exists for this activity yet, so nothing on this report is chain-verified.</string>
+    <!-- Evidence on one activity. The two groups are never merged: a server row is published and
+         hash-checked there, a handset row is still only on this device and is lost with it. -->
+    <string name="plant_evidence_title">Evidence</string>
+    <string name="plant_evidence_server_title">On the server</string>
+    <string name="plant_evidence_server_count">%1$d published</string>
+    <string name="plant_evidence_server_note">Stored on the server and checked against the hash each file was uploaded with.</string>
+    <string name="plant_evidence_server_empty">No evidence has reached the server for this activity.</string>
+    <string name="plant_evidence_local_title">Queued on this handset</string>
+    <string name="plant_evidence_local_count">%1$d not yet uploaded</string>
+    <string name="plant_evidence_local_note">Captured on this device and still waiting for a sync. They are not on the server yet and are lost if this handset is lost.</string>
+    <string name="plant_evidence_local_empty">Nothing from this handset is waiting to upload for this activity.</string>
+    <string name="plant_evidence_state_pending">Waiting to upload</string>
+    <string name="plant_evidence_state_uploading">Uploading</string>
+    <string name="plant_evidence_state_failed">Upload failed</string>
+    <string name="plant_evidence_state_uploaded">Uploaded</string>
+    <string name="plant_evidence_already_on_server">The server already holds this file</string>
+    <string name="plant_evidence_unlisted">%1$d more not shown</string>
+    <string name="plant_evidence_load_failed">The server\'s evidence list could not be read.</string>
+    <string name="plant_evidence_label_captured">Captured</string>
+    <string name="plant_evidence_label_hash">SHA-256</string>
+    <string name="plant_evidence_label_size">Size</string>
+    <!-- Handing a completed activity to an independent verifier. The server refuses a verifier who is
+         not active, is not an independent verifier, or is the caller; nothing here decides that. -->
+    <string name="assign_title">Independent verification</string>
+    <string name="assign_action">Request verification</string>
+    <string name="assign_action_working">Sending to the verifier…</string>
+    <string name="assign_verifier_label">Verifier account ID</string>
+    <string name="assign_verifier_hint">The verifier\'s own account ID. This app cannot list verifiers for you: the server exposes a verifier directory to administrators only.</string>
+    <string name="assign_err_verifier_required">Enter the verifier\'s account ID.</string>
+    <string name="assign_err_verifier_uuid">A verifier account ID is a 36-character ID such as 6f1c2a34-8b7d-4e10-9a6c-2f5b1d0c7e88.</string>
+    <string name="assign_note_effect">The activity keeps the status it has now. The verifier\'s decision — not this request — is what marks it verified.</string>
+    <string name="assign_done">Verification requested. The verifier now sees this activity in their queue.</string>
+    <string name="assign_existing_open">This activity already has an open request with this verifier; the server kept it rather than opening a second one.</string>
+    <string name="assign_not_manager">Only the project manager can request verification for this activity.</string>
     <string name="plant_title_technical">Technical details</string>
     <string name="plant_sub_technical">Identifiers, methodology, record provenance</string>
     <string name="plant_label_selected">Selected</string>
@@ -863,6 +933,23 @@
     <string name="cred_loading_listings">Loading project listings…</string>
     <string name="cred_empty_listings_title">No listings</string>
     <string name="cred_empty_listings_detail">No marketplace listing has been created for this project\'s batches yet.</string>
+    <!-- Editing a listing the project already owns. Only the changed fields are sent; the server
+         ignores a blank one and rejects a patch that changes nothing. -->
+    <string name="cred_listing_edit_action">Edit price or status</string>
+    <string name="cred_listing_edit_title">Edit listing</string>
+    <string name="cred_listing_edit_sub">Changes the price, currency, product type or lifecycle status of this offer</string>
+    <string name="cred_listing_edit_note">Only the fields you changed are sent. The server re-prices its own copy and refuses a price that is not positive, a product type it does not know, or a status outside draft, active, paused and delisted.</string>
+    <string name="cred_listing_edit_status_label">Listing status</string>
+    <string name="cred_listing_status_draft">draft</string>
+    <string name="cred_listing_status_active">active</string>
+    <string name="cred_listing_status_paused">paused</string>
+    <string name="cred_listing_status_delisted">delisted</string>
+    <string name="cred_err_listing_edit_status">Status must be draft, active, paused or delisted.</string>
+    <string name="cred_err_listing_edit_nothing">Nothing changed — there is nothing to send.</string>
+    <string name="cred_msg_listing_edit_saved">Listing updated: %1$s.</string>
+    <string name="cred_msg_listing_edit_fields">Sent %1$s · the server returned %2$s.</string>
+    <string name="cred_listing_edit_working">Saving…</string>
+    <string name="cred_listing_edit_sold_out">Activating is refused while the batch has nothing unsold left.</string>
     <string name="cred_action_register_label">Register batch / list credits</string>
     <string name="cred_detail_register">Register a batch and optionally create a draft or active listing</string>
     <string name="cred_detail_role_needed">Needs a project manager or platform administrator account</string>
@@ -1368,6 +1455,16 @@
     <string name="wallet_kv_held">Held / withdrawn (%1$s)</string>
     <string name="wallet_kv_available">Available (%1$s)</string>
     <string name="wallet_destination_title">Payout destination</string>
+    <!-- The handle the server holds for this account, read back with GET /api/v1/payouts/account. It is
+         not permanent: closing the account clears it, so the row is re-read and can come back empty. -->
+    <string name="wallet_payout_saved_title">Saved payout handle</string>
+    <string name="wallet_payout_saved_note">Read from the server, not from this device. Closing the account clears it, so a new account has to save a handle again.</string>
+    <string name="wallet_payout_saved_none">No M-Pesa number is saved on this account.</string>
+    <string name="wallet_payout_saved_mpesa">M-Pesa: %1$s</string>
+    <string name="wallet_payout_saved_loading">Reading the saved handle…</string>
+    <string name="wallet_payout_saved_failed">The saved payout handle could not be read.</string>
+    <string name="wallet_payout_saved_refresh">Read it again</string>
+    <string name="wallet_payout_stripe_state">Stripe: %1$s</string>
     <string name="wallet_field_mpesa_phone">M-Pesa payout phone (2547… / 0712…)</string>
     <string name="wallet_action_save_phone">Save M-Pesa phone</string>
     <string name="wallet_kv_stripe_account">Stripe Connect account</string>
@@ -1577,6 +1674,8 @@
     <string name="repo_err_rationale_required">A written rationale is required with every decision</string>
     <string name="repo_err_methodology_version_required">The methodology version is required</string>
     <string name="repo_err_activity_id_required">Activity ID is required</string>
+    <string name="repo_err_anchor_event_id_required">There is no provenance event ID to ask the ledger about</string>
+    <string name="repo_err_listing_id_required">Listing ID is required</string>
     <string name="repo_err_dispute_reason_required">State what is contested before disputing</string>
     <string name="repo_err_select_listing">Select a listing first</string>
     <string name="repo_err_project_id_required">Project ID is required</string>
