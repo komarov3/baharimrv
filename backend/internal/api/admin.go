@@ -7,6 +7,7 @@ import (
 	"github.com/baharilink/baharimrv/internal/httpx"
 	"github.com/baharilink/baharimrv/internal/market"
 	"github.com/baharilink/baharimrv/internal/models"
+	"github.com/baharilink/baharimrv/internal/provenance"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -275,11 +276,32 @@ func (r *router) adminPatchAlert(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status": body.Status})
 }
 
+// adminProvenanceRow carries the names an operator scans for and, more importantly, the
+// revocation state: the raw row has a status and a nullable timestamp, which cannot tell
+// an admin whether the ledger was ever told about a retraction.
+type adminProvenanceRow struct {
+	models.ProvenanceEvent
+	ActivityTitle string `json:"activityTitle"`
+	ProjectName   string `json:"projectName"`
+	Revocation    string `json:"revocation"`
+	ExplorerURL   string `json:"explorerUrl,omitempty"`
+}
+
 func (r *router) adminProvenanceEvents(c *gin.Context) {
-	var items []models.ProvenanceEvent
-	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil {
+	var items []adminProvenanceRow
+	// Bounded like the other admin queues: this table grows with every claim version, and
+	// an unbounded fetch turns the console into a memory problem.
+	if err := r.db.Table("provenance_events pe").
+		Select(`pe.*, a.title AS activity_title, p.name AS project_name`).
+		Joins("LEFT JOIN conservation_activities a ON a.id = pe.activity_id").
+		Joins("LEFT JOIN conservation_projects p ON p.id = a.project_id").
+		Order("pe.created_at desc").Limit(500).Scan(&items).Error; err != nil {
 		fail(c, err)
 		return
+	}
+	for i := range items {
+		items[i].Revocation = provenance.RevocationState(items[i].ProvenanceEvent)
+		items[i].ExplorerURL = r.anchors.ExplorerObject(items[i].ProvenanceEvent)
 	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }

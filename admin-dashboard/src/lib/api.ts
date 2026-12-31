@@ -7,13 +7,41 @@ export const API_ROOT = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '') 
 
 function token() { return localStorage.getItem('admin_token'); }
 
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  constructor(message: string, status: number, code: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+// The backend answers every failure with {"error":{"code","message"}}, and the message is
+// written for the operator ("a written resolution is required", "This claim has already been
+// revoked."). Throwing only the status code turns a 422 the admin could act on into a number.
+async function failure(res: Response): Promise<ApiError> {
+  const fallback = `Request failed: ${res.status}`;
+  let body: any;
+  try {
+    body = await res.json();
+  } catch {
+    return new ApiError(fallback, res.status, '');
+  }
+  const detail = body?.error ?? body;
+  const message = typeof detail?.message === 'string' && detail.message.trim() ? detail.message : fallback;
+  const code = typeof detail?.code === 'string' ? detail.code : '';
+  return new ApiError(message, res.status, code);
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json', ...(init?.headers as any) };
   const t = token();
   if (t) headers.Authorization = `Bearer ${t}`;
   if (init?.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
   const res = await fetch(`${API_ROOT}${path}`, { ...init, headers });
-  if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+  if (!res.ok) throw await failure(res);
   return res.json() as Promise<T>;
 }
 
@@ -66,7 +94,25 @@ export const api = {
   getAlerts: () => request<{ items: any[] }>('/admin/alerts'),
   patchAlert: (id: string, status: string, password: string) => request<any>(`/admin/alerts/${id}`, { method: 'PATCH', body: JSON.stringify({ status, password }) } as any),
   getExports: () => request<{ items: any[] }>('/admin/exports'),
-  createExport: (kind: string, password: string) => request<any>('/admin/exports', { method: 'POST', body: JSON.stringify({ kind, password }) } as any),
+  getExportKinds: () => request<{ items: string[] }>('/admin/export-kinds'),
+  downloadExport: async (id: string): Promise<Blob> => {
+    const headers: Record<string, string> = { Accept: 'text/csv' };
+    const t = token();
+    if (t) headers.Authorization = `Bearer ${t}`;
+    const res = await fetch(`${API_ROOT}/admin/exports/${encodeURIComponent(id)}/download`, { headers });
+    if (!res.ok) throw await failure(res);
+    return res.blob();
+  },
+  resolveDispute: (id: string, input: { password: string; outcome: string; resolution: string }) =>
+    request<any>(`/admin/disputes/${encodeURIComponent(id)}/resolve`, { method: 'POST', body: JSON.stringify(input) }),
+  resolveCorrection: (id: string, input: { password: string; outcome: string; resolution: string }) =>
+    request<any>(`/admin/corrections/${encodeURIComponent(id)}/resolve`, { method: 'POST', body: JSON.stringify(input) }),
+  revokeAnchor: (id: string, input: { password: string; reason: string }) =>
+    request<any>(`/admin/anchors/${encodeURIComponent(id)}/revoke`, { method: 'POST', body: JSON.stringify(input) }),
+  // Only projectId, from and to survive into the stored job; the create route drops
+  // anything else, so the console does not offer filters that would silently vanish.
+  createExport: (input: { kind: string; password: string; filters?: Record<string, string> }) =>
+    request<any>('/admin/exports', { method: 'POST', body: JSON.stringify(input) }),
   getEvidence: () => request<{ items: any[] }>('/admin/evidence'),
   getDataQuality: () => request<any>('/admin/data-quality'),
   getIntegrations: () => request<{ modes: Record<string, string>; serverTime: string }>('/admin/integrations'),

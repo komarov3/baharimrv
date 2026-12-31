@@ -1,28 +1,40 @@
+import { RefreshCw } from 'lucide-react';
 import { useApiData } from '../lib/useApiData';
+import { ErrorState, Ledger, LoadingRows } from './AdminTable';
+import { cellText, humanizeColumn } from '../lib/adminActions';
 
+// The fallback view for a collection with no dedicated page: it renders whatever the API
+// returns, with captions and timestamps that an operator can read rather than raw keys and
+// RFC 3339 strings.
 export function ResourceTable({ title, loader }: { title: string; loader: () => Promise<{ items: any[] }> }) {
-  const { data, loading, error } = useApiData(loader);
-  if (loading) return <p>Loading {title.toLowerCase()}...</p>;
-  if (error) return <p className="error">{error}</p>;
+  const { data, loading, error, reload } = useApiData(loader);
+  if (loading) return <LoadingRows label={title} />;
+  if (error) return <ErrorState message={error} onRetry={reload} />;
   const items = data?.items ?? [];
-  const columns = items.length ? Object.keys(items[0]) : [];
+  const columns = items.length ? Object.keys(items[0]).map(humanizeColumn) : [];
   return (
     <section>
-      <h1>{title}</h1>
-      {items.length === 0 ? <p>No records.</p> : (
-        <div className="table-scroll">
-          <table className="ledger-table">
-            <thead><tr>{columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
-            <tbody>
-              {items.map((row, idx) => (
-                <tr key={row.id ?? idx}>
-                  {columns.map((c) => <td key={c}>{String(row[c] ?? '')}</td>)}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="page-header">
+        <div className="page-heading">
+          <div className="page-title-row">
+            <h1>{title}</h1>
+            <span className="count-label">{items.length} record{items.length === 1 ? '' : 's'}</span>
+          </div>
         </div>
-      )}
+        <div className="page-actions">
+          <button type="button" className="button button-secondary button-small" onClick={reload}>
+            <RefreshCw size={14} aria-hidden="true" />
+            Refresh
+          </button>
+        </div>
+      </div>
+      <Ledger
+        columns={columns}
+        items={items}
+        keyOf={(row, idx) => row.id ?? String(idx)}
+        emptyText="No records."
+        cells={(row) => Object.keys(row).map((key) => <span className="hash-value" key={key}>{cellText(row[key])}</span>)}
+      />
     </section>
   );
 }

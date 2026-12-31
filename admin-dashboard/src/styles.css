@@ -220,6 +220,22 @@ button:disabled, input:disabled { cursor: not-allowed; opacity: 0.55; }
 .picker-arrow { align-self: center; color: var(--muted); }
 .row-action { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); color: var(--primary-deep); background: white; font-size: 12px; font-weight: 650; cursor: pointer; }
 .row-action:hover { border-color: var(--primary-deep); background: #f4faf8; }
+/* Expanding row action: the form lives inside the cell it belongs to, so the admin never
+   has to remember which row a confirmation applies to. */
+.row-action-wrap { display: flex; flex-direction: column; gap: 8px; min-width: 232px; }
+.row-action-wrap .notice { margin-bottom: 0; align-items: center; }
+.row-action:disabled { border-style: dashed; color: var(--muted); background: #f4f7f8; cursor: not-allowed; }
+.row-action-form { display: flex; flex-direction: column; padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: #fbfdfd; }
+.row-action-form .field { margin-bottom: 10px; }
+.row-action-form .field:last-of-type { margin-bottom: 0; }
+.row-action-form .field-help { margin-top: 5px; }
+.row-action-form .section-label { margin-bottom: 8px; }
+.row-action-form .form-error { margin: 0 0 8px; }
+.row-action-form .button-row { margin-top: 2px; }
+label .optional { margin-left: 6px; font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; }
+.cell-stack { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cell-stack small { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.cell-note { margin: 4px 0 0; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
 .block-help { display: block; color: var(--muted); font-size: 11px; }
 .sidebar-foot .testnet-label.is-sandbox { color: #f0c675; }
 
