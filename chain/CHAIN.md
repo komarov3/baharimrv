@@ -27,7 +27,12 @@ Eight modules, every one of them in `conservation_chain` (`chain/sources/`, meas
 | `certificates.move` | Soul-bound `ConservationCertificate` for tourist funders |
 
 There is no `identity.move` under `chain/sources/`. The DID entry functions the
-executor calls are `bahari_identity::identity`, a different published package.
+executor calls are `bahari_identity::identity`, a different published package — and the split
+is visible on the ledger, not only in this repo: the live `IdentityRegistry` object's `type` is
+`0x931ed065a3b38921008d7be033d84605b58db10dfb9bb687ed4d3f8fbda8acf9::identity::IdentityRegistry`,
+while the three registries this package created all carry
+`0x43a3977bc31cce20c6921d66cdb6b4e34a202ad43c612c6809036e76800d0853`. The measured counters are
+in `CHAIN_SPEC.md` §13.1.
 
 ## Why not reuse EcoTrack's `plastic_chain`?
 

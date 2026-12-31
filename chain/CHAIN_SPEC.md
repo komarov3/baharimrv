@@ -431,11 +431,53 @@ iota move test --skip-fetch-latest-git-deps
 
 | Step | Status |
 |---|---|
-| Move sources written (7 modules) | ✅ |
-| Tests passing (15/15) | ✅ |
-| Executor service built (`BahariMRV/executor/`) | ✅ |
+| Move sources written (8 modules) | ✅ |
+| Move tests written (15) | ✅ |
+| Move tests passing (15/15) | 🟡 Only on a copy with the `bahari_identity` dev-dependency restored. On this manifest the command exits 1, and no CI job runs it (§12) |
+| Executor service (`BahariMRV/executor/`) | 🟡 Code complete (§7), but unverified here: `typescript` and `tsx` are absent from `executor/node_modules`, so neither `npm run typecheck` nor `npm run build` can run, and there is no Docker for the image. The gitignored `dist/index.js` in the tree predates that gap and proves nothing |
 | BahariMRV chain adapter extended (7 new ops) | ✅ |
-| Jahazi chain wiring (`issueChainCertificatesAsync`) | ✅ |
-| `iota client publish` to testnet | 🟡 Run `bash chain/scripts/deploy-testnet.sh` after `iota client faucet` |
-| Set `IOTA_PACKAGE_ID` + `IOTA_EXECUTOR_URL` in `.env` | 🟡 After deploy |
-| Set `CHAIN_MODE=iota` | 🟡 After deploy |
+| Jahazi chain wiring (`issueChainCertificatesAsync`) | 🟡 Written; not exercised end-to-end against a chain from this repo |
+| `iota client publish` to testnet | ✅ `0x43a3977bc31cce20c6921d66cdb6b4e34a202ad43c612c6809036e76800d0853` — confirmed on the ledger below |
+| Shared registries created | ✅ Three, all at `initial_shared_version 964889573` |
+| AdminCap transferred to the admin wallet | ✅ Held by `0xdd78c8c6…b6f8` |
+| Package + registry ids recorded | 🟡 `executor/.env.example:28-39` matches the ledger. `deploy/.admin-keys` still says `<fill-after-deploy>` for all four ids |
+| `CHAIN_MODE=iota` | 🟡 `backend/internal/config/config.go:113` defaults to `sandbox`, and `:115` refuses to boot a production build that is not `iota` |
+| Any real activity anchored, attested or issued | ❌ Every counter on this package is 0 (§13.1) |
+
+### 13.1 What the ledger says right now
+
+Read from the chain rather than from an example file. Reproduce with:
+
+```bash
+curl -s -X POST https://api.testnet.iota.cafe -H 'Content-Type: application/json' --data '{
+  "jsonrpc": "2.0", "id": 1, "method": "iota_multiGetObjects",
+  "params": {
+    "object_ids": [
+      "0x5e35190fa03c290ad0ebab782d74db42bf77decc8fe3ba8dda894202ac97524b",
+      "0x8007a9471be98d5b8bff3a676f663fb224ab181de04fe3e580149debf3874ac8",
+      "0x9165e1a88c6ee45420491603ffea2ec196df4fb2bb5c92da7545a302a2472a7a",
+      "0xecdb2862cc81bb8068e368c61b7466a81a2ec9ace7f727d0b8b617ff1a666376",
+      "0x392b98d96a089c2c58baf335f69d943346614f81dbfd5a33ecd0eab28d974d8d"
+    ],
+    "options": {"showContent": true, "showOwner": true, "showType": true}
+  }
+}'
+```
+
+Result at 2026-12-31T20:40Z (chain-id `2304aa97` per `chain/Move.lock:31`):
+
+| Object | Package | Counters |
+|---|---|---|
+| `AnchorRegistry` `0x5e35190f…524b` | `0x43a3977b…0853` = conservation_chain | `total_anchors: 0` |
+| `MRVRegistry` `0x9165e1a8…2a7a` | same | `total_attestations: 0`; carbon/catch/conservation each 0 |
+| `CarbonCreditRegistry` `0xecdb2862…6376` | same | `total_credits: 0`, `retired_credits: 0`, `total_issued_kg: 0`, `total_retired_kg: 0` |
+| `IdentityRegistry` `0x8007a947…4ac8` | **`0x931ed065…acf9` = `bahari_identity`, not this package** | `total_identities: 76` |
+| `AdminCap` `0x392b98d9…4d8d` | conservation_chain | `AddressOwner: 0xdd78c8c6…b6f8` |
+
+Two things follow from that table, and both belong in a document an operator reads before a
+funder does. An identity registry 76 objects deep next to an anchor registry at zero is the
+whole state of this deployment: identities have been provisioned and not one conservation claim
+has ever been anchored. Nothing in this repo records who those 76 belong to, so the number is
+test-network activity, not users — say that out loud before it appears in a deck. The 76 also shows the `bahari_identity`
+split is real on-chain rather than a comment in `Move.toml` — that object's own `type` names a
+package address this package does not contain.
