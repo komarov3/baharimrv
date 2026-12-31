@@ -25,6 +25,7 @@ import type {
   MonitoringRecordResult,
   PlotInput,
   PlotReceipt,
+  ProjectConditions,
   ProjectDashboard,
   ProjectPlanner,
   ProjectTable,
@@ -289,11 +290,28 @@ export class ApiClient {
   createActivity(projectId: string, input: {
     plotId: string;
     activityType: string;
+    title?: string;
     methodologyVersion: string;
-    reportingPeriodStart: string;
-    reportingPeriodEnd: string;
+    reportingPeriodStart?: string;
+    reportingPeriodEnd?: string;
+    measurements?: Record<string, unknown>;
   }) {
     return this.post<ActivitySummary>(`/projects/${encodeURIComponent(projectId)}/activities`, input);
+  }
+
+  listActivities(projectId: string, signal?: AbortSignal) {
+    return this.get<{ items: ActivitySummary[] }>(`/projects/${encodeURIComponent(projectId)}/activities`, signal);
+  }
+
+  getProjectConditions(projectId: string, options?: { plotId?: string; lat?: number; lon?: number }, signal?: AbortSignal) {
+    const params = new URLSearchParams();
+    if (options?.plotId) params.set('plotId', options.plotId);
+    if (options?.lat != null && options?.lon != null) {
+      params.set('lat', String(options.lat));
+      params.set('lon', String(options.lon));
+    }
+    const qs = params.toString();
+    return this.get<ProjectConditions>(`/projects/${encodeURIComponent(projectId)}/conditions${qs ? `?${qs}` : ''}`, signal);
   }
 
   getDocuments(projectId: string, signal?: AbortSignal) {

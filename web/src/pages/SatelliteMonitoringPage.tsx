@@ -19,8 +19,8 @@ export function SatelliteMonitoringPage() {
       <>
         <PageHeader
           title="Satellite monitoring"
-          description="Provider-neutral satellite sandbox. NDVI tiles are matched to project plots as corroborating evidence; field evidence always precedes satellite claims."
-          meta={<StatusBadge status="info" label="Sandbox until provider selected" />}
+          description="NDVI tiles matched to project plots as corroborating evidence. Field evidence always precedes satellite claims."
+          meta={data ? <StatusBadge status={data.ndvi.adapterMode === 'sandbox' ? 'sandbox' : data.ndvi.status === 'available' ? 'measured' : 'pending'} label={data.ndvi.adapterMode === 'sandbox' ? 'Sandbox satellite adapter' : data.ndvi.provider || data.ndvi.source || (data.ndvi.status === 'available' ? 'Satellite feed active' : 'Satellite feed pending')} /> : undefined}
           actions={<Link className="button button-secondary" to="/app/dashboard"><ShieldCheck size={17} />Back to project</Link>}
         />
         {loading && <div className="dashboard-grid"><Panel className="span-8"><Skeleton rows={5} /></Panel><Panel className="span-4"><Skeleton rows={3} /></Panel></div>}
@@ -29,17 +29,21 @@ export function SatelliteMonitoringPage() {
           <div className="satellite-grid">
             <Panel title="Satellite status" description="Provider mode and NDVI availability for this project." className="mw-card">
               <div className="mw-inp" style={{flexDirection:'column',gap:4}}>
-                <span className="mw-ttl-xs">Provider mode</span><strong>{data.ndvi.status === 'available' ? 'Sandbox' : 'Unavailable'}</strong>
+                <span className="mw-ttl-xs">Adapter mode</span><strong>{data.ndvi.adapterMode === 'sandbox' ? 'Sandbox adapter' : data.ndvi.status === 'available' ? 'Live provider feed' : data.ndvi.status === 'pending' ? 'Awaiting scene' : 'Unavailable'}</strong>
                 <span className="mw-ttl-xs">NDVI status</span><strong>{data.ndvi.status}</strong>
-                <span className="mw-ttl-xs">Source</span><strong>{data.ndvi.source ?? 'Provider-neutral sandbox'}</strong>
+                <span className="mw-ttl-xs">Source</span><strong>{data.ndvi.provider || data.ndvi.source || 'No satellite source recorded'}</strong>
                 <span className="mw-ttl-xs">Acquired</span><strong>{formatDate(data.ndvi.acquiredAt)}</strong>
               </div>
-              <InlineNotice tone="info" title="No fabricated satellite states">Satellite, registry, and payment adapters are provider-neutral sandboxes until providers are selected. A matched NDVI tile is corroborating evidence, not a claim of verified impact.</InlineNotice>
+              <InlineNotice tone={data.ndvi.adapterMode === 'sandbox' ? 'warning' : 'info'} title={data.ndvi.adapterMode === 'sandbox' ? 'Satellite adapter in sandbox mode' : 'Corroborating evidence, not proof on its own'}>
+                {data.ndvi.adapterMode === 'sandbox'
+                  ? 'The satellite adapter is running in sandbox mode and its figures are not independent satellite observations. Payments use the configured M-Pesa and Stripe rails.'
+                  : 'Matched NDVI tiles corroborate field observations and do not by themselves claim verified impact. Payments use the configured M-Pesa and Stripe rails.'}
+              </InlineNotice>
             </Panel>
-            <Panel title="Tile match &amp; NDVI change" description="Plots matched to Sentinel-2 / Planet tiles and the year-over-year NDVI trend." className="mw-card">
+            <Panel title="Tile match &amp; NDVI summary" description="Plots with NDVI values and the project-level NDVI summary." className="mw-card">
               <div className="mw-grid2">
-                <div className="mw-card"><div className="mw-icn cyan"><Satellite size={15} /></div><div><strong>12 of 14 plots matched</strong><span className="xs mut">Sentinel-2 tile matched</span></div></div>
-                <div className="mw-card"><div className="mw-icn green"><TrendingUp size={15} /></div><div><strong>+12% YoY</strong><span className="xs mut">NDVI change across matched plots</span></div></div>
+                <div className="mw-card"><div className="mw-icn cyan"><Satellite size={15} /></div><div><strong>{data.plots.filter((plot) => plot.ndvi != null).length} of {data.plots.length} plots matched</strong><span className="xs mut">{data.ndvi.sceneId || data.ndvi.provider || 'No scene identifier recorded'}</span></div></div>
+                <div className="mw-card"><div className="mw-icn green"><TrendingUp size={15} /></div><div><strong>{data.ndvi.meanNdvi != null ? `Mean NDVI ${data.ndvi.meanNdvi.toFixed(3)}` : 'Mean NDVI unavailable'}</strong><span className="xs mut">{data.ndvi.changePct != null ? `${data.ndvi.changePct >= 0 ? '+' : ''}${data.ndvi.changePct.toFixed(1)}% vs prior summary` : 'No prior comparison recorded'}</span></div></div>
               </div>
             </Panel>
             <Panel title="Plot NDVI detail" description="Per-plot NDVI values and corroboration status." className="mw-card">

@@ -111,6 +111,13 @@ export interface ProjectDashboard {
     status: 'available' | 'pending' | 'unavailable';
     source?: string;
     acquiredAt?: string;
+    meanNdvi?: number;
+    changePct?: number;
+    quality?: string;
+    coveragePct?: number;
+    adapterMode?: string;
+    sceneId?: string;
+    provider?: string;
   };
   metrics: DashboardMetric[];
   wallet?: ProjectWallet;
@@ -304,6 +311,8 @@ export interface ActivitySummary {
   plotId: string;
   managerId: string;
   activityType: string;
+  title?: string;
+  measurements?: Record<string, unknown>;
   status: string;
   reportingPeriodStart: string;
   reportingPeriodEnd: string;
@@ -717,4 +726,42 @@ export interface ProofVerification {
     status: 'passed' | 'failed' | 'pending' | 'unavailable' | 'not_applicable';
     detail: string;
   }>;
+}
+
+export interface ConditionWeather {
+  temperatureC?: number | null;
+  humidityPct?: number | null;
+  windKph?: number | null;
+  precipitationMm?: number | null;
+  weatherCode?: number | null;
+  weatherText?: string;
+  cloudCoverPct?: number | null;
+  pressureHpa?: number | null;
+  observedAt?: string;
+  source?: string;
+}
+
+export interface ConditionTide {
+  seaLevelHeightM?: number | null;
+  waveHeightM?: number | null;
+  seaSurfaceTempC?: number | null;
+  state?: string;
+  trend?: string;
+  turnLabel?: string;
+  minutesToTurn?: number | null;
+  observedAt?: string;
+  source?: string;
+}
+
+export interface ProjectConditions {
+  latitude: number;
+  longitude: number;
+  plotId?: string;
+  fetchedAt: string;
+  weather?: ConditionWeather | null;
+  tide?: ConditionTide | null;
+  weatherSummary?: string;
+  tideSummary?: string;
+  attribution?: string;
+  notes?: string[];
 }

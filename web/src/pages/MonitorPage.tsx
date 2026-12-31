@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Camera, Check, CloudUpload, Crosshair, FileAudio, Leaf, MapPin, RefreshCw, Save, ShieldCheck, Trash2, WifiOff } from 'lucide-react';
 import { Button, FormError, InlineNotice, PageHeader, Panel, Skeleton, StatePanel, StatusBadge } from '../components/ui';
+import { useProject } from '../components/ProjectContext';
+import { api } from '../lib/api';
+import { appendEnvironmentSnippet, formatEnvironmentSnippet } from '../lib/environment';
 import { isPositiveDecimal } from '../lib/decimal';
 import { formatDate, titleCase } from '../lib/format';
 import { deleteCapture, listCaptures, putCapture, saveCapture, syncCapture, type QueuedMonitoringRecord } from '../lib/offlineQueue';
@@ -24,7 +27,10 @@ interface CaptureForm {
 const initialForm: CaptureForm = { activityId: '', plotId: '', methodologyVersion: '', schemaVersion: '1.0', latitude: '', longitude: '', accuracy: '', alive: '', planted: '', height: '', species: '', observations: '', identityDid: '' };
 
 export function MonitorPage() {
+  const { projectId } = useProject();
   const [form, setForm] = useState(initialForm);
+  const [envLoading, setEnvLoading] = useState(false);
+  const [envMessage, setEnvMessage] = useState('');
   const [photos, setPhotos] = useState<File[]>([]);
   const [voice, setVoice] = useState<File[]>([]);
   const [attested, setAttested] = useState(false);
@@ -53,6 +59,29 @@ export function MonitorPage() {
   }, [refreshQueue]);
 
   const update = (key: keyof CaptureForm, value: string) => setForm((current) => ({ ...current, [key]: value }));
+
+  const autofillEnvironment = async () => {
+    setEnvMessage('');
+    if (!projectId) { setEnvMessage('Select a project before fetching live tide and weather.'); return; }
+    const plotId = form.plotId.trim();
+    const isUuidPlot = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(plotId);
+    const lat = Number(form.latitude);
+    const lon = Number(form.longitude);
+    const hasGps = form.latitude.trim() !== '' && form.longitude.trim() !== '' && Number.isFinite(lat) && Number.isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+    if (!isUuidPlot && !hasGps) { setEnvMessage('Select a plot UUID or capture GPS coordinates first to fetch tide and weather.'); return; }
+    setEnvLoading(true);
+    try {
+      const conditions = await api.getProjectConditions(projectId, isUuidPlot ? { plotId } : { lat, lon });
+      const snippet = formatEnvironmentSnippet(conditions);
+      if (!snippet) { setEnvMessage('Live tide and weather are unavailable right now. Enter observations manually.'); return; }
+      setForm((current) => ({ ...current, observations: appendEnvironmentSnippet(current.observations, snippet, 4000) }));
+      setEnvMessage('Live tide and weather added to field observations. Review and edit before saving.');
+    } catch (cause) {
+      setEnvMessage(cause instanceof Error ? `Could not fetch live conditions: ${cause.message}` : 'Could not fetch live conditions. Enter them manually.');
+    } finally {
+      setEnvLoading(false);
+    }
+  };
 
   const locate = () => {
     setError('');
@@ -177,7 +206,7 @@ export function MonitorPage() {
               <div className="field"><label htmlFor="height">Average height</label><div className="input-unit"><input id="height" inputMode="decimal" value={form.height} onChange={(e) => update('height', e.target.value)} required /><span>m</span></div></div>
             </div>
             <div className="field"><label htmlFor="species">Species observed</label><div className="input-with-icon"><Leaf size={16} /><input id="species" value={form.species} onChange={(e) => update('species', e.target.value)} placeholder="Species names, separated by commas" required /></div></div>
-            <div className="field"><label htmlFor="observations">Field observations <span className="optional">Optional</span></label><textarea id="observations" rows={3} value={form.observations} onChange={(e) => update('observations', e.target.value)} placeholder="Conditions, threats, maintenance, or measurement notes" /></div>
+            <div className="field"><label htmlFor="observations">Field observations <span className="optional">Optional</span></label><textarea id="observations" rows={3} value={form.observations} onChange={(e) => update('observations', e.target.value)} placeholder="Conditions, threats, maintenance, or measurement notes" /></div><div className="button-row" style={{marginTop: 8, alignItems: 'center'}}><Button type="button" variant="secondary" icon={RefreshCw} onClick={() => void autofillEnvironment()} loading={envLoading} disabled={envLoading}>{envLoading ? 'Fetching…' : 'Autofill tide & weather'}</Button>{envMessage && <span className="xs mut">{envMessage}</span>}</div>
           </Panel>
 
           <Panel title="Original evidence" description="SHA-256 hashes are computed on this device before upload. Original files are preserved offline.">

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Leaf, ShieldCheck, UserRound } from 'lucide-react';
 import { Button, PageHeader, Panel, StatePanel } from '../components/ui';
 import { api } from '../lib/api';
+import { networkName } from '../lib/format';
 import { useApiData } from '../lib/useApiData';
 
 export function ModuleEntryPage() {
@@ -16,7 +17,7 @@ export function ModuleEntryPage() {
       <PageHeader
         title="Module entry"
         description="Enter the Mikoko conservation module. Sign in with your shared Blue ID — the same account used across Nanga and Jahazi."
-        meta={data ? <span style={{fontSize:'11px',color:'var(--muted)'}}>Blue ID identity · {data.network === 'iota_testnet' ? 'IOTA testnet' : 'Sandbox ledger'}</span> : undefined}
+        meta={data ? <span style={{fontSize:'11px',color:'var(--muted)'}}>Blue ID identity · {networkName(data.network)}</span> : undefined}
       />
       {loading && <Panel><StatePanel kind="empty" title="Loading identity…"><p>Checking your Blue ID session.</p></StatePanel></Panel>}
       {!loading && error && <StatePanel kind="error" title="Identity unavailable" onRetry={reload}><p>{error}</p></StatePanel>}
@@ -50,7 +51,7 @@ export function ModuleEntryPage() {
           </Panel>
           <Panel title="Shared identity" description="One Blue ID, one wallet, one profile across all BahariLink modules.">
             <div className="mw-card" style={{gap:4}}>
-              <div className="mw-row"><span className="xs mut">Network</span><span className="xs">{data?.network === 'iota_testnet' ? 'IOTA testnet' : 'Sandbox ledger'}</span></div>
+              <div className="mw-row"><span className="xs mut">Network</span><span className="xs">{data ? networkName(data.network) : '—'}</span></div>
               <div className="mw-row"><span className="xs mut">Status</span><span className={`xs ${data?.status === 'active' ? 'green' : 'mut'}`}>{data?.status ?? 'pending'}</span></div>
               <div className="mw-row"><span className="xs mut">DID</span><span className="xs mut">{data?.did?.slice(0, 20) ?? '—'}…</span></div>
             </div>
