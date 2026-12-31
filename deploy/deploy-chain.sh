@@ -35,10 +35,6 @@ REPO_ROOT="${SCRIPT_DIR}/.."
 CHAIN_DIR="${REPO_ROOT}/chain"
 KEYS_FILE="${SCRIPT_DIR}/.admin-keys"
 
-IOTA_FRAMEWORK_GIT="https://github.com/iotaledger/iota.git"
-IOTA_FRAMEWORK_SUBDIR="crates/iota-framework/packages/iota-framework"
-IOTA_FRAMEWORK_REV="v1.19.1"
-
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; BOLD='\033[1m'; NC='\033[0m'
 info()    { echo -e "${BLUE}[info]${NC}  $*"; }
 success() { echo -e "${GREEN}[ok]${NC}    $*"; }
@@ -60,25 +56,14 @@ check_prereqs() {
     info "Deploying from: ${addr}"
 }
 
-# ─── Move.toml management ────────────────────────────────────────────────────
-patch_move_toml() {
-    local toml="${CHAIN_DIR}/Move.toml"
-    cp "${toml}" "${toml}.bak"
-    sed -i.tmp \
-        "s|Iota = { local = .*}|Iota = { git = \"${IOTA_FRAMEWORK_GIT}\", subdir = \"${IOTA_FRAMEWORK_SUBDIR}\", rev = \"${IOTA_FRAMEWORK_REV}\" }|" \
-        "${toml}"
-    rm -f "${toml}.tmp"
-}
-
-restore_move_toml() {
-    local toml="${CHAIN_DIR}/Move.toml"
-    [[ -f "${toml}.bak" ]] && mv "${toml}.bak" "${toml}"
-}
-
 # ─── Tests ────────────────────────────────────────────────────────────────────
 run_tests() {
     banner "Running conservation_chain tests"
     cd "${CHAIN_DIR}"
+    # Known blocker, and it must keep gating publish: tests/conservation_chain_tests.move
+    # uses bahari_identity::identity, which has no reproducible source pin yet, so this
+    # exits 1 with "Unbound module" before anything is published. Publishing an
+    # untested package is the failure mode worth keeping. See chain/Move.toml.
     iota move test
     success "All tests passed"
 }
@@ -214,11 +199,7 @@ main() {
         deploy|"")
             check_prereqs
             run_tests
-            patch_move_toml
-            trap "restore_move_toml" EXIT
             deploy
-            restore_move_toml
-            trap - EXIT
             ;;
         *)
             echo "Usage: $0 [deploy | test]"

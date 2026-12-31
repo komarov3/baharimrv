@@ -15,21 +15,32 @@ set -euo pipefail
 CHAIN_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 echo "Deploying conservation_chain from: $CHAIN_DIR"
 
-# Switch Move.toml to git dependency for deployment (not local path)
-echo "Updating Move.toml to use git dependency for deployment..."
-cat > "$CHAIN_DIR/Move.toml" << 'TOML'
-[package]
-name = "conservation_chain"
-edition = "2024"
-
-[dependencies]
-Iota = { git = "https://github.com/iotaledger/iota.git", subdir = "crates/iota-framework/packages/iota-framework", rev = "v1.19.1" }
-
-[addresses]
-conservation_chain = "0x0"
-
-[dev-addresses]
-TOML
+# Verify Move.toml is in deployable form.
+#
+# This script used to OVERWRITE chain/Move.toml with a generated manifest that only
+# contained the Iota git pin. That silently dropped the bahari_identity named address
+# (and any [dev-dependencies] block), so a publish performed through this script did
+# not match a publish performed from the checked-in manifest. The checked-in manifest
+# is now reproducible on its own, so the script validates instead of rewriting.
+echo "Checking chain/Move.toml is reproducible (no machine-local dependencies)..."
+effective=$(grep -vE '^[[:space:]]*#' "$CHAIN_DIR/Move.toml" || true)
+if printf '%s\n' "$effective" | grep -nE '=[[:space:]]*"(Users|home|private|tmp)/|=[[:space:]]*/'; then
+  echo "ERROR: Move.toml pins a dependency to an absolute path; fix it before publishing." >&2
+  exit 1
+fi
+if printf '%s\n' "$effective" | grep -qE '^[[:space:]]*Iota[[:space:]]*=[[:space:]]*\{[[:space:]]*local'; then
+  echo "ERROR: Iota is a local dependency; it must be the git pin at rev v1.19.1." >&2
+  exit 1
+fi
+printf '%s\n' "$effective" | grep -q 'Iota = { git = "https://github.com/iotaledger/iota.git"' || {
+  echo "ERROR: Iota is not pinned to the iotaledger/iota git source." >&2; exit 1; }
+echo "Move.toml OK:"
+printf '%s\n' "$effective" | grep -E '^[[:space:]]*[A-Za-z_]+[[:space:]]*=[[:space:]]*\{' | sed 's/^/  /'
+if ! printf '%s\n' "$effective" | grep -qE '^[[:space:]]*bahari_identity[[:space:]]*=[[:space:]]*\{'; then
+  echo "note: bahari_identity is not an active dependency, so 'iota move test' will fail" >&2
+  echo "      (tests/conservation_chain_tests.move uses it). Publishing is unaffected:" >&2
+  echo "      nothing in sources/ uses it. See chain/Move.toml for the pin to restore." >&2
+fi
 
 # Build first to catch any errors
 echo "Building..."

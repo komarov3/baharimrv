@@ -1,0 +1,124 @@
+# Web + admin console CI.
+#
+# Written 2026-12-31. The authoring machine has NO node, npm or npx
+# (`command -v node npm npx` -> all missing), so nothing in this file was executed.
+# What was verified by reading the repository:
+#   * package.json declares workspaces ["web","admin-dashboard","executor"] and
+#     engines.node ">=22"  -> Node 22 below.
+#   * There is exactly ONE lockfile: the root package-lock.json (lockfileVersion 3),
+#     whose "packages" map contains "" , "web" and "admin-dashboard". web/ and
+#     admin-dashboard/ have no lockfile of their own. Therefore `npm ci` must run at
+#     the repository root, and workspace installs inherit that single lockfile.
+#   * web/package.json scripts: dev, build ("tsc --noEmit && vite build"), typecheck,
+#     test ("vitest run"), test:watch.
+#   * admin-dashboard/package.json scripts: dev, build, typecheck, test.
+#   * Neither package has a lint script and neither has an ESLint config file
+#     (no web/.eslintrc*, no web/eslint.config.*), so there is NO lint step here.
+#     Introducing a linter is tracked in TODO.md rather than pretended at.
+# Tests that exist: web/src/lib/environment.test.ts and web/src/lib/api.refresh.test.ts.
+# admin-dashboard has a `test` script but no *.test.ts files, so vitest exits non-zero
+# with "No test files found" — handled explicitly below instead of being dropped.
+name: Web
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "admin-dashboard/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/web.yml"
+  pull_request:
+    paths:
+      - "web/**"
+      - "admin-dashboard/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  web:
+    name: web (typecheck / test / build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          # The only lockfile in the repository lives at the root.
+          cache-dependency-path: package-lock.json
+
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        run: npm run typecheck --workspace baharimrv-web
+
+      - name: Unit tests
+        run: npm run test --workspace baharimrv-web
+
+      # "build" already runs tsc --noEmit first, but keeping it separate makes it
+      # obvious which half of the contract broke.
+      - name: Production build
+        run: npm run build --workspace baharimrv-web
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+          if-no-files-found: error
+          retention-days: 7
+
+  admin-dashboard:
+    name: admin-dashboard (typecheck / test / build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        run: npm run typecheck --workspace baharimrv-admin-dashboard
+
+      - name: Unit tests
+        run: |
+          set -euo pipefail
+          # admin-dashboard/package.json defines "test": "vitest run" but the package
+          # has no test files, so vitest fails with "No test files found". That is a
+          # real gap (TODO.md), not a reason to hide the step. --passWithNoTests keeps
+          # the job meaningful for the typecheck/build steps while still running
+          # vitest the moment a spec file is added.
+          if find admin-dashboard/src -name '*.test.ts' -o -name '*.test.tsx' | grep -q .; then
+            npm run test --workspace baharimrv-admin-dashboard
+          else
+            echo "No spec files under admin-dashboard/src — vitest would exit 1."
+            npm run test --workspace baharimrv-admin-dashboard -- --passWithNoTests
+          fi
+
+      - name: Production build
+        run: npm run build --workspace baharimrv-admin-dashboard
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: admin-dashboard-dist
+          path: admin-dashboard/dist
+          if-no-files-found: error
+          retention-days: 7

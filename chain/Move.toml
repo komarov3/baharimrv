@@ -2,20 +2,63 @@
 name = "conservation_chain"
 edition = "2024"
 
-# LOCAL DEV: points to iota v1.19.1 extracted from the git cache.
-# Run scripts/setup-deps.sh to populate this path.
-# DEPLOYMENT: replace with git pin before running 'iota client publish':
-#   Iota = { git = "https://github.com/iotaledger/iota.git",
-#            subdir = "crates/iota-framework/packages/iota-framework",
-#            rev = "v1.19.1" }
+# Reproducible pin of the IOTA framework (replaces an absolute path that only ever
+# existed on one laptop). Resolved as of 2026-12-31:
+#   git ls-remote --tags https://github.com/iotaledger/iota.git refs/tags/v1.19.1
+#     => fa39361cc6382e962c3ca059e773d76d19373b85      refs/tags/v1.19.1
+#   crates/iota-framework/packages/iota-framework/Move.toml at that tag declares
+#     name = "Iota", edition = "2024", published-at = "0x2", and pulls MoveStdlib
+#     from the sibling directory, which also exists at the tag.
+# The previous value was
+#   Iota = { local = "/Users/Komarov/.move/https___github_com_iotaledger_iota_git_testnet/..." }
+# and that directory does not exist on this machine either (~/.move is absent), so
+# `iota move build` could not resolve this manifest anywhere outside the original
+# laptop. scripts/setup-deps.sh was written to populate it; it never ran here.
 [dependencies]
-Iota = { local = "/Users/Komarov/.move/https___github_com_iotaledger_iota_git_testnet/crates/iota-framework/packages/iota-framework" }
-# Shared identity layer — deployed at v0.1.1 on IOTA Rebased Testnet.
-# Package: 0x931ed065a3b38921008d7be033d84605b58db10dfb9bb687ed4d3f8fbda8acf9
-bahari_identity = { local = "/Users/Komarov/Documents/bahari_identity" }
+Iota = { git = "https://github.com/iotaledger/iota.git", subdir = "crates/iota-framework/packages/iota-framework", rev = "v1.19.1" }
+
+# ---------------------------------------------------------------------------
+# bahari_identity — TEST ONLY, and deliberately not pinned yet.
+# ---------------------------------------------------------------------------
+# The only references in the whole package are in the dev test file:
+#   tests/conservation_chain_tests.move:10   use bahari_identity::identity::{Self, IdentityRegistry};
+#   tests/conservation_chain_tests.move:239  #[expected_failure(abort_code = bahari_identity::identity::EDuplicateUserId)]
+# Nothing in sources/ uses it, so the on-chain conservation_chain package does not
+# depend on it. Compiler-verified with the IOTA Move CLI (1.38.2) on copies of this
+# package: without this dependency `iota move build` exits 0, and `iota move test`
+# exits 1 with "Invalid 'use'. Unbound module: 'bahari_identity::identity'".
+#
+# Why it is commented out rather than pinned: there is no reproducible source for it.
+#   * Deployed on IOTA Rebased Testnet as
+#     0x931ed065a3b38921008d7be033d84605b58db10dfb9bb687ed4d3f8fbda8acf9
+#     (chain-id 2304aa97, published-version "1") — recorded in
+#     bahari_identity/Move.lock and in executor/.env.example:31 of this repo.
+#   * Its git source https://github.com/komarov3/bahari-identity.git (HEAD
+#     5da6f8f3e1979d864c71400ccc48d71285998b30, pushed) still declares
+#     `Iota = { local = "/Users/Komarov/.move/..." }` and `bahari_identity = "0x0"`
+#     in its own Move.toml, and the identity.move that was actually published has
+#     uncommitted changes in the local checkout. A git dependency on that commit
+#     therefore fails dependency resolution on any other machine.
+#
+# TO RESOLVE (do this before re-enabling `move test` in CI):
+#   1. Commit the deployed sources/identity.move to bahari-identity and give that
+#      repo's Move.toml a git-pinned Iota dependency, or vendor the deployed
+#      identity.move under chain/deps/bahari_identity/.
+#   2. Uncomment the block below and use the 40-character commit SHA (never a branch).
+#      Both of these shapes were compiled and run successfully on 2026-12-31; the
+#      relative one executed all 15 Move tests:
+#
+# [dev-dependencies]
+# bahari_identity = { git = "https://github.com/komarov3/bahari-identity.git", rev = "<full commit sha>" }
+# bahari_identity = { local = "../deps/bahari_identity" }
+#
+# A local path must be relative to this file and must not be committed if it points
+# outside the repository.
 
 [addresses]
 conservation_chain = "0x0"
+# Real testnet address of the shared identity package, kept so that re-enabling the
+# dev-dependency above resolves against the deployment instead of a placeholder 0x0.
 bahari_identity = "0x931ed065a3b38921008d7be033d84605b58db10dfb9bb687ed4d3f8fbda8acf9"
 
 [dev-addresses]

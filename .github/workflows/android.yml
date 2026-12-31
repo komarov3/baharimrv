@@ -1,0 +1,97 @@
+# Android CI.
+#
+# Written 2026-12-31 against the versions actually pinned in this repository:
+#   android/gradle/wrapper/gradle-wrapper.properties -> gradle-8.9-bin.zip
+#   android/build.gradle.kts  -> AGP 8.7.3, Kotlin 2.1.0, KSP 2.1.0-1.0.29, Hilt 2.54
+#   android/app/build.gradle.kts -> compileSdk 35, buildToolsVersion 35.0.0,
+#                                  Java/Kotlin target 17, unitTests useJUnit()
+# These pins are read from the files, not assumed. NOT executed on a runner: the
+# authoring machine has no working JDK (java is a stub) and the app was only ever
+# built here with an out-of-tree toolchain, so the first push will be the real test.
+#
+# Deliberately NO emulator / connectedAndroidTest step:
+#   android/app/src/androidTest does not exist (`ls android/app/src/androidTest`
+#   -> No such file or directory), so there are no instrumented tests to run. The
+#   35 files under android/app/src/test/ are JVM unit tests (JUnit4 + Robolectric)
+#   and run without a device. Adding a generic CI emulator would only produce a
+#   green job that executes nothing. Gap recorded in TODO.md.
+#
+# Deliberately NO google-services plugin handling: com.google.gms.google-services is
+# not applied in android/app/build.gradle.kts, so the missing (gitignored) app-level
+# google-services.json does not break a fresh checkout.
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    # ubuntu-24.04 rather than ubuntu-latest: the pinned SDK level below was
+    # confirmed against the Ubuntu 24.04 image inventory (android-35 rev 2 and
+    # build-tools 35.0.0 are preinstalled). Pinning the OS keeps that assumption
+    # from silently changing under us.
+    name: assembleDebug + unit tests
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          # AGP 8.7.3 requires JDK 17+; app/build.gradle.kts sets
+          # sourceCompatibility/targetCompatibility/jvmTarget to 17.
+          distribution: temurin
+          java-version: "17"
+
+      # Provides Gradle dependency + wrapper-distribution caching and validates the
+      # committed gradle-wrapper.jar instead of trusting it blindly.
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      # local.properties is gitignored and absent here. android/app/build.gradle.kts
+      # reads it through config(), which returns "" when the file or key is missing,
+      # so BAHARIMRV_API_BASE_URL / JAHAZI_* BuildConfig fields compile as empty
+      # strings with AUTH_CONFIGURED=false. That is the CI build being tested, not a
+      # developer build.
+      - name: Assemble debug APK
+        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Unit tests (testDebugUnitTest)
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
+
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-unit-test-reports
+          path: android/app/build/test-results/testDebugUnitTest
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload debug APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: baharimrv-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14

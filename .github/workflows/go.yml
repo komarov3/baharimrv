@@ -1,0 +1,188 @@
+# Backend (Go) CI.
+#
+# Written 2026-12-31. Every claim below was checked on a macOS arm64 machine
+# against a clean `git archive HEAD` export of this repo (see TODO.md, "CI and
+# release engineering"). The job itself has NOT been executed on a GitHub runner.
+#
+# Verified locally, in order:
+#   go build ./...   -> exit 0
+#   go vet ./...     -> exit 0
+#   go test -count=1 ./... -> exit 0, 13 packages ok (internal/app alone: 128s)
+#   gofmt -l .       -> 9 files unformatted  => therefore gated incrementally
+#                       on pull requests, and in full on the weekly schedule.
+#
+# No service container is configured: the suite is self-contained on sqlite
+# (backend/internal/database/migrations/sqlite). The only Postgres-touching test,
+# TestPostgresSatelliteTileZoomUpgrade (internal/database/database_test.go:113),
+# calls t.Skip unless BAHARIMRV_TEST_POSTGRES_DSN is set. That gated job below
+# exists so the skip is not permanent; run it manually.
+name: Go backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**/*.go"
+      - "backend/go.mod"
+      - "backend/go.sum"
+      - "backend/internal/database/migrations/**"
+      - ".github/workflows/go.yml"
+  pull_request:
+    paths:
+      - "backend/**/*.go"
+      - "backend/go.mod"
+      - "backend/go.sum"
+      - "backend/internal/database/migrations/**"
+      - ".github/workflows/go.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: vet / build / test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      # Go version comes from backend/go.mod (`go 1.25`), not from a literal
+      # here, so the toolchain and the module directive cannot drift apart.
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go build
+        run: go build ./...
+
+      # -count=1 defeats the test result cache; the suite must actually run.
+      # sqlite is compiled with CGO (github.com/mattn/go-sqlite3), which the
+      # ubuntu runners provide; no CGO_ENABLED=0 anywhere in this workflow.
+      # pipefail is required: `go test ... | tee` otherwise reports tee's status,
+      # which would turn a failing suite into a green check.
+      - name: go test
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test -count=1 -json ./... | tee "$RUNNER_TEMP/gotest.json"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: go-test-json
+          path: ${{ runner.temp }}/gotest.json
+          if-no-files-found: ignore
+
+  # Blocks new formatting debt without turning every PR red over the nine files
+  # that were already committed unformatted (listed in TODO.md).
+  gofmt-pr:
+    name: gofmt (changed files)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+
+      - name: gofmt gate on files touched by this PR
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          files=$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" "$GITHUB_SHA" -- '*.go' || true)
+          if [ -z "$files" ]; then
+            echo "No Go files changed."
+            exit 0
+          fi
+          echo "Checking:"; echo "$files"
+          # shellcheck disable=SC2086
+          unformatted=$(gofmt -l $files)
+          if [ -n "$unformatted" ]; then
+            echo "$unformatted"
+            echo "::error ::gofmt -l reported files changed by this PR. Run: (cd backend && gofmt -w <file>)"
+            exit 1
+          fi
+          echo "gofmt clean for this PR."
+
+  # Full-repo gofmt. This is expected to FAIL until the backlog in TODO.md is
+  # cleared; it is scheduled rather than PR-blocking precisely so the failure is
+  # a standing reminder instead of an excuse to disable CI.
+  gofmt-backlog:
+    name: gofmt (whole repo, backlog)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - name: gofmt -l over backend/
+        working-directory: backend
+        run: |
+          set -uo pipefail
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "$unformatted" | sed 's/^/  /'
+            {
+              echo "## gofmt backlog"
+              echo '```'
+              echo "$unformatted"
+              echo '```'
+              echo "Fix with: (cd backend && gofmt -w .)"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "Repository is gofmt-clean."
+
+  # NOT part of push/PR runs: no service can be validated from the authoring
+  # machine (no container runtime here), so this is opt-in. It exercises the one
+  # test that otherwise skips: internal/database/database_test.go:113.
+  postgres-parity:
+    name: Postgres migration parity (manual)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    needs: test
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: baharimrv
+          POSTGRES_PASSWORD: baharimrv
+          POSTGRES_DB: baharimrv_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U baharimrv -d baharimrv_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: go test (Postgres DSN set)
+        env:
+          # lib/pq-free DSN; migrations run from
+          # backend/internal/database/migrations/postgres.
+          BAHARIMRV_TEST_POSTGRES_DSN: "postgresql://baharimrv:baharimrv@127.0.0.1:5432/baharimrv_test?sslmode=disable"
+        run: go test -count=1 -run 'Postgres' -v ./internal/database/

@@ -1,0 +1,196 @@
+# Move / smart-contract CI for chain/conservation_chain.
+#
+# WHAT THIS CAN AND CANNOT PROVE, stated plainly:
+#   * It CAN prove chain/Move.toml no longer depends on an absolute path from one
+#     laptop, that the pinned framework revision really exists, and that the
+#     package compiles.
+#   * It CANNOT run `iota move test` yet, because tests/conservation_chain_tests.move
+#     uses bahari_identity::identity and that package has no reproducible source pin.
+#     See chain/Move.toml for the evidence and the two-step fix. The move-test job
+#     below fails loudly on a schedule instead of reporting a false pass.
+#
+# Local verification actually performed on 2026-12-31 with the IOTA CLI
+# (/tmp/bmrv-toolchain/iota-cli/iota --version -> iota 1.38.2-90f5b492aa34), on
+# throwaway copies of chain/ where only the Iota dependency SOURCE was substituted
+# (git -> an already-cloned framework) so no ~1 GB clone was needed here:
+#   iota move build  -> exit 0 (warnings only: duplicate_alias / unused alias)
+#   iota move test   -> exit 1, "Invalid 'use'. Unbound module:
+#                       'bahari_identity::identity'"  <-- this is why the job below
+#                                                       exists rather than passing.
+#   with a working dev-dependency added -> "Test result: OK. Total tests: 15;
+#                                           passed: 15; failed: 0"
+# The git-pinned form of the Iota dependency was verified structurally, not fetched:
+# `git ls-remote` resolved tag v1.19.1 to fa39361cc6382e962c3ca059e773d76d19373b85 and
+# raw.githubusercontent.com served the framework Move.toml at that tag.
+name: Move contracts
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "chain/**"
+      - ".github/workflows/chain.yml"
+  pull_request:
+    paths:
+      - "chain/**"
+      - ".github/workflows/chain.yml"
+  schedule:
+    # Weekly, so the missing bahari_identity pin cannot quietly stay missing.
+    - cron: "30 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Pinned to the framework revision chain/Move.toml depends on. Published Linux
+  # asset sha256 taken from https://github.com/iotaledger/iota/releases/tag/v1.19.1
+  # (checksum.txt) on 2026-12-31.
+  IOTA_CLI_VERSION: "1.19.1"
+  IOTA_CLI_SHA256_LINUX_X86_64: "e05f16e801324a0e2ad6c81dc5a8da8fd47ae323c70b84e0d8aba1fec34c55d5"
+  IOTA_FRAMEWORK_REV: "v1.19.1"
+  IOTA_FRAMEWORK_SUBDIR: "crates/iota-framework/packages/iota-framework"
+
+jobs:
+  # Cheap, dependency-free gate: this is the part that was broken.
+  manifest:
+    name: Move.toml reproducibility
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: No absolute filesystem paths in the manifest
+        working-directory: chain
+        run: |
+          set -euo pipefail
+          # Comments are stripped first: this manifest documents the old absolute
+          # paths on purpose, and those lines must not trip the gate.
+          eff=$(grep -vE '^[[:space:]]*#' Move.toml || true)
+          echo "--- effective dependency lines ---"
+          echo "$eff" | grep -nE '=[[:space:]]*\{' || true
+          if echo "$eff" | grep -nE '=[[:space:]]*"(Users|home|private|tmp)/|=[[:space:]]*/'; then
+            echo "::error ::chain/Move.toml pins a dependency to an absolute path; the package cannot build off this machine."
+            exit 1
+          fi
+          if echo "$eff" | grep -nE '^[[:space:]]*Iota[[:space:]]*=[[:space:]]*\{[[:space:]]*local'; then
+            echo "::error ::Iota must be a git dependency, not a local path."
+            exit 1
+          fi
+          echo "OK: no absolute-path dependencies."
+
+      - name: Framework pin is a git dependency at a real revision
+        run: |
+          set -euo pipefail
+          grep -Eq 'Iota = \{ git = "https://github.com/iotaledger/iota.git"' chain/Move.toml
+          grep -q "subdir = \"${IOTA_FRAMEWORK_SUBDIR}\"" chain/Move.toml
+          grep -q "rev = \"${IOTA_FRAMEWORK_REV}\"" chain/Move.toml
+          # Prove the tag still exists and still points at the framework package,
+          # so a deleted/retargeted tag fails here rather than at publish time.
+          sha=$(git ls-remote --tags https://github.com/iotaledger/iota.git "refs/tags/${IOTA_FRAMEWORK_REV}" | awk '{print $1}')
+          test -n "$sha" || { echo "::error ::tag ${IOTA_FRAMEWORK_REV} not found upstream"; exit 1; }
+          echo "refs/tags/${IOTA_FRAMEWORK_REV} -> ${sha}"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' \
+            "https://raw.githubusercontent.com/iotaledger/iota/${IOTA_FRAMEWORK_REV}/${IOTA_FRAMEWORK_SUBDIR}/Move.toml")
+          test "$code" = "200" || { echo "::error ::framework package missing at ${IOTA_FRAMEWORK_REV} (HTTP $code)"; exit 1; }
+          echo "Framework package present at ${IOTA_FRAMEWORK_REV}."
+
+      - name: Identity dependency state is explicit, not silent
+        working-directory: chain
+        run: |
+          set -euo pipefail
+          # Either bahari_identity is a real dependency, or it is commented out with a
+          # reason. An uncommented dev-dependency pointing outside the repo is banned.
+          active=$(grep -cE '^[[:space:]]*bahari_identity[[:space:]]*=[[:space:]]*\{' Move.toml || true)
+          if [ "$active" -gt 0 ]; then
+            if grep -qE '^[[:space:]]*bahari_identity[[:space:]]*=[[:space:]]*\{[[:space:]]*local[[:space:]]*=[[:space:]]*"(/|\.\./\.\./)' Move.toml; then
+              echo "::error ::bahari_identity is an active local dependency outside the repo."
+              exit 1
+            fi
+            echo "bahari_identity dependency is active: $active line(s)."
+          else
+            echo "bahari_identity is NOT an active dependency (test-only; see chain/Move.toml)."
+            echo "::notice ::move test cannot run until bahari_identity has a reproducible pin."
+          fi
+
+  build:
+    name: iota move build
+    runs-on: ubuntu-24.04
+    needs: manifest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install pinned IOTA CLI
+        run: |
+          set -euo pipefail
+          url="https://github.com/iotaledger/iota/releases/download/v${IOTA_CLI_VERSION}/iota-v${IOTA_CLI_VERSION}-linux-x86_64.tgz"
+          curl -sSLf --retry 3 -o /tmp/iota.tgz "$url"
+          echo "${IOTA_CLI_SHA256_LINUX_X86_64}  /tmp/iota.tgz" | sha256sum -c -
+          mkdir -p /tmp/iota-cli && tar -xzf /tmp/iota.tgz -C /tmp/iota-cli
+          echo "/tmp/iota-cli" >> "$GITHUB_PATH"
+          /tmp/iota-cli/iota --version
+
+      # Build in a copy so the compiler cannot rewrite the tracked chain/Move.lock,
+      # and so the stale committed lock (which still records /Users/... sources)
+      # cannot mask a resolution problem.
+      - name: Build conservation_chain
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/chain-build && mkdir -p /tmp/chain-build
+          cp -R chain/sources chain/tests chain/Move.toml /tmp/chain-build/
+          cd /tmp/chain-build
+          # First run clones iotaledger/iota into ~/.move for the pinned tag; expect
+          # a few minutes. No --skip-dependency-verification: the framework must
+          # actually compile.
+          iota move build
+
+      - name: Regenerated lock must not contain machine-local sources
+        working-directory: /tmp/chain-build
+        run: |
+          set -euo pipefail
+          if [ -f Move.lock ] && grep -nE 'source = \{ local = "/' Move.lock; then
+            echo "::error ::dependency resolution produced a machine-local source path."
+            exit 1
+          fi
+          echo "OK: resolved sources are reproducible."
+
+  # Runs on the weekly schedule and on manual dispatch. It is NOT wired into
+  # pull_request because it is currently guaranteed to fail, and a permanently red
+  # required check is how teams end up ignoring CI. The failure is intentional and
+  # must stay loud: it is the only place that records that contract tests are not
+  # being executed anywhere. Remove this job when chain/Move.toml gains a
+  # bahari_identity pin, and move `iota move test` into the build job.
+  move-test:
+    name: iota move test (BLOCKED - see job log)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    needs: build
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Attempt Move tests
+        run: |
+          set -euo pipefail
+          url="https://github.com/iotaledger/iota/releases/download/v${IOTA_CLI_VERSION}/iota-v${IOTA_CLI_VERSION}-linux-x86_64.tgz"
+          curl -sSLf --retry 3 -o /tmp/iota.tgz "$url"
+          echo "${IOTA_CLI_SHA256_LINUX_X86_64}  /tmp/iota.tgz" | sha256sum -c -
+          mkdir -p /tmp/iota-cli && tar -xzf /tmp/iota.tgz -C /tmp/iota-cli
+          rm -rf /tmp/chain-test && mkdir -p /tmp/chain-test
+          cp -R chain/sources chain/tests chain/Move.toml /tmp/chain-test/
+          cd /tmp/chain-test
+          set +e
+          /tmp/iota-cli/iota move test 2>&1 | tee /tmp/move-test.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            {
+              echo "## Move tests are NOT running in CI"
+              echo '```'
+              grep -aE "Unbound module|Failed to resolve|error\[" /tmp/move-test.log | head -5
+              echo '```'
+              echo "tests/conservation_chain_tests.move needs \`bahari_identity\`, which has"
+              echo "no reproducible source pin yet. See chain/Move.toml and TODO.md."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error ::move test failed (exit $status) — bahari_identity dependency is unresolved, tests are not covered by CI."
+            exit "$status"
+          fi
+          echo "Move tests passed; the blocking note in chain/Move.toml is now stale — wire this into the build job."
