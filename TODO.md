@@ -1,6 +1,6 @@
 # BahariMRV TODO & Enhancement Tracker
 
-**Last verified:** 2026-12-31 against commit `7afef3a feat(notifications): persist the in-app feed and expose it over the API`, then re-read the same day against `159fa51`.
+**Last verified:** 2026-12-31 against commit `7afef3a feat(notifications): persist the in-app feed and expose it over the API`, re-read the same day against `159fa51`, and checked again against `8e74ba5`, the current `main` head.
 
 **Landed after the review below** (each was committed with the checks it could actually run):
 `07a5501` export jobs render into downloadable CSV artefacts · `5208e33` disputes and
@@ -10,7 +10,14 @@ instead of the mockup · `e9d44b9` both consoles get Dockerfiles + fly.toml ·
 `ae92795` revocation is real in both directions and the console shows ledger state ·
 `b4adf5a` the alert feed surfaces on Android Home with an unread badge ·
 `c813204` the admin console can actually perform those admin actions ·
-`7d59f5d` CI workflows + reproducible `chain/` · `159fa51` a committed KMS key was untracked.
+`7d59f5d` CI workflows + reproducible `chain/` · `159fa51` a committed KMS key was untracked ·
+and since that list was first written: `644eac3` stale TODO rewrite · `71706a8` gofmt sweep ·
+`f8f3ec6` subject data export, account closure and admin suspension on the backend ·
+`0a8e615` the same export and closure on the web profile page · `9dbeb3b` a real contributor Merkle root plus
+evidence/tile pruning · `d09dc1e` Android caches scoped per account and purged on sign-out ·
+`9cc716d` the console Users page distinguishes suspension from closure ·
+`c54a741` admin config/alert/anchor mutations refuse silent no-ops · `8e74ba5` anchor retry re-submits
+for real and the console grew its action column.
 
 **Supersedes:** the December 2024 revision, which was materially wrong (it described "2 test files" for Android and "4 test files" for the backend; the tree has 35 Android unit-test files and 39 Go test files, and it claimed a Google Maps API key was wired into `build.gradle.kts` when no Maps dependency, manifest placeholder, or `GOOGLE_MAPS_API_KEY` reference exists anywhere under `android/`).
 
@@ -66,12 +73,21 @@ stopped at eight files and left **`internal/config/config.go`** and **`internal/
 to whoever was editing them. Both are clean because `9dbeb3b` rewrote them (`config.go` as part
 of wiring the pruner, `prune.go` as a new file) and landed already formatted, so no separate
 style commit was ever needed for them.
-Re-measured on 2026-12-31 with Go 1.27.5: `(cd backend && gofmt -l .)` prints nothing across the
-whole module, so the per-file PR gate and the weekly sweep job have nothing left to catch up on.
-Note the version skew: this list came from Go 1.27.5's formatter while `backend/go.mod`
-declares `go 1.25`, and `go.yml` installs from `go.mod` via `go-version-file`. `go.yml` gates
-formatting per changed file on pull requests and sweeps the rest weekly, so the weekly job
-goes green once those two land.
+Re-measured on 2026-12-31: `(cd backend && gofmt -l .)` prints nothing across the whole module.
+The version skew this item warned about is closed by measurement rather than assumed away — the
+earlier notes here claimed CI could disagree because `go.yml` installs the version `backend/go.mod`
+declares (`go-version-file` → `go 1.25`) while the local toolchain is 1.27.5. Both formatters were
+run over the module: `GOTOOLCHAIN=go1.25.5 go env GOROOT` fetched the pinned toolchain into
+`/tmp/bmrv-gomodcache` and its `gofmt -l .` is also empty. CI and local agree on this tree.
+What `go.yml` actually does, corrected against the file rather than the commit message that
+described it: `gofmt-pr` gates the files a pull request touches, and `gofmt-backlog` (`if: github.event_name != 'pull_request'`, `working-directory: backend`) runs
+`gofmt -l .` over the whole Go module on `workflow_dispatch` and on pushes to `main` that touch `backend/**.go`,
+`backend/go.mod`, `backend/go.sum`, the migrations or `go.yml` itself — there is no
+`schedule:` trigger in `go.yml` (the only cron in `.github/workflows/` is `chain.yml:37-39`,
+Mondays 03:30 UTC). So the full-module gate is not a weekly reminder that can be left red: it runs on
+`main` and fails the run. Since the module is clean, `gofmt-backlog` should be green the first
+time CI runs on `main` (checklist below), and both jobs now hold the line against new debt rather
+than catching up on old.
 
 ### 3. `chain/` is now reproducible except for `bahari_identity`
 **Priority:** Critical · **Component:** Move contracts · **Status:** [partial]
@@ -162,10 +178,12 @@ Also open: `isMinifyEnabled = false` for release (`app/build.gradle.kts:71`), so
 **Still required, and not mine to do:** rotate the key, and decide whether `filter-repo` + a force-push is worth it. Rewriting history without rotating only looks clean. A full tracked-tree sweep for other secret shapes (PEM blocks, `prv1` bech32, mnemonics, long base64) found this one file and nothing else; `android/gradle.properties` has no signing config and `deploy/.admin-keys` holds only a public address, a public Ed25519 key and `<fill-after-deploy>` placeholders.
 
 ### 18. Five Android endpoints are declared and unreachable from any screen
-**Priority:** Medium · **Component:** Android · **Status:** [not started]
-`android/app/src/main/java/ke/co/baharilink/baharimrv/data/remote/Api.kt` declares these and no call site exists for them (`api.<name>(` matches nothing under `app/src`):
+**Priority:** Medium · **Component:** Android · **Status:** [in flight]
+`android/app/src/main/java/ke/co/baharilink/baharimrv/data/remote/Api.kt` declares these and no screen or view model reaches them, measured against `main` (`8e74ba5`) rather than the working tree:
 `activityEvidence` :1408 · `payoutAccount` :1574 · `anchorStatus` :1631 · `submitVerification` :1640 · `updateListing` :1689.
-`anchorStatus` and `updateListing` also have `ProjectRepository` wrappers (`:139`, `:150`) that are themselves never called, so the dead end is one level deeper than the interface. The backend routes exist, so these are features the field app cannot use rather than endpoints that went away: evidence per activity, payout account, submitting a verification, and editing a marketplace listing. Related Tier-3 gaps in the same app, still open: batch pickers, lat/lng range validation before submit, the coordinate-quality submit gate with mock-location surfacing and per-record attestation, monitoring/evidence-manifest export, account deletion with data export and consent, a password-recovery affordance, an accessibility pass, and the 10-activity history ceiling (`MonitoringRepository.kt:702`, `MAX_HISTORY_ACTIVITIES = 10`) which silently caps how much server history a monitor pulls.
+`payoutAccount` and `submitVerification` have no reference anywhere under `app/src`. `anchorStatus` and `updateListing` have `ProjectRepository` wrappers (`:139`, `:149`) that call the interface but are themselves never called, so the dead end sits one level past the interface. Careful with the name matches when re-checking: `activityEvidenceMedia` is wired and used (`PlantingDetailViewModel.kt:93`, `VerificationViewModel.kt:365`), `state.anchorStatus` is an unrelated view-state field (`PlantingActivityViewModel.kt:100`), and `activityEvidence` is also a DTO property name — none of those are the endpoint. The backend routes exist, so these are features the field app cannot use rather than endpoints that went away: evidence per activity, payout account, submitting a verification, and editing a marketplace listing. Related Tier-3 gaps in the same app, still open: batch pickers, lat/lng range validation before submit, the coordinate-quality submit gate with mock-location surfacing and per-record attestation, monitoring/evidence-manifest export, a password-recovery affordance, an accessibility pass, and the 10-activity history ceiling (`MonitoringRepository.kt:705`, read at `:589`, `MAX_HISTORY_ACTIVITIES = 10`) which silently caps how much server history a monitor pulls.
+Account deletion is no longer on that list in the backend or on the web: `f8f3ec6` adds `GET /users/me/export` and `POST /users/me/close` (pseudonymisation, not deletion, because anchored claims must keep resolving) and `0a8e615` puts both on the profile page. **Android still has no screen for either** — grepping `android/app/src` for `users/me/close`, `users/me/export`, `closeAccount` or `downloadMyData` matches nothing, so a monitor can only close their account from a browser.
+`d09dc1e` did land the local half: caches are keyed per account and purged on sign-out, so a shared device no longer shows the previous person's records. The same commit moved the cache schema v2→v3 (`data/local/LocalData.kt:317`), and that has a release consequence: the migration adds `userId` with the sentinel `UNOWNED_USER_ID = "__unowned__"` (`LocalData.kt:43`, used at `:324` and `:328`) and keeps the rows rather than deleting them, so nothing is lost on upgrade — but every scoped query filters by owner, and outside its declaration those are the only matches under `android/app/src` — no production path re-claims them. A capture that was still unsynced when a device upgrades is therefore invisible **and** unsynced, quietly. Before an APK ships with this, a claim-on-first-login step is needed: retag rows where `userId = UNOWNED_USER_ID` to the account that signs in, and say so on screen so the person knows what was recovered. Not device-verified: no emulator and no attached phone here.
 
 ---
 
@@ -183,7 +201,7 @@ Also open: `isMinifyEnabled = false` for release (`app/build.gradle.kts:71`), so
 - **Go backend is green:** `go build ./...`, `go vet ./...` and `go test -count=1 ./...` all exit 0 on a clean `git archive HEAD` export — 13 packages with tests, 39 `*_test.go` files, `go mod verify` → "all modules verified". Slowest package `internal/app` (128s).
 - **In-app notification feed** — migration + routes + service tests as in item 7, plus the Android surface (`b4adf5a`): the feed renders on Home with an unread badge.
 - **Admin console mutation layer** — `c813204` adds `RowAction` (inline step-up, server-written error text, password cleared on success), `AdminTable`, and `lib/adminActions.ts` for the rules that mirror the backend vocabulary. It also fixes a defect the tests found rather than a read of the UI: `useApiData` keyed its effect on the inline loader closure, so every admin page refetched its endpoint forever.
-- **`/admin/anchors/:id/retry` is a no-op route** — it flips `anchor_attempts.status` back to pending, and nothing in `backend/` reads a pending attempt row. AnchorsPage therefore shows the submission log without a retry button; re-anchoring is driven from the activity that owns the claim. Recorded here so nobody builds UI on it.
+- **`/admin/anchors/:id/retry` was a no-op route and is now a real one (`8e74ba5`)** — it used to flip `anchor_attempts.status` back to pending, a table nothing polls, which both promised work nobody would do and erased the record of the failure. It now calls `provenance.Service.Retry`, re-submits the original commitment keyed by the claim event, and appends a new attempt row. `/admin/anchors` projects `canRetry` from the claim's status because retryability is a property of the claim, not of the row. The finding stands as a rule for the rest of the console: an admin mutation that answers 200 without proving a row was affected is a defect (`c54a741` applies it to config keys and alerts).
 - **`chain/Move.lock` is accepted by the compiler unchanged** — see item 3.
 - **Jahazi SSO / federation** — `backend/internal/auth/federation_refresh_test.go`, `internal/app/auth_refresh_test.go`, `android` `AuthSessionRefreshTest.kt`, and `AUTH_SILENT_REFRESH_SPEC.md`; `FEDERATION_CLIENTS` handling in `internal/config/config.go`.
 - **Money/marketplace domain tests** — `internal/money/money_test.go`, `internal/market/retire_test.go`, `internal/app/production_payments_test.go`, `internal/app/market_test.go`.
@@ -195,20 +213,19 @@ Also open: `isMinifyEnabled = false` for release (`app/build.gradle.kts:71`), so
 
 ## 📝 Notes
 
-**Toolchain actually used for the checks above:** `source /tmp/bmrv-toolchain/env.sh` (Go 1.27.5, OpenJDK 17, Gradle 8.9, `GRADLE_USER_HOME=/tmp/bmrv-gradle`), plus `/tmp/bmrv-toolchain/iota-cli/iota` (1.38.2). `backend/go.mod` asks for `go 1.25`; CI installs the version from `go.mod` via `go-version-file`, so the local and CI formatters are not the same binary — the gofmt list above is what a newer gofmt reports.
+**Toolchain actually used for the checks above:** `source /tmp/bmrv-toolchain/env.sh` (Go 1.27.5, OpenJDK 17, Gradle 8.9, `GRADLE_USER_HOME=/tmp/bmrv-gradle`), plus `/tmp/bmrv-toolchain/iota-cli/iota` (1.38.2). `backend/go.mod` asks for `go 1.25` and CI installs that via `go-version-file`, so the gofmt result was re-run against the pinned toolchain too (`GOTOOLCHAIN=go1.25.5 go env GOROOT` → `/tmp/bmrv-gomodcache/golang.org/toolchain@v0.0.1-go1.25.5.darwin-arm64`); both formatters report the module clean, so the local and CI answers agree on this tree. Other checks above were run on 1.27.5 only.
 
 **Release checklist (replaces the old one):**
 - [ ] CI has run green on `main` for go / android / web / chain-manifest / chain-build
-- [ ] `gofmt -l` returns nothing — 8 of 10 done, `internal/config/config.go` and `internal/evidence/prune.go` left with their authors (item 2)
+- [x] `gofmt -l` returns nothing across the whole backend module — measured locally 2026-12-31 with both Go 1.27.5 and the go.mod-pinned go1.25.5; the first CI run is still open above
 - [ ] `chain/Move.toml` has a `bahari_identity` pin and `iota move test` runs in CI (item 3)
 - [x] `chain/Move.lock` regenerated from the git-pinned manifest (item 3)
 - [ ] `KMS_KEK` in `backend/tmp-web3.env` rotated, and history purged if this repo stays public (item 17)
 - [x] Admin exports render, are downloadable, and expire — code and unit tests only, no Postgres-scale render (item 4)
-- [x] `web/` and `admin-dashboard/` have a deploy target — written, never built (item 9)
+- [ ] `web/` and `admin-dashboard/` deploy targets are proven — Dockerfiles, `fly.toml`, `nginx.conf` and `deploy/fly-deploy.sh` exist (`e9d44b9`) but no image has ever been built, so the container config is unverified (item 9)
 - [ ] KYC decision recorded: provider selected, or live sales gated off explicitly (item 5)
 - [ ] Registry provider decision recorded (item 6)
 - [ ] Twilio/Resend sends are real or the log lines stop claiming delivery (item 7)
-- [ ] `web/` and `admin-dashboard/` have a deploy target (item 9)
 - [ ] Admin-cap custody decision written down with recovery procedure, then mainnet (item 10)
 - [ ] Release build with minification tested (item 15)
 - [ ] Version numbers, release notes, staged rollout plan (5% → 20% → 50% → 100%)

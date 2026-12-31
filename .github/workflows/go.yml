@@ -8,8 +8,10 @@
 #   go build ./...   -> exit 0
 #   go vet ./...     -> exit 0
 #   go test -count=1 ./... -> exit 0, 13 packages ok (internal/app alone: 128s)
-#   gofmt -l .       -> 9 files unformatted  => therefore gated incrementally
-#                       on pull requests, and in full on the weekly schedule.
+#   gofmt -l .       -> clean as of 2026-12-31, measured with both the go.mod
+#                       toolchain (go1.25.5, which this workflow installs) and
+#                       Go 1.27.5. It was written while backend/ still had
+#                       unformatted files, which is why the gate is two jobs.
 #
 # No service container is configured: the suite is self-contained on sqlite
 # (backend/internal/database/migrations/sqlite). The only Postgres-touching test,
@@ -84,8 +86,8 @@ jobs:
           path: ${{ runner.temp }}/gotest.json
           if-no-files-found: ignore
 
-  # Blocks new formatting debt without turning every PR red over the nine files
-  # that were already committed unformatted (listed in TODO.md).
+  # Blocks new formatting debt at the file level, so a contributor cannot land a
+  # diff that only the full-repo job below would notice.
   gofmt-pr:
     name: gofmt (changed files)
     if: github.event_name == 'pull_request'
@@ -120,9 +122,11 @@ jobs:
           fi
           echo "gofmt clean for this PR."
 
-  # Full-repo gofmt. This is expected to FAIL until the backlog in TODO.md is
-  # cleared; it is scheduled rather than PR-blocking precisely so the failure is
-  # a standing reminder instead of an excuse to disable CI.
+  # Full-repo gofmt. Written when the module had a formatting backlog and this job
+  # was expected to be red; the backlog is now cleared, so it stays on the push and
+  # workflow_dispatch triggers as a guard for files no PR touched — a merge can
+  # leave a file unformatted that per-file gating never looks at. There is no
+  # schedule trigger here, so this fails on the push that introduces the debt.
   gofmt-backlog:
     name: gofmt (whole repo, backlog)
     if: github.event_name != 'pull_request'
