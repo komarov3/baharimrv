@@ -25,6 +25,7 @@ import ke.co.baharilink.baharimrv.domain.COORDINATE_SOURCE_GPS
 import ke.co.baharilink.baharimrv.domain.COORDINATE_SOURCE_MANUAL
 import ke.co.baharilink.baharimrv.domain.COORDINATE_SOURCE_NETWORK
 import ke.co.baharilink.baharimrv.domain.COORDINATE_SOURCE_UNRECORDED
+import ke.co.baharilink.baharimrv.domain.validateCaptureGeometry
 import ke.co.baharilink.baharimrv.location.DeviceLocationRepository
 import ke.co.baharilink.baharimrv.location.cleanupOldCaptureTempFiles
 import ke.co.baharilink.baharimrv.location.deleteTemporaryCameraFile
@@ -484,6 +485,10 @@ class MonitorViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(saving = true, error = null, message = null) }
             try {
+                // Checked before anything is written: an out-of-range coordinate saved here becomes
+                // a record that can never sync, and the person holding the phone is already gone.
+                validateCaptureGeometry(current.latitude, current.longitude, current.gpsAccuracy)
+                    ?.let { throw CopyFailure(it) }
                 val input = CaptureInput(
                     projectId = current.projectId,
                     plotId = current.plotId,

@@ -1,6 +1,6 @@
 # BahariMRV TODO & Enhancement Tracker
 
-**Last verified:** 2026-12-31 against commit `7afef3a feat(notifications): persist the in-app feed and expose it over the API`, re-read the same day against `159fa51`, again against `8e74ba5`, again against `9e26523`, and again against `a5002e0` — the current `main` head. Items 14, 16, 18 and 19 were re-measured at `a5002e0` rather than carried forward, and the `DEVELOPMENT.md` claims this file makes about that document were re-checked against the document itself, and the test counts in this file are counts from that tree with the command that produced them, not from the December 2024 revision this document replaced.
+**Last verified:** 2026-12-31 against commit `7afef3a feat(notifications): persist the in-app feed and expose it over the API`, re-read the same day against `159fa51`, again against `8e74ba5`, again against `9e26523`, and again against `a5002e0`, and again against `bf31015` — the current `main` head. Items 14, 16, 18 and 19 were re-measured at `a5002e0` rather than carried forward, and the `DEVELOPMENT.md` claims this file makes about that document were re-checked against the document itself, and the test counts in this file are counts from that tree with the command that produced them, not from the December 2024 revision this document replaced.
 
 **Landed after the review below** (each was committed with the checks it could actually run):
 `07a5501` export jobs render into downloadable CSV artefacts · `5208e33` disputes and
@@ -20,7 +20,7 @@ evidence/tile pruning · `d09dc1e` Android caches scoped per account and purged 
 for real and the console grew its action column · `f8a105f` this file's own gofmt and CI claims
 corrected against the workflow files · `2ef1248` the Android detail screen reads anchor state from
 the server's `readback` instead of a stored flag · `9fa640e` the chain docs describe the eight modules
-that exist · `e18c8bc` the deployment status quotes the live ledger instead of guessing · `9e26523` items 16 and 18 restated from measurements taken on that tree · `4d86945` `DEVELOPMENT.md` rewritten against the server's measured behaviour instead of remembered defaults · `a5002e0` the tracked 26 MB build binary untracked (item 19).
+that exist · `e18c8bc` the deployment status quotes the live ledger instead of guessing · `9e26523` items 16 and 18 restated from measurements taken on that tree · `4d86945` `DEVELOPMENT.md` rewritten against the server's measured behaviour instead of remembered defaults · `a5002e0` the tracked 26 MB build binary untracked (item 19) · `bf31015` item 19 and the `DEVELOPMENT.md` pointer closed against their own commits.
 
 **Supersedes:** the December 2024 revision, which was materially wrong (it described "2 test files" for Android and "4 test files" for the backend; the tree has 42 Android unit-test files (`find android/app/src/test -name '*Test.kt'`) and 51 Go test files (`git ls-files 'backend/***_test.go'`), and it claimed a Google Maps API key was wired into `build.gradle.kts` when no Maps dependency, manifest placeholder, or `GOOGLE_MAPS_API_KEY` reference exists anywhere under `android/`).
 
@@ -190,7 +190,32 @@ Re-measured at `e18c8bc` rather than carried forward from `8e74ba5`, and the lin
 The `anchorStatus` wiring was not merely unused, it was wrong: the interface declared the response as `ProvenanceEventDto`, so `readback`, `canRetry` and `revocation` were dropped even when the server sent them. `2ef1248` gives the call its own `AnchorStatusDto` and derives the verdict from `readback` alone — the one surface where a wrong word becomes a claim a buyer can act on. The code that arrived for this area did not compile either (`maxByOrNull { version to epochMs }` picks on a `Pair`, which is not `Comparable`); what landed instead is an explicit fold at `AnchorState.kt:169-177` with the ordering rule isolated at `:180-183`.
 `updateListing` has tested domain logic and still no screen: `domain/ListingEdit.kt` sends only the changed field, treats `12.50`/`12.5`/`12.500` as equal, normalises currency to `USD`, and returns null for a blank patch instead of the 422 the server would answer. Only `hasListedField` escapes into production (`ProjectRepository.kt:44`, used at `:173`); `listingEditRequest`, `listingEditInputFrom`, `validateListingEditFields`, `LISTING_EDIT_STATUSES` and `ListingEditFormInput` appear only in that file and `ListingEditTest.kt`. The missing piece is a seller-side edit sheet — this app's marketplace surface is buyer-only — so it stays unwired rather than gaining an invented screen to consume a helper. `payoutAccount` likewise needs a contributor settings screen that does not exist.
 Still not device-verified: no emulator and no attached phone here. The gate that ran is the JVM one — `./gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin :app:testDebugUnitTest --rerun-tasks` → BUILD SUCCESSFUL in 31s, 44 suites, 307 tests, 0 failures, 0 errors, 0 skipped, measured at `2ef1248`; `9fa640e` and `e18c8bc` change no `.kt`. Item 15 therefore stands as written.
-Related Tier-3 gaps in the same app, still open: batch pickers, lat/lng range validation before submit, the coordinate-quality submit gate with mock-location surfacing and per-record attestation, monitoring/evidence-manifest export, a password-recovery affordance, an accessibility pass, and the 10-activity history ceiling (`MonitoringRepository.kt:705`, read at `:589`, `MAX_HISTORY_ACTIVITIES = 10`) which silently caps how much server history a monitor pulls.
+Related Tier-3 gaps in the same app, still open: batch pickers, the coordinate-quality submit
+gate with mock-location surfacing and per-record attestation, monitoring/evidence-manifest export, a
+password-recovery affordance, an accessibility pass, and the 10-activity history ceiling
+(`MonitoringRepository.kt:708`, read at `:590`, `MAX_HISTORY_ACTIVITIES = 10`) which silently caps how
+much server history a monitor pulls.
+
+**"lat/lng range validation before submit" was wrong as written, and the bullet hid the actual bug.**
+A range check did exist — `MonitoringRepository.validate()` at `:689` of the file before this commit,
+run as the first thing `saveCapture` does, so an out-of-range coordinate could never enter the queue.
+The other two inserts cannot bypass it either (numbering as it stands now): `:553` clones geometry
+from an already-validated local record and `:626` stores rows the server itself produced. What did not exist was any check on the form
+side, and the queue's numbers had drifted from the API's. `validateCapture`
+(`backend/internal/mrv/monitoring.go:398-403`) accepts an accuracy of exactly 0 and rejects anything
+above 10,000 m; the queue demanded accuracy strictly greater than zero and set no ceiling at all. A
+device reporting `0.0` therefore could not save a record the server would have taken, and a 50,000 m
+reading saved, queued, and came back as a permanent failure — by which time the monitor has left the
+plot. `domain/CaptureRules.kt` now holds those bounds once; `MonitorViewModel.save()` and
+`MonitoringRepository.validate()` both call it instead of restating the numbers; and 10 JVM tests pin
+both boundaries in both directions (`./gradlew :app:testDebugUnitTest --rerun-tasks` → 45 suites, 317
+tests, 0 failures, 0 errors, 0 skipped). Still open, and narrower than the bullet claimed: the message
+arrives as one line in `state.error` rather than under the offending box, and `LocationFix.isMock`
+(`location/DeviceLocationRepository.kt:29`, set at `:67`, detected at `:90-96`) is computed and read by
+nothing in the app — so a spoofed fix is known to the code that captures it and invisible to the record
+it writes, which goes out as `coordinateSource: "gps"`. Sending it as anything else would not help
+today either: the server's `normalizeCoordinateSource` (`monitoring.go:255-266`) maps any value it does
+not recognise to `unrecorded`, so the fact would be dropped rather than refused.
 
 Account deletion is no longer on that list in the backend or on the web: `f8f3ec6` adds `GET /users/me/export` and `POST /users/me/close` (pseudonymisation, not deletion, because anchored claims must keep resolving) and `0a8e615` puts both on the profile page. **Android still has no screen for either** — grepping `android/app/src` for `users/me/close`, `users/me/export`, `closeAccount` or `downloadMyData` matches nothing, so a monitor can only close their account from a browser.
 `d09dc1e` did land the local half: caches are keyed per account and purged on sign-out, so a shared device no longer shows the previous person's records. The same commit moved the cache schema v2→v3 (`data/local/LocalData.kt:317`), and that has a release consequence: the migration adds `userId` with the sentinel `UNOWNED_USER_ID = "__unowned__"` (`LocalData.kt:43`, used at `:324` and `:328`) and keeps the rows rather than deleting them, so nothing is lost on upgrade — but every scoped query filters by owner, and outside its declaration those are the only matches under `android/app/src` — no production path re-claims them. A capture that was still unsynced when a device upgrades is therefore invisible **and** unsynced, quietly. Before an APK ships with this, a claim-on-first-login step is needed: retag rows where `userId = UNOWNED_USER_ID` to the account that signs in, and say so on screen so the person knows what was recovered. Not device-verified: no emulator and no attached phone here.

@@ -1567,6 +1567,9 @@
     <string name="mon_err_latitude_required">Lati inahitajika</string>
     <string name="mon_err_longitude_required">Longitudo inahitajika</string>
     <string name="mon_err_accuracy_required">Usahihi wa nafasi unahitajika</string>
+    <string name="mon_err_latitude_range">Lati lazima iwe namba kati ya -90 na 90</string>
+    <string name="mon_err_longitude_range">Longitudo lazima iwe namba kati ya -180 na 180</string>
+    <string name="mon_err_accuracy_range">Usahihi wa nafasi lazima uwe namba ya mita kati ya 0 na 10,000</string>
     <string name="mon_err_planted_count_required">Idadi iliyopandwa inahitajika</string>
     <string name="mon_err_alive_count_required">Idadi hai inahitajika</string>
     <string name="mon_err_average_height_required">Urefu wa wastani unahitajika</string>
@@ -1682,7 +1685,7 @@
     <string name="repo_err_record_ids_required">Vitambulisho vya mradi, kigawo na shughuli vinahitajika</string>
     <string name="repo_err_species_version_required">Spishi na toleo la mbinu vinahitajika</string>
     <string name="repo_err_coordinates_range">Viwianishi viko nje ya mipaka</string>
-    <string name="repo_err_accuracy_positive">Usahihi wa nafasi lazima uzidi sifuri</string>
+    <string name="repo_err_accuracy_range">Usahihi wa nafasi uko nje ya mita 0 hadi 10,000 zinazokubalika</string>
     <string name="repo_err_alive_count_range">Idadi hai lazima iwe kati ya sifuri na idadi iliyopandwa</string>
     <string name="repo_err_height_positive">Urefu wa wastani lazima uzidi sifuri</string>
     <string name="repo_err_observations_length">Uchunguzi wa uwandani lazima uwe wa herufi %1$d au chache</string>

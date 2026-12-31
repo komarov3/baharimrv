@@ -43,6 +43,7 @@ import ke.co.baharilink.baharimrv.domain.batchHttpFailureDecision
 import ke.co.baharilink.baharimrv.domain.buildDraftCopy
 import ke.co.baharilink.baharimrv.domain.canCopyAsNewDraft
 import ke.co.baharilink.baharimrv.domain.canDiscardLocalDraft
+import ke.co.baharilink.baharimrv.domain.captureGeometryBoundsError
 import ke.co.baharilink.baharimrv.domain.deviceTimestamp
 import ke.co.baharilink.baharimrv.domain.isAutoSyncCandidate
 import ke.co.baharilink.baharimrv.domain.isEvidenceEligibleForRecord
@@ -685,8 +686,10 @@ class MonitoringRepository @Inject constructor(
         if (!(input.species.isNotBlank() && input.methodologyVersion.isNotBlank())) {
             throw CopyFailure(UiText(R.string.repo_err_species_version_required))
         }
-        if (!(input.latitude in -90.0..90.0 && input.longitude in -180.0..180.0)) throw CopyFailure(UiText(R.string.repo_err_coordinates_range))
-        if (!(input.gpsAccuracyMeters.isFinite() && input.gpsAccuracyMeters > 0)) throw CopyFailure(UiText(R.string.repo_err_accuracy_positive))
+        // Bounds live in domain/CaptureRules.kt so the queue and the form cannot drift apart from
+        // each other or from the server that will judge the record on sync.
+        captureGeometryBoundsError(input.latitude, input.longitude, input.gpsAccuracyMeters)
+            ?.let { throw CopyFailure(it) }
         if (!(input.plantedCount > 0 && input.aliveCount >= 0 && input.aliveCount <= input.plantedCount)) {
             throw CopyFailure(UiText(R.string.repo_err_alive_count_range))
         }
