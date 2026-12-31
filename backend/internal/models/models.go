@@ -422,6 +422,15 @@ type ProvenanceEvent struct {
 	ObjectID        string         `json:"objectId,omitempty"`
 	CreatedAt       time.Time      `json:"createdAt"`
 	ConfirmedAt     *time.Time     `json:"confirmedAt,omitempty"`
+	// Revocation is additive: the on-chain anchor object is frozen and can never be
+	// rewritten, so notary::emit_revoked only emits an event. These columns are the
+	// platform's record of that event, and RevokeError keeps a failed publication
+	// visible instead of silently leaving a revoked-looking row.
+	RevokedAt    *time.Time `json:"revokedAt,omitempty"`
+	RevokedBy    string     `gorm:"type:uuid" json:"revokedBy,omitempty"`
+	RevokeReason string     `gorm:"type:text;not null" json:"revokeReason,omitempty"`
+	RevokeTxRef  string     `json:"revokeTxRef,omitempty"`
+	RevokeError  string     `gorm:"type:text;not null" json:"revokeError,omitempty"`
 }
 
 type AnchorAttempt struct {
@@ -435,12 +444,12 @@ type AnchorAttempt struct {
 }
 
 type Correction struct {
-	ID                 string    `gorm:"type:uuid;primaryKey" json:"id"`
-	ActivityID         string    `gorm:"type:uuid;index;not null" json:"activityId"`
-	PreviousEventID    string    `gorm:"type:uuid;index;not null" json:"previousEventId"`
-	SupersedingEventID string    `gorm:"type:uuid;index" json:"supersedingEventId,omitempty"`
-	Reason             string    `gorm:"type:text;not null" json:"reason"`
-	RequestedBy        string    `gorm:"type:uuid;not null" json:"requestedBy"`
+	ID                 string `gorm:"type:uuid;primaryKey" json:"id"`
+	ActivityID         string `gorm:"type:uuid;index;not null" json:"activityId"`
+	PreviousEventID    string `gorm:"type:uuid;index;not null" json:"previousEventId"`
+	SupersedingEventID string `gorm:"type:uuid;index" json:"supersedingEventId,omitempty"`
+	Reason             string `gorm:"type:text;not null" json:"reason"`
+	RequestedBy        string `gorm:"type:uuid;not null" json:"requestedBy"`
 	// Status stays "open" until an admin records whether the corrected submission
 	// landed. A verifier requesting corrections closes the request, so without this the
 	// activity has no way back into the verification queue.
@@ -452,10 +461,10 @@ type Correction struct {
 }
 
 type Dispute struct {
-	ID         string     `gorm:"type:uuid;primaryKey" json:"id"`
-	ActivityID string     `gorm:"type:uuid;index;not null" json:"activityId"`
-	Status     string     `gorm:"not null;default:'open';index" json:"status"`
-	Reason     string     `gorm:"type:text;not null" json:"reason"`
+	ID         string `gorm:"type:uuid;primaryKey" json:"id"`
+	ActivityID string `gorm:"type:uuid;index;not null" json:"activityId"`
+	Status     string `gorm:"not null;default:'open';index" json:"status"`
+	Reason     string `gorm:"type:text;not null" json:"reason"`
 	// PreviousStatus is the activity status the dispute displaced. Without it a
 	// dismissed dispute has nothing to restore, because the lifecycle status is
 	// overwritten when the dispute opens.

@@ -137,6 +137,56 @@ func (i *IOTA) ReadAnchor(ctx context.Context, objectID string) (AnchorRecord, e
 	return record, nil
 }
 
+// RevokeAnchor asks the executor to call notary::emit_revoked, which needs the
+// AdminCap. A deployment without custody of that cap gets whatever error the
+// executor reports (it cannot even build the transaction), and the caller keeps
+// the revocation as an off-chain record rather than dropping it.
+func (i *IOTA) RevokeAnchor(ctx context.Context, request RevokeRequest) (RevokeResult, error) {
+	if i.executorURL == "" || i.packageID == "" {
+		return RevokeResult{}, fmt.Errorf("%w: anchor executor or package is not configured", ErrUnavailable)
+	}
+	payload := map[string]any{
+		"operation":  "revoke_anchor",
+		"package_id": i.packageID,
+		"event_id":   request.EventID,
+		"object_id":  request.ObjectID,
+		"reason":     request.Reason,
+		"network":    "testnet",
+	}
+	var response RevokeResult
+	if err := i.execute(ctx, payload, &response); err != nil {
+		return RevokeResult{}, err
+	}
+	if response.TransactionRef == "" {
+		return RevokeResult{}, fmt.Errorf("revocation executor returned no transaction reference")
+	}
+	response.Network = "testnet"
+	return response, nil
+}
+
+// ReadRevocation asks the executor to look for an AnchorRevoked event naming this
+// object. The frozen anchor cannot answer the question, so this is the only way to
+// confirm a revocation that was published outside the platform.
+func (i *IOTA) ReadRevocation(ctx context.Context, objectID string) (Revocation, error) {
+	if i.executorURL == "" || i.packageID == "" {
+		return Revocation{}, fmt.Errorf("%w: anchor executor or package is not configured", ErrUnavailable)
+	}
+	var response struct {
+		Published      bool   `json:"published"`
+		TransactionRef string `json:"transaction_reference"`
+		EventID        string `json:"event_id"`
+	}
+	if err := i.execute(ctx, map[string]any{
+		"operation":  "read_revocation",
+		"package_id": i.packageID,
+		"object_id":  objectID,
+		"network":    "testnet",
+	}, &response); err != nil {
+		return Revocation{}, err
+	}
+	return Revocation{Published: response.Published, TransactionRef: response.TransactionRef, EventID: response.EventID}, nil
+}
+
 func (i *IOTA) ResolveIdentity(ctx context.Context, didDocumentRef string) (bool, error) {
 	fields, err := i.objectFields(ctx, didDocumentRef)
 	if err != nil {

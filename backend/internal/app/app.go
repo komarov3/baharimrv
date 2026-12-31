@@ -36,12 +36,13 @@ import (
 // database handle, the evidence content store, and the satellite service, whose
 // refresh queue the caller owns.
 type App struct {
-	Handler   http.Handler
-	DB        *gorm.DB
-	Evidence  *evidence.Store
-	Satellite *satellite.Service
-	Market    *market.Service
-	Exports   *exports.Service
+	Handler    http.Handler
+	DB         *gorm.DB
+	Evidence   *evidence.Store
+	Satellite  *satellite.Service
+	Market     *market.Service
+	Exports    *exports.Service
+	Provenance *provenance.Service
 }
 
 // Build wires every adapter, service and route from cfg. Chain, satellite,
@@ -131,6 +132,7 @@ func Build(cfg config.Config) (*App, error) {
 	notifier := notifications.NewService(db)
 	jahaziService.SetNotifier(notifier)
 	verifications.SetNotifier(notifier)
+	anchors.SetNotifier(notifier)
 	exportSvc, err := exports.NewService(db, cfg.ExportsRoot)
 	if err != nil {
 		return nil, err
@@ -165,6 +167,7 @@ func Build(cfg config.Config) (*App, error) {
 			Notifications: notifier,
 		}),
 		DB: db, Evidence: store, Satellite: imagery, Market: marketplace, Exports: exportSvc,
+		Provenance: anchors,
 	}, nil
 }
 

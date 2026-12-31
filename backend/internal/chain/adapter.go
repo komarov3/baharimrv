@@ -38,7 +38,43 @@ type AnchorRecord struct {
 	// The deployed ProvenanceAnchor has `superseded: bool`; there is no
 	// superseded_by_id field on chain.
 	Superseded bool `json:"superseded"`
-	Revoked    bool `json:"revoked"`
+	// Revoked is read from the anchor object and is always false for the deployed
+	// package: the record is written with revoked: false and then freeze_object'ed,
+	// so no transaction can ever set it. Revocation lives in the AnchorRevoked event;
+	// see Revoker.
+	Revoked bool `json:"revoked"`
+}
+
+type RevokeRequest struct {
+	// EventID is the ProvenanceEvent id, which is what the on-chain registry keys
+	// anchors by; ObjectID is the anchor object the event refers to.
+	EventID  string `json:"event_id"`
+	ObjectID string `json:"object_id"`
+	Reason   string `json:"reason"`
+}
+
+type RevokeResult struct {
+	ObjectID       string `json:"objectId"`
+	TransactionRef string `json:"transaction_reference"`
+	Network        string `json:"network"`
+}
+
+// Revocation is what the ledger says about one anchor's revocation. Because the anchor
+// object is frozen, the only on-chain evidence is an AnchorRevoked event naming it.
+type Revocation struct {
+	Published      bool   `json:"published"`
+	TransactionRef string `json:"transaction_reference"`
+	EventID        string `json:"event_id"`
+}
+
+// Revoker is implemented by adapters that can talk to a package whose entry points include
+// notary::emit_revoked, and by adapters that can read its events back. emit_revoked takes
+// an &AdminCap, so an environment without custody of that cap cannot publish a revocation
+// even when the adapter is live; Sandbox deliberately does not implement this interface,
+// and callers must treat a missing Revoker as "off-chain only" rather than an error.
+type Revoker interface {
+	RevokeAnchor(ctx context.Context, req RevokeRequest) (RevokeResult, error)
+	ReadRevocation(ctx context.Context, objectID string) (Revocation, error)
 }
 
 type Adapter interface {

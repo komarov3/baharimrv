@@ -53,6 +53,9 @@ func run() error {
 	// Export artefacts are rendered off the request path; a queued job stays queued
 	// across a restart and is picked up by the first pass after boot.
 	go built.Exports.RunLoop(background)
+	// Publishes revocations that never reached the ledger and picks up AnchorRevoked events
+	// emitted outside the platform. Returns at once for an adapter that cannot do either.
+	go built.Provenance.RevocationRunLoop(background, cfg.RevocationInterval)
 	serveErrors := make(chan error, 1)
 	go func() {
 		slog.Info("baharimrv api listening", "address", server.Addr, "environment", cfg.Environment,

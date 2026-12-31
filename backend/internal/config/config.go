@@ -71,8 +71,9 @@ type Config struct {
 
 	EvidenceRoot string
 	// ExportsRoot holds rendered admin CSV artefacts until their download window closes.
-	ExportsRoot     string
-	IOTAExplorerURL string
+	ExportsRoot        string
+	RevocationInterval time.Duration
+	IOTAExplorerURL    string
 	// Gas station: monitors sponsor wallet and auto-faucets when low
 	IOTASponsorAddress  string
 	IOTAGasThreshold    uint64
@@ -221,6 +222,7 @@ func Load() (Config, error) {
 
 		EvidenceRoot:        value("EVIDENCE_ROOT", "data/evidence"),
 		ExportsRoot:         value("EXPORTS_ROOT", "data/exports"),
+		RevocationInterval:  duration("REVOCATION_INTERVAL", 15*time.Minute),
 		IOTAExplorerURL:     os.Getenv("IOTA_EXPLORER_URL"),
 		IOTASponsorAddress:  os.Getenv("IOTA_SPONSOR_ADDRESS"),
 		IOTAGasThreshold:    uint64Value("IOTA_GAS_THRESHOLD", 100000000),

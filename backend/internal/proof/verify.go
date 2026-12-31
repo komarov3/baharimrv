@@ -151,10 +151,26 @@ func (s *Service) checkChain(ctx context.Context, snapshot Snapshot) Check {
 		check.Detail = "No anchor object has been recorded for this claim."
 		return check
 	}
+	if revoked, isRevoked := s.anchors.RevocationForObject(snapshot.Chain.ObjectID); isRevoked {
+		// Placed before the mode check: a revocation this platform recorded is true of
+		// the claim regardless of which ledger the anchor lives on, and the frozen
+		// on-chain object can never report one itself. The admin's reason text stays off
+		// this artefact on purpose: a proof is public and the reason may name people.
+		check.Status = failed
+		if revoked.Published {
+			check.Detail = "An AnchorRevoked event was published for this commitment on " + s.anchors.Network() + ", so this claim is no longer authoritative."
+		} else {
+			check.Detail = "The issuer revoked this claim on " + revoked.RevokedAt.Format("2006-01-02") + ". The revocation has not been published to the ledger."
+		}
+		return check
+	}
 	if s.anchors.Mode() != "iota" {
 		check.Detail = "Chain anchoring runs in " + s.anchors.Mode() + " mode. The stored commitment has no public IOTA object to read back."
 		return check
 	}
+	// The deployed anchor is frozen with revoked=false and can never be mutated, so a
+	// chain readback can never report a revocation; the block above is what makes
+	// retraction visible.
 	record, err := s.anchors.ReadAnchor(ctx, snapshot.Chain.ObjectID)
 	switch {
 	case errors.Is(err, chain.ErrNotFound):
@@ -170,8 +186,10 @@ func (s *Service) checkChain(ctx context.Context, snapshot Snapshot) Check {
 		check.Status = failed
 		check.Detail = "The on-chain commitment differs from the proof snapshot."
 	case record.Revoked:
+		// Reachable only if a future package makes the field mutable; the deployed
+		// frozen anchor always answers false.
 		check.Status = failed
-		check.Detail = "The anchor object is marked revoked on-chain."
+		check.Detail = "The anchor object reports itself revoked."
 	default:
 		check.Status = passed
 		check.Detail = "On-chain commitment matches the snapshot on " + s.anchors.Network() + "."

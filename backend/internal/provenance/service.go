@@ -78,6 +78,7 @@ type Service struct {
 	chain            chain.Adapter
 	explorerOverride string
 	now              func() time.Time
+	notifier         Notifier
 }
 
 func NewService(db *gorm.DB, adapter chain.Adapter, explorerOverride string) *Service {
@@ -313,6 +314,11 @@ type EventView struct {
 	ObjectID       string    `json:"objectId,omitempty"`
 	Version        int       `json:"version"`
 	Detail         string    `json:"detail"`
+	// RevokedAt and Revocation keep a retraction visible in the activity feed.
+	// "unpublished" means the ledger was never told, so a reader cannot mistake a local
+	// retraction for an on-chain revocation.
+	RevokedAt  *time.Time `json:"revokedAt,omitempty"`
+	Revocation string     `json:"revocation,omitempty"`
 }
 
 // View projects a stored event. An unconfirmed event never exposes a chain
@@ -329,6 +335,7 @@ func (s *Service) View(event models.ProvenanceEvent, actor string) EventView {
 		Commitment: event.Commitment, ChainReference: reference,
 		ExplorerURL: s.ExplorerTransaction(event), ObjectID: event.ObjectID,
 		Version: event.Version, Detail: detailFor(event, s.chain.Network()),
+		RevokedAt: event.RevokedAt, Revocation: RevocationState(event),
 	}
 }
 
@@ -366,7 +373,10 @@ func detailFor(event models.ProvenanceEvent, network string) string {
 	case StatusSuperseded:
 		return "Superseded by a later version of this claim."
 	case StatusRevoked:
-		return "Revoked by an authorised issuer."
+		if event.RevokeTxRef != "" {
+			return "Revoked by an authorised issuer, with the revocation recorded on " + network + "."
+		}
+		return "Revoked by an authorised issuer. The ledger has not been told, so an external verifier still sees the original anchor."
 	case StatusDisputed:
 		return "Under dispute."
 	default:
@@ -401,6 +411,11 @@ type AnchorStatus struct {
 	LastError   string `json:"lastError,omitempty"`
 	Readback    string `json:"readback"`
 	CanRetry    bool   `json:"canRetry"`
+	// Revocation is "none", "published" or "unpublished". The frozen chain object
+	// always reports revoked=false, so this platform's record is the only answer.
+	Revocation  string `json:"revocation"`
+	RevokedAt   string `json:"revokedAt,omitempty"`
+	RevokeError string `json:"revokeError,omitempty"`
 }
 
 func (s *Service) AnchorStatus(eventID string) (AnchorStatus, error) {
@@ -431,6 +446,11 @@ func (s *Service) AnchorStatus(eventID string) (AnchorStatus, error) {
 		status.LastError = last.Error
 	}
 	status.CanRetry = event.Status == StatusPending || event.Status == StatusFailed
+	status.Revocation = RevocationState(event)
+	status.RevokeError = event.RevokeError
+	if event.RevokedAt != nil {
+		status.RevokedAt = event.RevokedAt.UTC().Format(time.RFC3339)
+	}
 
 	// Only a live adapter has something to read back. In sandbox the answer is
 	// explicitly "no public chain", never an implied confirmation.

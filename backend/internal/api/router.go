@@ -289,6 +289,7 @@ func New(deps Dependencies) http.Handler {
 		session.POST("/admin/users/:id/disable", r.requireAdmin, r.adminDisableUser)
 		session.POST("/admin/users/:id/enable", r.requireAdmin, r.adminEnableUser)
 		session.POST("/admin/anchors/:id/retry", r.requireAdmin, r.adminRetryAnchor)
+		session.POST("/admin/anchors/:id/revoke", r.requireAdmin, bodyLimit, r.adminRevokeAnchor)
 		session.GET("/admin/config", r.requireAdmin, r.adminGetConfig)
 		session.PATCH("/admin/config/:key", r.requireAdmin, r.adminPatchConfig)
 		session.GET("/admin/alerts", r.requireAdmin, r.adminAlerts)
