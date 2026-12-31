@@ -22,11 +22,11 @@ import (
 
 const (
 	// Minimum balance below which we request from the faucet (in MIST = 10^-9 IOTA)
-	MinBalanceMIST    = 50_000_000 // ~0.05 IOTA
+	MinBalanceMIST = 50_000_000 // ~0.05 IOTA
 	// Faucet request amount (the faucet decides; this is informational)
-	FaucetCooldownSec  = 300        // 5 minutes between faucet requests
+	FaucetCooldownSec = 300 // 5 minutes between faucet requests
 	// Balance check interval
-	BalanceCheckMin    = 10         // check every 10 minutes
+	BalanceCheckMin = 10 // check every 10 minutes
 )
 
 // GasStation monitors the sponsor wallet balance and auto-faucets when low.

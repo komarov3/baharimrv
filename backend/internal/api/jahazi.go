@@ -22,6 +22,7 @@ import (
 	"github.com/baharilink/baharimrv/internal/models"
 	"github.com/gin-gonic/gin"
 )
+
 // jahaziHandlers is embedded into the router struct via the Dependencies.jahazi field.
 // The router methods below are the HTTP handlers for the Jahazi integration.
 
@@ -83,9 +84,9 @@ func (r *router) receiveRestorationClaim(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"claimId":   req.JahaziClaimID,
-		"status":    req.Status,
-		"expiresAt": req.ExpiresAt.UTC().Format("2006-01-02T15:04:05Z"),
+		"claimId":    req.JahaziClaimID,
+		"status":     req.Status,
+		"expiresAt":  req.ExpiresAt.UTC().Format("2006-01-02T15:04:05Z"),
 		"acceptedAt": req.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"),
 	})
 }
@@ -112,11 +113,11 @@ func (r *router) getRestorationClaimStatus(c *gin.Context) {
 	}
 
 	response := gin.H{
-		"claimId":         req.JahaziClaimID,
-		"status":          req.Status,
-		"totalUnits":      req.TotalUnits,
-		"fulfilledUnits":  req.FulfilledUnits,
-		"species":         req.Species,
+		"claimId":        req.JahaziClaimID,
+		"status":         req.Status,
+		"totalUnits":     req.TotalUnits,
+		"fulfilledUnits": req.FulfilledUnits,
+		"species":        req.Species,
 	}
 	if req.MatchedActivityID != "" {
 		response["matchedActivityId"] = req.MatchedActivityID

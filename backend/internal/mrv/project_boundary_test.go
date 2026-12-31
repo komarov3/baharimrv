@@ -54,8 +54,8 @@ func TestResolvePlotRejectsBadInput(t *testing.T) {
 			Boundary: json.RawMessage(`{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1]]]}`)},
 		"zero area boundary": {Code: "P1", AreaHectares: "1",
 			Boundary: json.RawMessage(`{"type":"Polygon","coordinates":[[[0,0],[0,0],[0,0],[0,0]]]}`)},
-		"negative accuracy": {Code: "P1", AreaHectares: "1", GpsAccuracyM: ptr(-1)},
-		"out of range point": {Code: "P1", Latitude: 999, AreaHectares: "1"},
+		"negative accuracy":   {Code: "P1", AreaHectares: "1", GpsAccuracyM: ptr(-1)},
+		"out of range point":  {Code: "P1", Latitude: 999, AreaHectares: "1"},
 		"invalid stated area": {Code: "P1", AreaHectares: "abc"},
 	}
 	for name, input := range cases {

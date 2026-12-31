@@ -33,12 +33,12 @@ func TestParsePolygonAcceptsClosedSquare(t *testing.T) {
 
 func TestParsePolygonRejectsBadShapes(t *testing.T) {
 	cases := map[string][]byte{
-		"not json":      []byte("{"),
-		"not polygon":   []byte(`{"type":"Point","coordinates":[39.67,-4.05]}`),
-		"two rings":     []byte(`{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,0]],[[0,0],[1,0],[1,1],[0,0]]]}`),
-		"too few":       []byte(`{"type":"Polygon","coordinates":[[[0,0],[1,0],[0,0]]]}`),
-		"unclosed":      []byte(`{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1]]]}`),
-		"out of range":  []byte(`{"type":"Polygon","coordinates":[[[0,0],[200,0],[200,1],[0,0]]]}`),
+		"not json":     []byte("{"),
+		"not polygon":  []byte(`{"type":"Point","coordinates":[39.67,-4.05]}`),
+		"two rings":    []byte(`{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,0]],[[0,0],[1,0],[1,1],[0,0]]]}`),
+		"too few":      []byte(`{"type":"Polygon","coordinates":[[[0,0],[1,0],[0,0]]]}`),
+		"unclosed":     []byte(`{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1]]]}`),
+		"out of range": []byte(`{"type":"Polygon","coordinates":[[[0,0],[200,0],[200,1],[0,0]]]}`),
 	}
 	for name, body := range cases {
 		if _, err := ParsePolygon(body); err == nil {

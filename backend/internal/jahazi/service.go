@@ -110,18 +110,18 @@ func (s *Service) VerifySignature(payload any, signature string) bool {
 // ClaimInput is the payload Jahazi sends when a community lead clicks
 // "Claim Restoration" on the portal.
 type ClaimInput struct {
-	ClaimID           string          `json:"claimId"`
-	JahaziProjectID   string          `json:"jahaziProjectId"`
-	MrvProjectID      string          `json:"mrvProjectId"`
-	Period            PeriodInput     `json:"period"`
-	TotalCostUsd      string          `json:"totalCostUsd"`
-	TotalUnits        int             `json:"totalUnits"`
-	Species           string          `json:"species"`
-	ContributorCount  int             `json:"contributorCount"`
-	ContributorJSON   json.RawMessage `json:"contributorBreakdown"`
-	Nonce             string          `json:"nonce"`
-	Signature         string          `json:"signature"`
-	CreatedAt         string          `json:"createdAt"`
+	ClaimID          string          `json:"claimId"`
+	JahaziProjectID  string          `json:"jahaziProjectId"`
+	MrvProjectID     string          `json:"mrvProjectId"`
+	Period           PeriodInput     `json:"period"`
+	TotalCostUsd     string          `json:"totalCostUsd"`
+	TotalUnits       int             `json:"totalUnits"`
+	Species          string          `json:"species"`
+	ContributorCount int             `json:"contributorCount"`
+	ContributorJSON  json.RawMessage `json:"contributorBreakdown"`
+	Nonce            string          `json:"nonce"`
+	Signature        string          `json:"signature"`
+	CreatedAt        string          `json:"createdAt"`
 }
 
 type PeriodInput struct {
@@ -183,9 +183,9 @@ func (s *Service) ReceiveClaim(input ClaimInput) (models.RestorationRequest, err
 		TotalUnits:       input.TotalUnits,
 		Species:          input.Species,
 		ContributorCount: input.ContributorCount,
-		ContributorJSON:   datatypes.JSON(input.ContributorJSON),
+		ContributorJSON:  datatypes.JSON(input.ContributorJSON),
 		Nonce:            input.Nonce,
-		Signature:         input.Signature,
+		Signature:        input.Signature,
 		Status:           models.RestorationClaimOpen,
 		ExpiresAt:        expiresAt,
 		CreatedAt:        now,
@@ -286,9 +286,9 @@ func (s *Service) MatchActivity(activity models.ConservationActivity, measuremen
 
 		if err := s.db.Model(&models.ConservationActivity{}).Where("id = ?", activity.ID).
 			Updates(map[string]any{
-				"jahazi_funded":           true,
-				"restoration_request_id":  req.ID,
-				"updated_at":              now,
+				"jahazi_funded":          true,
+				"restoration_request_id": req.ID,
+				"updated_at":             now,
 			}).Error; err != nil {
 			return nil, err
 		}
@@ -332,8 +332,8 @@ type MrvLinkPayload struct {
 	ProjectID          string   `json:"projectId"`          // Jahazi project ID
 	RestorationClaimID string   `json:"restorationClaimId"` // Jahazi claim ID
 	ContentHash        string   `json:"contentHash"`
-	TxHash             string   `json:"txHash"`             // IOTA message ID (empty if pending)
-	CapturedAt         string   `json:"capturedAt"`         // ISO 8601
+	TxHash             string   `json:"txHash"`     // IOTA message ID (empty if pending)
+	CapturedAt         string   `json:"capturedAt"` // ISO 8601
 	Species            string   `json:"species"`
 	Count              int      `json:"count"`
 	EvidenceCIDs       []string `json:"evidenceCids"`
@@ -397,10 +397,10 @@ func (s *Service) GenerateMrvLink(activityID string, jahaziProjectID string) (Mr
 
 	// Compute content hash from canonical activity data.
 	contentData := map[string]any{
-		"activityId":    activity.ID,
-		"projectId":     activity.ProjectID,
-		"activityType":  activity.ActivityType,
-		"species":       species,
+		"activityId":     activity.ID,
+		"projectId":      activity.ProjectID,
+		"activityType":   activity.ActivityType,
+		"species":        species,
 		"count":          count,
 		"capturedAt":     activity.UpdatedAt.UTC().Format(time.RFC3339Nano),
 		"methodologyVer": activity.MethodologyVersion,
@@ -496,22 +496,22 @@ func (s *Service) PushMrvLink(ctx context.Context, payload MrvLinkPayload, jahaz
 // AttributionData is the per-tree CO2e and on-chain proof data Jahazi needs to
 // mint accurate certificates for tourists.
 type AttributionData struct {
-	ActivityID         string         `json:"activityId"`
-	ActivityType       string         `json:"activityType"`
-	ProjectID          string         `json:"projectId"`
-	ProjectName        string         `json:"projectName"`
-	Species            string         `json:"species"`
-	SeedlingsCount     int            `json:"seedlingsCount"`
-	AreaHa             string         `json:"areaHa"`
-	CapturedAt         string         `json:"capturedAt"`
-	MethodologyVersion string         `json:"methodologyVersion"`
-	PerTreeCo2eKg5yr   string         `json:"perTreeCo2eKg5yr"`
-	TotalCo2eKg5yr     string         `json:"totalCo2eKg5yr"`
-	Iota               IotaProof      `json:"iota"`
-	VerifierAttestation *AttestationData `json:"verifierAttestation,omitempty"`
-	ProofID            string         `json:"proofId"`
-	JahaziFunded       bool           `json:"jahaziFunded"`
-	RestorationRequestID *string       `json:"restorationRequestId,omitempty"`
+	ActivityID           string           `json:"activityId"`
+	ActivityType         string           `json:"activityType"`
+	ProjectID            string           `json:"projectId"`
+	ProjectName          string           `json:"projectName"`
+	Species              string           `json:"species"`
+	SeedlingsCount       int              `json:"seedlingsCount"`
+	AreaHa               string           `json:"areaHa"`
+	CapturedAt           string           `json:"capturedAt"`
+	MethodologyVersion   string           `json:"methodologyVersion"`
+	PerTreeCo2eKg5yr     string           `json:"perTreeCo2eKg5yr"`
+	TotalCo2eKg5yr       string           `json:"totalCo2eKg5yr"`
+	Iota                 IotaProof        `json:"iota"`
+	VerifierAttestation  *AttestationData `json:"verifierAttestation,omitempty"`
+	ProofID              string           `json:"proofId"`
+	JahaziFunded         bool             `json:"jahaziFunded"`
+	RestorationRequestID *string          `json:"restorationRequestId,omitempty"`
 }
 
 type IotaProof struct {
@@ -609,21 +609,21 @@ func (s *Service) AttributionData(activityID string) (AttributionData, error) {
 	}
 
 	return AttributionData{
-		ActivityID:          activity.ID,
-		ActivityType:       activity.ActivityType,
-		ProjectID:          activity.ProjectID,
-		ProjectName:        project.Name,
-		Species:            species,
-		SeedlingsCount:     count,
-		AreaHa:             areaHa,
-		CapturedAt:         activity.UpdatedAt.UTC().Format(time.RFC3339),
-		MethodologyVersion: activity.MethodologyVersion,
-		PerTreeCo2eKg5yr:   fmt.Sprintf("%.4f", perTreeCo2e),
-		TotalCo2eKg5yr:     fmt.Sprintf("%.2f", totalCo2e),
-		Iota:               iotaProof,
-		VerifierAttestation: attData,
-		ProofID:            proofID,
-		JahaziFunded:       activity.JahaziFunded,
+		ActivityID:           activity.ID,
+		ActivityType:         activity.ActivityType,
+		ProjectID:            activity.ProjectID,
+		ProjectName:          project.Name,
+		Species:              species,
+		SeedlingsCount:       count,
+		AreaHa:               areaHa,
+		CapturedAt:           activity.UpdatedAt.UTC().Format(time.RFC3339),
+		MethodologyVersion:   activity.MethodologyVersion,
+		PerTreeCo2eKg5yr:     fmt.Sprintf("%.4f", perTreeCo2e),
+		TotalCo2eKg5yr:       fmt.Sprintf("%.2f", totalCo2e),
+		Iota:                 iotaProof,
+		VerifierAttestation:  attData,
+		ProofID:              proofID,
+		JahaziFunded:         activity.JahaziFunded,
 		RestorationRequestID: activity.RestorationRequestID,
 	}, nil
 }
@@ -633,13 +633,13 @@ func (s *Service) AttributionData(activityID string) (AttributionData, error) {
 // JahaziProjectView is the project listing shape Jahazi fetches to populate
 // its conservation catalog.
 type JahaziProjectView struct {
-	ID               string `json:"id"`
-	Name             string `json:"name"`
-	Status           string `json:"status"`
-	Species          string `json:"species"`
-	ConservationType string `json:"conservationType"`
-	JahaziProjectID  string `json:"jahaziProjectId,omitempty"`
-	MethodologyCode   string `json:"methodologyCode"`
+	ID                 string `json:"id"`
+	Name               string `json:"name"`
+	Status             string `json:"status"`
+	Species            string `json:"species"`
+	ConservationType   string `json:"conservationType"`
+	JahaziProjectID    string `json:"jahaziProjectId,omitempty"`
+	MethodologyCode    string `json:"methodologyCode"`
 	MethodologyVersion string `json:"methodologyVersion"`
 }
 
@@ -657,13 +657,13 @@ func (s *Service) ListJahaziProjects() ([]JahaziProjectView, error) {
 			continue
 		}
 		views = append(views, JahaziProjectView{
-			ID:                p.ID,
-			Name:              p.Name,
-			Status:            p.Status,
-			Species:           p.Species,
-			ConservationType:  p.ConservationType,
-			JahaziProjectID:   p.JahaziProjectID,
-			MethodologyCode:   methodology.Code,
+			ID:                 p.ID,
+			Name:               p.Name,
+			Status:             p.Status,
+			Species:            p.Species,
+			ConservationType:   p.ConservationType,
+			JahaziProjectID:    p.JahaziProjectID,
+			MethodologyCode:    methodology.Code,
 			MethodologyVersion: methodology.Version,
 		})
 	}
@@ -897,17 +897,19 @@ func parseFloat(s string) (float64, error) {
 // ── Errors ───────────────────────────────────────────────────────────────────
 
 var (
-	ErrInvalidSignature  = fmt.Errorf("invalid signature")
-	ErrDuplicateClaim    = fmt.Errorf("duplicate restoration claim (replay detected)")
-	ErrProjectNotFound   = fmt.Errorf("project not found")
-	ErrNotJahaziEnabled  = fmt.Errorf("project is not jahazi-enabled")
-	ErrClaimNotFound     = fmt.Errorf("restoration claim not found")
-	ErrActivityNotFound  = fmt.Errorf("activity not found")
+	ErrInvalidSignature = fmt.Errorf("invalid signature")
+	ErrDuplicateClaim   = fmt.Errorf("duplicate restoration claim (replay detected)")
+	ErrProjectNotFound  = fmt.Errorf("project not found")
+	ErrNotJahaziEnabled = fmt.Errorf("project is not jahazi-enabled")
+	ErrClaimNotFound    = fmt.Errorf("restoration claim not found")
+	ErrActivityNotFound = fmt.Errorf("activity not found")
 )
 
 // GetAdapter exposes the chain adapter for handler use.
 // Used by chain callback handlers to call new Move operations.
-func (s *Service) GetAdapter() interface{ AppendPlantingEntry(ctx context.Context, req interface{}) (interface{}, error) } {
+func (s *Service) GetAdapter() interface {
+	AppendPlantingEntry(ctx context.Context, req interface{}) (interface{}, error)
+} {
 	return nil // actual adapter is injected via ChainOps
 }
 
