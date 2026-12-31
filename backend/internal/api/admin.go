@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
@@ -104,11 +105,31 @@ func (r *router) adminVerificationRequests(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
+// adminAnchors projects the claim's own status alongside each attempt, because retry is
+// decided by the claim and not by the row: an activity can show an early failed attempt
+// under a claim that later anchored, and offering "retry" on that row promises a submission
+// the provenance service will refuse. The console reads canRetry instead of guessing from
+// the attempt status.
 func (r *router) adminAnchors(c *gin.Context) {
-	var items []models.AnchorAttempt
-	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil {
+	type row struct {
+		models.AnchorAttempt
+		EventStatus string `json:"eventStatus"`
+		ActivityID  string `json:"activityId"`
+		CanRetry    bool   `json:"canRetry"`
+	}
+	var items []row
+	// Qualified ordering: both tables have created_at, and an unqualified ORDER BY is
+	// ambiguous the moment the join exists.
+	if err := r.db.Table("anchor_attempts aa").
+		Select(`aa.*, pe.status AS event_status, pe.activity_id AS activity_id`).
+		Joins("LEFT JOIN provenance_events pe ON pe.id = aa.provenance_event_id").
+		Order("aa.created_at desc").Find(&items).Error; err != nil {
 		fail(c, err)
 		return
+	}
+	for i := range items {
+		items[i].CanRetry = items[i].EventStatus == provenance.StatusPending ||
+			items[i].EventStatus == provenance.StatusFailed
 	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
@@ -272,18 +293,52 @@ func (r *router) adminRetryAnchor(c *gin.Context) {
 		httpx.Error(c, http.StatusForbidden, "step_up_failed", "Recent password confirmation is required.")
 		return
 	}
-	if _, err := r.loadAnchorAttempt(c, c.Param("id")); err != nil {
+	attempt, err := r.loadAnchorAttempt(c, c.Param("id"))
+	if err != nil {
 		return
 	}
-	if err := r.db.Model(&models.AnchorAttempt{}).Where("id = ?", c.Param("id")).Update("status", "pending").Error; err != nil {
+	// An anchor_attempts row is the log of a submission that already happened, and nothing
+	// polls this table for work: setting a failed attempt back to "pending" promised a
+	// submission no worker would ever make and destroyed the record of what had been tried.
+	// Retrying goes through the same provenance path the manager-facing route uses, which
+	// appends a new attempt for the submission it actually performs.
+	var event models.ProvenanceEvent
+	if err := r.db.First(&event, "id = ?", attempt.ProvenanceEventID).Error; err != nil {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"status": "pending"})
+	// Not projects.RetryAnchor, which is the manager route: that one starts with
+	// AssertActivityAccess, and an administrator unsticking a claim whose author is
+	// suspended or gone has to be able to reach the queue at all. requireAdmin already ran.
+	retried, err := r.anchors.Retry(c.Request.Context(), event.ActivityID)
+	if err != nil {
+		if errors.Is(err, provenance.ErrNotRetryable) {
+			httpx.Error(c, http.StatusConflict, "nothing_to_retry",
+				"That claim is already anchored or superseded, so there is no submission to repeat. A commitment already on the ledger is not re-anchored.")
+			return
+		}
+		fail(c, err)
+		return
+	}
+	var attempts int64
+	if err := r.db.Model(&models.AnchorAttempt{}).Where("provenance_event_id = ?", retried.ID).Count(&attempts).Error; err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"status":               retried.Status,
+		"activityId":           retried.ActivityID,
+		"eventId":              retried.ID,
+		"commitment":           retried.Commitment,
+		"transactionReference": retried.TransactionRef,
+		"explorerUrl":          r.anchors.ExplorerTransaction(retried),
+		"attempts":             attempts,
+	})
 }
 
-// loadAnchorAttempt exists for the same reason as loadTargetUser: retry is an UPDATE, and
-// an UPDATE whose WHERE clause matches nothing is indistinguishable from a success.
+// loadAnchorAttempt exists for the same reason as loadTargetUser: the attempt id arrives as
+// a path parameter, and answering "retried" about a row that was never there would report
+// a ledger submission that did not happen.
 func (r *router) loadAnchorAttempt(c *gin.Context, id string) (models.AnchorAttempt, error) {
 	var attempt models.AnchorAttempt
 	if err := r.db.First(&attempt, "id = ?", id).Error; err != nil {

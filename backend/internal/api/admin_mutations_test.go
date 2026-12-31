@@ -145,9 +145,13 @@ func TestAdminAlertPatchRefusesUnknownIds(t *testing.T) {
 }
 
 func TestAdminAnchorRetryRefusesUnknownIds(t *testing.T) {
-	r, db, sessions := accountFixture(t)
+	r, _, sessions := accountFixture(t)
 	admin := registerAccount(t, sessions, "anchor-admin@baharimrv.test", "Anchor Admin", models.RoleManager)
 
+	// This fixture has no provenance service, which is the honest limit of what can be
+	// asserted here: the 404 is decided before anything touches the chain. The retry itself
+	// appending a new attempt row instead of rewriting the old one is covered at the
+	// application layer in internal/app/admin_anchor_retry_test.go.
 	missing := invokeNamedMethod(r.adminRetryAnchor, http.MethodPost,
 		"/api/v1/admin/anchors/unknown/retry", admin.User.ID,
 		map[string]any{"password": accountTestPassword},
@@ -155,41 +159,6 @@ func TestAdminAnchorRetryRefusesUnknownIds(t *testing.T) {
 	if missing.Code != http.StatusNotFound {
 		t.Fatalf("retrying an attempt that does not exist answered %d: %s",
 			missing.Code, missing.Body.String())
-	}
-
-	seed := models.AnchorAttempt{
-		ID: uuid.NewString(), ProvenanceEventID: uuid.NewString(), Attempt: 2,
-		Status: "failed", Error: "submission window closed", CreatedAt: time.Now().UTC(),
-	}
-	insert(t, db, &seed)
-
-	refused := invokeNamedMethod(r.adminRetryAnchor, http.MethodPost,
-		"/api/v1/admin/anchors/"+seed.ID+"/retry", admin.User.ID,
-		map[string]any{"password": "not-the-admin-password"},
-		gin.Params{{Key: "id", Value: seed.ID}})
-	if refused.Code != http.StatusForbidden {
-		t.Fatalf("status %d body %s", refused.Code, refused.Body.String())
-	}
-	var still models.AnchorAttempt
-	if err := db.First(&still, "id = ?", seed.ID).Error; err != nil {
-		t.Fatalf("read the refused attempt: %v", err)
-	}
-	if still.Status != "failed" {
-		t.Fatalf("a refused step-up queued an anchor: %q", still.Status)
-	}
-
-	applied := invokeNamedMethod(r.adminRetryAnchor, http.MethodPost,
-		"/api/v1/admin/anchors/"+seed.ID+"/retry", admin.User.ID,
-		map[string]any{"password": accountTestPassword},
-		gin.Params{{Key: "id", Value: seed.ID}})
-	if applied.Code != http.StatusOK {
-		t.Fatalf("status %d body %s", applied.Code, applied.Body.String())
-	}
-	if err := db.First(&still, "id = ?", seed.ID).Error; err != nil {
-		t.Fatalf("read the retried attempt: %v", err)
-	}
-	if still.Status != "pending" {
-		t.Fatalf("attempt status %q after retry", still.Status)
 	}
 }
 

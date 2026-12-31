@@ -6,6 +6,30 @@
 **Primary references:** SPEC.md, PRODUCT.md, DESIGN.md, current Go/React codebase
 **Implementation status:** Specification only. No admin dashboard, admin route, or admin API currently exists.
 
+> **Corrected 2026-12-31, because the line above is no longer true.** It describes the tree on
+> 2026-10-31. `admin-dashboard/` now exists and `backend/internal/api/router.go` registers 47
+> `/api/v1/admin/*` routes. This file stays the specification; `TODO.md` and the code carry
+> current status. The deltas found while wiring the anchor retry operation, all read from the
+> tree rather than remembered:
+>
+> - `POST /admin/anchors/:id/retry` exists and re-submits the claim's original commitment,
+>   appending a new `anchor_attempts` row. It does not edit the attempt it is handed: an attempt
+>   row is the log of a submission that already happened and nothing polls it for work, so
+>   rewriting its status would promise a submission nobody performs. `GET /admin/anchors`
+>   therefore projects `eventStatus` and `canRetry` from the claim, which is what the console
+>   button reads.
+> - `GET /admin/anchors/:id`, `POST /admin/anchors/retry-batch`,
+>   `POST /admin/anchors/:id/disable` and `GET /admin/chain-status` listed in §7.5 were never
+>   built. `POST /admin/anchors/:id/revoke`, which the console does use, is absent from §7.5.
+> - `GET /admin/config` and `PATCH /admin/config/:key` exist, but no code seeds a
+>   `system_configs` row and no code reads one, so the config page lists an empty table and the
+>   patch can only answer 404 or change a value nothing consumes. The same is true of alerts,
+>   and for a sharper reason: nothing inserts an `alerts` row, so `/admin/alerts` is permanently
+>   empty, while the project dashboard's warnings are computed in memory by
+>   `internal/mrv/project.go` `Service.alerts` with synthetic ids like `<projectId>:survival`.
+>   The two never meet, so acknowledging one is unreachable by construction rather than by
+>   omission.
+
 ---
 
 ## 1. Purpose and positioning

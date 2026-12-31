@@ -54,18 +54,20 @@ executing a single test, so confirm with `--rerun` and the XML result timestamps
 `.github/workflows/{go,android,web,chain}.yml` were written today (`7d59f5d`); nothing has run them. Expect the first run to surface real failures rather than green. Two known mismatches to watch: `chain.yml` pins IOTA CLI 1.19.1 while `chain/Move.lock` was written by 1.38.2 (the build job dodges it by compiling in a copy that has no lock), and `go.yml` installs Go from `backend/go.mod` (1.25) while the gofmt list in item 2 came from 1.27.5.
 `deploy/` and `start.sh` contain no CI hooks (`start.sh` only runs `npm install` inside `executor/`, lines 93 and 103), so this is the repo's first automated gate.
 
-### 2. `gofmt` backlog — 2 files left, both under concurrent edit
-**Priority:** Medium · **Component:** Go backend · **Status:** [partial]
+### 2. `gofmt` backlog — closed
+**Priority:** Medium · **Component:** Go backend · **Status:** [done]
 Eight of the ten unformatted files were formatted (struct-literal alignment and one inline
 interface type broken across lines by the formatter; `git diff --ignore-all-space
 --ignore-blank-lines` showed no token change anywhere, `go build ./...` and `go vet` on the
 seven touched packages exit 0, `go test -count=1 ./internal/geo ./internal/jahazi
 ./internal/mrv ./internal/auth ./internal/chain` all ok).
-`internal/api/admin.go` was already fixed by the work in `c813204`. Two remain, skipped on
-purpose because another member has them open right now and reformatting a file mid-edit
-silently rewrites someone else's working copy: **`internal/config/config.go`** and the new
-**`internal/evidence/prune.go`**. Whoever lands those runs `(cd backend && gofmt -l .)` and
-fixes it in the same commit.
+`internal/api/admin.go` was already fixed by the work in `c813204`. `71706a8` deliberately
+stopped at eight files and left **`internal/config/config.go`** and **`internal/evidence/prune.go`**
+to whoever was editing them. Both are clean because `9dbeb3b` rewrote them (`config.go` as part
+of wiring the pruner, `prune.go` as a new file) and landed already formatted, so no separate
+style commit was ever needed for them.
+Re-measured on 2026-12-31 with Go 1.27.5: `(cd backend && gofmt -l .)` prints nothing across the
+whole module, so the per-file PR gate and the weekly sweep job have nothing left to catch up on.
 Note the version skew: this list came from Go 1.27.5's formatter while `backend/go.mod`
 declares `go 1.25`, and `go.yml` installs from `go.mod` via `go-version-file`. `go.yml` gates
 formatting per changed file on pull requests and sweeps the rest weekly, so the weekly job

@@ -3,6 +3,8 @@ import {
   CORRECTION_OUTCOMES,
   DISPUTE_OUTCOMES,
   accountState,
+  anchorRetryReason,
+  anchorRetrySummary,
   exportDownloadable,
   exportFileName,
   exportStatusLabel,
@@ -140,5 +142,30 @@ describe('account state', () => {
     expect(accountState({ status: 'disabled', closedAt: '2026-12-31T18:00:00Z' })).toBe('closed');
     expect(accountState({ status: 'active', closedAt: '2026-12-31T18:00:00Z' })).toBe('closed');
     expect(accountState({})).toBe('active');
+  });
+});
+
+describe('anchor retry', () => {
+  it('explains each refusal in the row instead of after the password', () => {
+    expect(anchorRetryReason('anchored')).toMatch(/never submitted a second time/);
+    expect(anchorRetryReason('superseded')).toMatch(/newer version/);
+    expect(anchorRetryReason('revoked')).toMatch(/Retracted/);
+    expect(anchorRetryReason('disputed')).toMatch(/dispute/);
+    // An attempt whose claim row is gone must not read as a transient failure. The join
+    // returns an empty status for it, and a payload without the field means the same thing.
+    expect(anchorRetryReason('')).toMatch(/no longer recorded/);
+    expect(anchorRetryReason(undefined)).toMatch(/no longer recorded/);
+    // A status this build does not know is still explained as a refusal, never as retryable.
+    expect(anchorRetryReason('queued_later')).toMatch(/not waiting on a submission/);
+  });
+
+  it('names the attempt that was added, not the row that was clicked', () => {
+    expect(
+      anchorRetrySummary({ status: 'anchored', attempts: 3, transactionReference: '0xabc' }),
+    ).toBe('Submitted again as attempt 3; it ended anchored · 0xabc.');
+    // The sandbox returns no reference, and the line must not end with a dangling separator.
+    expect(anchorRetrySummary({ status: 'failed', attempts: 4 })).toBe(
+      'Submitted again as attempt 4; it ended failed.',
+    );
   });
 });

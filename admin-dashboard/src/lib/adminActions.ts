@@ -108,6 +108,43 @@ export function exportFileName(job: any): string {
   return `${kind}-${stamp}.csv`;
 }
 
+/**
+ * Why a submission cannot be retried, in the row instead of after a wasted password. The
+ * decision itself is the server's: /admin/anchors projects canRetry from the status of the
+ * claim the attempt belongs to, because an activity can carry an early failed attempt under
+ * a claim that later anchored. Mirroring that rule from the attempt status here would say
+ * "retry" about a commitment the ledger already holds.
+ */
+export function anchorRetryReason(eventStatus: unknown): string {
+  switch (String(eventStatus ?? '')) {
+    case 'anchored':
+      return 'On the ledger. A confirmed commitment is never submitted a second time.';
+    case 'superseded':
+      return 'Replaced by a newer version of this claim, which carries its own anchor.';
+    case 'revoked':
+      return 'Retracted from the ledger. A retraction is answered by a new claim, not a repeat.';
+    case 'disputed':
+      return 'Under dispute; resolve the dispute before submitting again.';
+    case '':
+      return 'The claim behind this attempt is no longer recorded.';
+    default:
+      return 'This claim is not waiting on a submission.';
+  }
+}
+
+export type AnchorRetry = {
+  status: string;
+  attempts: number;
+  transactionReference?: string;
+  explorerUrl?: string;
+};
+
+/** The row the operator acted on is never rewritten, so this names the attempt that was added. */
+export function anchorRetrySummary(retry: AnchorRetry): string {
+  const reference = retry.transactionReference ? ` · ${retry.transactionReference}` : '';
+  return `Submitted again as attempt ${retry.attempts}; it ended ${retry.status}${reference}.`;
+}
+
 /** Go renders RFC 3339; the console shows a minute-precision UTC stamp instead. */
 export function formatAdminDate(value: unknown): string {
   if (!value) return '';

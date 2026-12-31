@@ -88,7 +88,16 @@ export const api = {
   search: (q: string) => request<any>(`/admin/search?q=${encodeURIComponent(q)}`),
   disableUser: (id: string, password: string) => request<any>(`/admin/users/${id}/disable`, { method: 'POST', body: JSON.stringify({ password }) } as any),
   enableUser: (id: string, password: string) => request<any>(`/admin/users/${id}/enable`, { method: 'POST', body: JSON.stringify({ password }) } as any),
-  retryAnchor: (id: string, password: string) => request<any>(`/admin/anchors/${id}/retry`, { method: 'POST', body: JSON.stringify({ password }) } as any),
+  retryAnchor: (id: string, password: string) =>
+    request<{
+      status: string;
+      activityId: string;
+      eventId: string;
+      commitment: string;
+      transactionReference?: string;
+      explorerUrl?: string;
+      attempts: number;
+    }>(`/admin/anchors/${id}/retry`, { method: 'POST', body: JSON.stringify({ password }) } as any),
   getConfig: () => request<{ items: any[] }>('/admin/config'),
   patchConfig: (key: string, value: string, password: string) => request<any>(`/admin/config/${encodeURIComponent(key)}`, { method: 'PATCH', body: JSON.stringify({ value, password }) } as any),
   getAlerts: () => request<{ items: any[] }>('/admin/alerts'),
