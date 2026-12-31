@@ -1,6 +1,6 @@
 # BahariMRV TODO & Enhancement Tracker
 
-**Last verified:** 2026-12-31 against commit `7afef3a feat(notifications): persist the in-app feed and expose it over the API`, re-read the same day against `159fa51`, again against `8e74ba5`, and again against `e18c8bc` — the current `main` head. Items 16 and 18 were re-measured at `e18c8bc` rather than carried forward, and the test counts in this file are counts from that tree with the command that produced them, not from the December 2024 revision this document replaced.
+**Last verified:** 2026-12-31 against commit `7afef3a feat(notifications): persist the in-app feed and expose it over the API`, re-read the same day against `159fa51`, again against `8e74ba5`, and again against `9e26523` — the current `main` head. Items 14, 16 and 18 were re-measured at `9e26523` rather than carried forward, and the `DEVELOPMENT.md` claims this file makes about that document were re-checked against the document itself, and the test counts in this file are counts from that tree with the command that produced them, not from the December 2024 revision this document replaced.
 
 **Landed after the review below** (each was committed with the checks it could actually run):
 `07a5501` export jobs render into downloadable CSV artefacts · `5208e33` disputes and
@@ -20,7 +20,7 @@ evidence/tile pruning · `d09dc1e` Android caches scoped per account and purged 
 for real and the console grew its action column · `f8a105f` this file's own gofmt and CI claims
 corrected against the workflow files · `2ef1248` the Android detail screen reads anchor state from
 the server's `readback` instead of a stored flag · `9fa640e` the chain docs describe the eight modules
-that exist · `e18c8bc` the deployment status quotes the live ledger instead of guessing.
+that exist · `e18c8bc` the deployment status quotes the live ledger instead of guessing · `9e26523` items 16 and 18 restated from measurements taken on that tree.
 
 **Supersedes:** the December 2024 revision, which was materially wrong (it described "2 test files" for Android and "4 test files" for the backend; the tree has 42 Android unit-test files (`find android/app/src/test -name '*Test.kt'`) and 51 Go test files (`git ls-files 'backend/***_test.go'`), and it claimed a Google Maps API key was wired into `build.gradle.kts` when no Maps dependency, manifest placeholder, or `GOOGLE_MAPS_API_KEY` reference exists anywhere under `android/`).
 
@@ -36,7 +36,7 @@ Checked here: `go build ./...`, `go vet ./...`, `go test -count=1 ./...` (all ex
 Not checkable on this machine, so treat as **runner-unverified**:
 - No GitHub Actions workflow has ever executed — there is no runner here and nothing has been pushed. The first push is the real test, so expect it to surface failures rather than green.
 - No container runtime (`docker`/`podman` absent) and no `flyctl`, so the two console images in `e9d44b9` have never been built or deployed, `nginx.conf` was never parsed by nginx, and the Postgres service job in `go.yml` has never started a database.
-- No Postgres server of its own either, so the 21 Postgres migrations remain unproven end-to-end (item 14).
+- No Postgres server of its own either, so the 24 Postgres migrations remain unproven end-to-end, and their numbering is offset from SQLite by one after `000009` (item 14).
 - No Android emulator and no attached device, so nothing in `android/` has ever been seen on a screen (item 15), and no release build or signing has been exercised.
 - No `iota client` profile with gas, so nothing was published or anchored during this work.
 
@@ -164,11 +164,11 @@ Neither `web/package.json` nor `admin-dashboard/package.json` defines a `lint` s
 
 ### 14. Postgres is only exercised when a human asks
 **Priority:** Medium · **Component:** Backend/DB · **Status:** [partial]
-The Go suite is sqlite-self-contained (`backend/internal/database/migrations/sqlite`, 20 files) so CI needs no service container. The single Postgres test, `internal/database/database_test.go:113`, calls `t.Skip("BAHARIMRV_TEST_POSTGRES_DSN is not configured")`. `go.yml` has a manual-dispatch `postgres-parity` job with a `postgres:16` service, but it has never run and the 21 Postgres migrations are unproven end-to-end. Production runs Postgres (Neon, `backend/.env.example:25-31`), so this gap matters.
+The Go suite is sqlite-self-contained (`backend/internal/database/migrations/sqlite`, 23 `.sql` files at `9e26523`) so CI needs no service container. Both sets are compiled into the binary (`internal/database/database.go:17`), so there is no `backend/migrations/` directory to edit — the path that exists holds one ignored `.DS_Store` and no tracked file. The single Postgres test, `internal/database/database_test.go:113`, calls `t.Skip("BAHARIMRV_TEST_POSTGRES_DSN is not configured")`. `go.yml` has a manual-dispatch `postgres-parity` job with a `postgres:16` service, but it has never run and the 24 Postgres migrations are unproven end-to-end. The two sets are not the same 23 changes under two dialects: Postgres carries an extra `000010_satellite_tile_zoom.sql` (an `ADD COLUMN IF NOT EXISTS`, which SQLite cannot express and does not need — its `000009_satellite_ndvi_overlay.sql:47` creates the columns in the `CREATE TABLE`), so from 000010 onward every Postgres migration number sits one higher than its SQLite twin. Only the first nine filenames match and none of those nine is byte-identical. A parity job therefore has to map by change, not by filename. Production runs Postgres (Neon, `backend/.env.example:25-31`), so this gap matters.
 
 ### 15. Android coverage stops at the JVM
 **Priority:** Medium · **Component:** Android · **Status:** [partial]
-42 unit-test files under `android/app/src/test/` (JUnit4 + Robolectric 4.14.1, Room, WorkManager) run in `testDebugUnitTest` — measured at `2ef1248`, the last commit that touched Kotlin: 44 test classes, 307 tests, 0 failures, 0 errors, 0 skipped (`9fa640e` and `e18c8bc` change no `.kt`). There is **no** `android/app/src/androidTest` source set at all — re-checked at `e18c8bc`, `ls android/app/src/androidTest` → No such file or directory — despite `testInstrumentationRunner` being configured (`app/build.gradle.kts:34`). No emulator step was added to CI because there would be nothing for it to execute. `DEVELOPMENT.md:474` still tells developers to run `./gradlew connectedAndroidTest`.
+42 unit-test files under `android/app/src/test/` (JUnit4 + Robolectric 4.14.1, Room, WorkManager) run in `testDebugUnitTest` — measured at `2ef1248`, the last commit that touched Kotlin: 44 test classes, 307 tests, 0 failures, 0 errors, 0 skipped (`9fa640e` and `e18c8bc` change no `.kt`). There is **no** `android/app/src/androidTest` source set at all — re-checked at `e18c8bc`, `ls android/app/src/androidTest` → No such file or directory — despite `testInstrumentationRunner` being configured (`app/build.gradle.kts:34`). No emulator step was added to CI because there would be nothing for it to execute. The `DEVELOPMENT.md` instruction to run `./gradlew connectedAndroidTest` is gone (the next commit after `9e26523`); the document now says plainly not to run it, why, and what the real gate is. Item 15 is still open because the source set itself does not exist.
 Also open: `isMinifyEnabled = false` for release (`app/build.gradle.kts:63`), so the ProGuard rules are untested, and no release build/signing is exercised anywhere (no keystore in the repo; `*.keystore`/`*.jks` are gitignored).
 
 ### 16. Chain documentation contradicts the package — CLOSED
@@ -194,6 +194,35 @@ Related Tier-3 gaps in the same app, still open: batch pickers, lat/lng range va
 
 Account deletion is no longer on that list in the backend or on the web: `f8f3ec6` adds `GET /users/me/export` and `POST /users/me/close` (pseudonymisation, not deletion, because anchored claims must keep resolving) and `0a8e615` puts both on the profile page. **Android still has no screen for either** — grepping `android/app/src` for `users/me/close`, `users/me/export`, `closeAccount` or `downloadMyData` matches nothing, so a monitor can only close their account from a browser.
 `d09dc1e` did land the local half: caches are keyed per account and purged on sign-out, so a shared device no longer shows the previous person's records. The same commit moved the cache schema v2→v3 (`data/local/LocalData.kt:317`), and that has a release consequence: the migration adds `userId` with the sentinel `UNOWNED_USER_ID = "__unowned__"` (`LocalData.kt:43`, used at `:324` and `:328`) and keeps the rows rather than deleting them, so nothing is lost on upgrade — but every scoped query filters by owner, and outside its declaration those are the only matches under `android/app/src` — no production path re-claims them. A capture that was still unsynced when a device upgrades is therefore invisible **and** unsynced, quietly. Before an APK ships with this, a claim-on-first-login step is needed: retag rows where `userId = UNOWNED_USER_ID` to the account that signs in, and say so on screen so the person knows what was recovered. Not device-verified: no emulator and no attached phone here.
+
+### 19. A 26 MB build binary has been tracked since the initial commit
+**Priority:** Medium · **Component:** Repo hygiene · **Status:** [open]
+`backend/tmp-mrv-server` is 26,056,434 bytes of Mach-O arm64 — a local `go build` output, from a
+toolchain reporting `go1.26.1` while `backend/go.mod:3` declares `go 1.25`, so it is not even the
+binary the pinned toolchain would produce. It was added by `cb40752 chore: initial commit`, last
+touched by `58f3f53`, and its working copy is byte-identical to `HEAD` — it is not a stray local file,
+it is what the repository carries. `.gitignore:26` lists `backend/tmp-mrv-server` and
+`backend/.dockerignore:27` lists `tmp-mrv-server`, which is why nobody noticed: the ignore rules that
+were written for it describe a file git is already tracking, so they silently do nothing. That is the
+general lesson worth keeping — an ignore entry for a path that is already tracked is not a fix, and
+nothing in `git status` will ever say so.
+Nothing needs it: `git grep tmp-mrv-server` matches only those two ignore files and a historical
+review note under `.agents/`. A narrow string scan of the blob itself (PEM markers, `AKIA…`, `ghp_…`,
+`BEGIN … KEY`) is clean — the four matches are Go standard-library constants (`-----BEGIN PKCS7`, the
+`crypto/tls` "did find a private key" error text, the x509 PEM prefix), not key material, and there is
+no base64 blob adjacent to any of them.
+A sibling of the same mistake was found while checking this: `EVIDENCE_ROOT` defaults to
+`data/evidence` (`backend/internal/config/config.go:233`), and a server started from the repository
+root — which is what `DEVELOPMENT.md` §4 tells you to do — writes uploaded field evidence to
+`data/evidence/` at the top level. `backend/data/` was ignored, the root path was not, so a
+`git add -A` after a local run would have committed real photographs and the PII attached to them.
+This commit adds `/data/evidence/` to `.gitignore:31`, proven with
+`git check-ignore -v data/evidence/probe.txt`.
+The fix for the binary is `git rm --cached backend/tmp-mrv-server`, which keeps the file on disk and
+makes the existing ignore rule finally bite. It does not shrink what anyone who clones or has already cloned
+this repository downloads: the blob stays in history, and removing it from history needs
+`git filter-repo` plus a force-push to every consumer — the same decision already open on item 17,
+with none of the urgency, because nothing secret is in this file.
 
 ---
 

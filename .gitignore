@@ -26,6 +26,9 @@ backend/baharimrv
 backend/tmp-mrv-server
 backend/bin/
 backend/data/
+# EVIDENCE_ROOT defaults to data/evidence, which is where a server run from the repo
+# root writes uploaded field evidence. Not ignored before: `git add -A` would take it.
+/data/evidence/
 backend/baharimrv-local.db-shm
 backend/baharimrv-local.db-wal
 android/.gradle/
