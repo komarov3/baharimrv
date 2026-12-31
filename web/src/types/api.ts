@@ -765,3 +765,15 @@ export interface ProjectConditions {
   attribution?: string;
   notes?: string[];
 }
+
+// The closure response reports counts and consequences rather than the erased rows:
+// what survives erasure is stated by the server, so the UI cannot promise a deletion
+// the ledger-backed tables make impossible.
+export interface AccountClosure {
+  status: string;
+  closedAt: string;
+  anonymised: Record<string, number>;
+  revoked: Record<string, number>;
+  preserved: Record<string, number>;
+  consequences: string[];
+}

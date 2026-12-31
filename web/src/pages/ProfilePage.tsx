@@ -1,9 +1,11 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ArrowUpRight, Check, Copy, KeyRound, Link2, RefreshCw, ShieldCheck, UserRound, WalletCards } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, Check, Copy, Download, KeyRound, Link2, LogOut, RefreshCw, ShieldCheck, Trash2, UserRound, WalletCards } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button, FormError, InlineNotice, PageHeader, Panel, Skeleton, StatePanel, StatusBadge } from '../components/ui';
+import { useAuth } from '../auth/AuthContext';
 import { useProject } from '../components/ProjectContext';
 import { api } from '../lib/api';
+import type { AccountClosure } from '../types/api';
 import { formatDate, networkName } from '../lib/format';
 import { useApiData } from '../lib/useApiData';
 
@@ -24,6 +26,47 @@ export function ProfilePage() {
 
   const [actionError, setActionError] = useState('');
   const [copied, setCopied] = useState(false);
+
+  const { logout } = useAuth();
+  const [exporting, setExporting] = useState(false);
+  const [showClose, setShowClose] = useState(false);
+  const [closePassword, setClosePassword] = useState('');
+  const [closing, setClosing] = useState(false);
+  const [closure, setClosure] = useState<AccountClosure | null>(null);
+
+  const downloadMyData = async () => {
+    setExporting(true);
+    setActionError('');
+    try {
+      const blob = await api.downloadMyData();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'baharimrv-my-data.json';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : 'The data export download failed.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const closeAccount = async () => {
+    setClosing(true);
+    setActionError('');
+    try {
+      setClosure(await api.closeMyAccount(closePassword));
+      setShowClose(false);
+      setClosePassword('');
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : 'Account closure failed.');
+    } finally {
+      setClosing(false);
+    }
+  };
 
   const retry = async () => {
     setRetrying(true);
@@ -82,9 +125,44 @@ export function ProfilePage() {
             </Panel>
             <Panel title="Wallet & security" description="Managed custody without plaintext key fallback."><div className="security-list"><div><WalletCards size={17} /><span>Managed wallet</span><StatusBadge status={data.address ? 'active' : data.status} /></div><div><KeyRound size={17} /><span>KMS-backed key reference</span><StatusBadge status={data.keyCustodyReference ? 'active' : 'pending'} /></div><div><ShieldCheck size={17} /><span>Chain network</span><strong>{networkName(data.network)}</strong></div></div></Panel>
             {data.transactionReferences.length > 0 && <Panel title="Provisioning transactions"><ul className="transaction-reference-list">{data.transactionReferences.map((reference) => <li key={reference} className="mono">{reference}</li>)}</ul></Panel>}
+            <Panel title="Data & access" description="A copy of what the platform holds about you, and the way out of it.">
+              {closure ? <div style={{ display: 'grid', gap: 10 }}>
+                <InlineNotice tone="warning" title="Account closed">
+                  <p>The account was closed at {formatDate(closure.closedAt)}. Nothing here can undo it, because the identity fields it would restore are already gone.</p>
+                </InlineNotice>
+                <p className="field-help"><strong>Identity fields replaced:</strong> {countList(closure.anonymised)}</p>
+                <p className="field-help"><strong>Credentials ended:</strong> {countList(closure.revoked)}</p>
+                <p className="field-help"><strong>Rows kept so anchored claims still resolve:</strong> {countList(closure.preserved)}</p>
+                <ul style={{ margin: 0, paddingLeft: 18 }}>{closure.consequences.map((consequence) => <li key={consequence} className="field-help">{consequence}</li>)}</ul>
+                <Button icon={LogOut} onClick={() => void logout()}>Return to sign-in</Button>
+              </div> : <div style={{ display: 'grid', gap: 12 }}>
+                <p className="field-help">Download first: once the account is closed you cannot authenticate again, and the export endpoint needs a live session.</p>
+                <div><Button variant="secondary" icon={Download} loading={exporting} onClick={downloadMyData}>Download my data</Button></div>
+                {!showClose
+                  ? <div><Button variant="danger" icon={Trash2} onClick={() => setShowClose(true)}>Close this account</Button></div>
+                  : <div style={{ display: 'grid', gap: 10 }}>
+                    <div className="field" style={{ marginBottom: 0 }}>
+                      <label htmlFor="close-account-password">Confirm your password</label>
+                      <input id="close-account-password" type="password" autoComplete="current-password" value={closePassword} onChange={(event) => setClosePassword(event.target.value)} />
+                      <p className="field-help">Closure is final: your sessions and grants are destroyed, your managed key references are revoked so no new on-chain signature can be attributed to your DID, and your email address is released. Conservation records that an anchor points at are preserved without your name.</p>
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <Button variant="danger" icon={AlertTriangle} loading={closing} disabled={!closePassword} onClick={closeAccount}>Close account permanently</Button>
+                      <Button variant="quiet" onClick={() => { setShowClose(false); setClosePassword(''); }}>Keep my account</Button>
+                    </div>
+                  </div>}
+              </div>}
+            </Panel>
           </aside>
         </div>
       </>}
     </>
   );
+}
+
+// Only non-zero counts are named: "0 key_references" reads as an action that was
+// taken, and silence about what was destroyed is its own kind of claim.
+function countList(values: Record<string, number>): string {
+  const entries = Object.entries(values).filter(([, count]) => count > 0);
+  return entries.length ? entries.map(([table, count]) => `${count} ${table}`).join(', ') : 'none';
 }

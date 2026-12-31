@@ -1,4 +1,5 @@
 import type {
+  AccountClosure,
   ActivityProvenance,
   ActivitySummary,
   AnchoredEvent,
@@ -554,6 +555,26 @@ export class ApiClient {
 
   rotateIdentity(password: string) {
     return this.post<{ identity: IdentityProvision; message?: string }>('/users/me/identity/rotate', { password });
+  }
+
+  // Subject access. Returned as a blob instead of a rendered table because the export
+  // carries sections this UI never shows — credential records, audit events, sync
+  // actions — and the person entitled to them gets the whole document.
+  async downloadMyData(): Promise<Blob> {
+    const headers = new Headers();
+    if (this.token) headers.set('Authorization', `Bearer ${this.token}`);
+    const response = await this.fetchWithRefresh('/users/me/export', {}, headers);
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as ErrorEnvelope | null;
+      throw parseError(body, response.status, response.statusText);
+    }
+    return response.blob();
+  }
+
+  // Closure needs the password because it is irreversible: the login credential is
+  // destroyed, not disabled, and re-entry is an administrator-free dead end.
+  closeMyAccount(password: string) {
+    return this.post<AccountClosure>('/users/me/close', { password });
   }
 
   listProofs(achievementId: string, signal?: AbortSignal) {
