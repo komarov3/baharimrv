@@ -12,6 +12,7 @@ class SubmissionQueueTest {
     private fun record(clientId: String, state: SyncState) = MonitoringWithEvidence(
         record = MonitoringRecordEntity(
             clientId = clientId,
+            userId = "monitor-1",
             projectId = "p1",
             plotId = "plot-1",
             activityId = "a1",

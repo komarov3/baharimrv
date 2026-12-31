@@ -1575,6 +1575,7 @@
     <string name="repo_notice_cache_unreadable">Data ya marejeo haikupakika — kache ya nje ya mtandao haikusomeki</string>
     <string name="repo_notice_no_cache">Data ya marejeo haikupakika na hakuna kache ya nje ya mtandao inayopatikana</string>
     <string name="repo_err_local_record_missing">Rekodi ya kifaa haikupatikana</string>
+    <string name="repo_err_sign_in_required">Ingia kwanza kabla ya kuhifadhi rekodi hii</string>
     <string name="repo_err_resubmit_state">Ni rekodi zilizoshindwa au zenye mgogoro tu zinazoweza kutumwa upya kama rasimu mpya</string>
     <string name="repo_err_discard_submitted">Rekodi zilizowasilishwa kwenye seva haziwezi kuondolewa kutoka kifaa hiki</string>
     <string name="repo_err_evidence_empty">Faili za ushahidi haziwezi kuwa tupu</string>

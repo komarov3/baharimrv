@@ -12,6 +12,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 
 private val Context.sessionDataStore by preferencesDataStore(name = "session_metadata")
@@ -130,9 +131,21 @@ interface SessionMetadataSource {
     suspend fun clear()
 }
 
+/**
+ * The single source the cache scopes its rows against: the subject id of the account that
+ * owns them, or null while nobody is signed in. Kept separate from [SessionSecrets] because
+ * the owner id is not a secret and lives in plain preferences.
+ */
+interface SessionOwner {
+    suspend fun currentOwnerId(): String?
+
+    /** The signed-in account's subject id, or null while nobody is signed in. */
+    val session: Flow<SessionMetadata>
+}
+
 @Singleton
 class SessionMetadataStore @Inject constructor(@ApplicationContext private val context: Context) :
-    SessionMetadataSource {
+    SessionMetadataSource, SessionOwner {
     private object Keys {
         val issuer = stringPreferencesKey("issuer")
         val subject = stringPreferencesKey("subject")
@@ -164,4 +177,7 @@ class SessionMetadataStore @Inject constructor(@ApplicationContext private val c
     override suspend fun clear() {
         context.sessionDataStore.edit { it.clear() }
     }
+
+    override suspend fun currentOwnerId(): String? =
+        session.firstOrNull()?.subject?.takeIf { it.isNotBlank() }
 }

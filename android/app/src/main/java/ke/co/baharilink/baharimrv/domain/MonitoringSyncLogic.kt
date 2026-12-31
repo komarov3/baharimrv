@@ -449,6 +449,8 @@ fun mergeServerHistoryRows(
             inserts.add(
                 MonitoringRecordEntity(
                     clientId = clientId,
+                    // The server row was only accepted because its monitor is the signed-in one.
+                    userId = currentUserId,
                     serverId = dto.id,
                     projectId = projectId,
                     plotId = plotIdByActivityId[activityId].orEmpty(),

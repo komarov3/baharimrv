@@ -1593,6 +1593,7 @@
     <string name="repo_notice_cache_unreadable">Could not load reference data — the offline cache was unreadable</string>
     <string name="repo_notice_no_cache">Could not load reference data and no offline cache is available</string>
     <string name="repo_err_local_record_missing">Local record was not found</string>
+    <string name="repo_err_sign_in_required">Sign in before saving this record</string>
     <string name="repo_err_resubmit_state">Only failed or conflicted records can be resubmitted as a new draft</string>
     <string name="repo_err_discard_submitted">Records already submitted to the server cannot be discarded locally</string>
     <string name="repo_err_evidence_empty">Evidence files cannot be empty</string>

@@ -20,7 +20,10 @@ import ke.co.baharilink.baharimrv.data.local.EvidenceKind
 import ke.co.baharilink.baharimrv.data.local.MonitoringDao
 import ke.co.baharilink.baharimrv.data.local.MonitoringRecordEntity
 import ke.co.baharilink.baharimrv.data.local.MonitoringWithEvidence
+import ke.co.baharilink.baharimrv.data.local.SessionOwner
 import ke.co.baharilink.baharimrv.data.local.SyncState
+import ke.co.baharilink.baharimrv.data.local.UNOWNED_USER_ID
+import ke.co.baharilink.baharimrv.data.local.UserScope
 import ke.co.baharilink.baharimrv.data.remote.BahariMrvApi
 import ke.co.baharilink.baharimrv.data.remote.EvidenceUploadResponse
 import ke.co.baharilink.baharimrv.domain.CanonicalMonitoring
@@ -57,7 +60,12 @@ import ke.co.baharilink.baharimrv.ui.components.CopyFailure
 import ke.co.baharilink.baharimrv.ui.render
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flattenConcat
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -115,13 +123,55 @@ class MonitoringRepository @Inject constructor(
     private val evidenceDao: EvidenceDao,
     private val api: BahariMrvApi,
     private val scheduler: SyncScheduler,
+    private val sessionOwner: SessionOwner,
+    authRepository: AuthRepository,
 ) {
-    val records: Flow<List<MonitoringWithEvidence>> = monitoringDao.observeAll()
-    val pendingCount: Flow<Int> = monitoringDao.observePendingCount()
-    val conflictCount: Flow<Int> = monitoringDao.observeConflictCount()
-    val failedCount: Flow<Int> = monitoringDao.observeFailedCount()
-    val pendingEvidenceCount: Flow<Int> = evidenceDao.observePendingUploadCount()
-    val failedEvidenceCount: Flow<Int> = evidenceDao.observeFailedEvidenceCount()
+    init {
+        authRepository.localCachePurge = ::purgeUserCache
+    }
+
+    /**
+     * Drops one account's cached rows and the media bytes only that account could still upload.
+     * A null owner is a no-op: the scope column is what separates monitors on a shared handset, so
+     * a purge without one would clear every monitor's unsynced work on this device.
+     */
+    internal suspend fun purgeUserCache(userId: UserScope) {
+        if (userId == null) return
+        var recordIds: List<String> = emptyList()
+        database.withTransaction {
+            // Read inside the transaction: a row committed after this list was taken would be
+            // deleted here while its bytes stayed on disk with nothing left to name them.
+            recordIds = monitoringDao.allRecords(userId).map { it.clientId }
+            monitoringDao.deleteForUser(userId)
+            evidenceDao.deleteForUser(userId)
+        }
+        // Media lives in filesDir/evidence/<recordClientId>, which is the same id the row keyed on.
+        recordIds.forEach { runCatching { File(context.filesDir, "evidence/$it").deleteRecursively() } }
+    }
+
+    /** The account whose rows a call may touch; null means nobody is signed in, so nothing matches. */
+    private suspend fun owner(): UserScope = sessionOwner.currentOwnerId()
+
+    /**
+     * Resolves the scope once per emission and re-subscribes when the signed-in user changes,
+     * so a shared handset never keeps streaming the previous monitor's rows. The session flow is a
+     * StateFlow, which never completes, so each inner query flow must be cancelled when its owner
+     * id is superseded rather than simply dropped from the tail.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> scoped(reads: suspend (UserScope) -> Flow<T>): Flow<T> = sessionOwner.session
+        .map { it.subject.takeIf { subject -> subject.isNotBlank() } }
+        .flatMapLatest { userId -> flow { emit(reads(userId)) } }
+        .flattenConcat()
+
+    val records: Flow<List<MonitoringWithEvidence>> = scoped { userId ->
+        monitoringDao.observeAll(userId ?: UNOWNED_USER_ID)
+    }
+    val pendingCount: Flow<Int> = scoped { userId -> monitoringDao.observePendingCount(userId ?: UNOWNED_USER_ID) }
+    val conflictCount: Flow<Int> = scoped { userId -> monitoringDao.observeConflictCount(userId ?: UNOWNED_USER_ID) }
+    val failedCount: Flow<Int> = scoped { userId -> monitoringDao.observeFailedCount(userId ?: UNOWNED_USER_ID) }
+    val pendingEvidenceCount: Flow<Int> = scoped { userId -> evidenceDao.observePendingUploadCount(userId ?: UNOWNED_USER_ID) }
+    val failedEvidenceCount: Flow<Int> = scoped { userId -> evidenceDao.observeFailedEvidenceCount(userId ?: UNOWNED_USER_ID) }
 
     /** Detailed stats for the most recent `syncPending()` run (used by SyncWorker). */
     @Volatile
@@ -136,12 +186,14 @@ class MonitoringRepository @Inject constructor(
 
     suspend fun saveCapture(input: CaptureInput, selections: List<EvidenceSelection>): String = withContext(Dispatchers.IO) {
         validate(input)
+        val userId = owner() ?: throw CopyFailure(UiText(R.string.repo_err_sign_in_required))
         val now = System.currentTimeMillis()
         val clientId = UUID.randomUUID().toString()
         try {
-            val evidence = selections.map { selection -> importEvidence(clientId, selection) }
+            val evidence = selections.map { selection -> importEvidence(clientId, userId, selection) }
             val unsignedRecord = MonitoringRecordEntity(
                 clientId = clientId,
+                userId = userId,
                 projectId = input.projectId.trim(),
                 plotId = input.plotId.trim(),
                 activityId = input.activityId.trim(),
@@ -182,11 +234,12 @@ class MonitoringRepository @Inject constructor(
 
     private suspend fun runSyncLocked(): SyncRunResult {
         val startNow = System.currentTimeMillis()
+        val userId = owner() ?: return SyncRunResult.EMPTY
         // Recover rows stranded by process death or a stopped worker before selecting work.
-        monitoringDao.resetStrandedUploading(startNow)
-        evidenceDao.resetStrandedUploading()
+        monitoringDao.resetStrandedUploading(startNow, userId)
+        evidenceDao.resetStrandedUploading(userId)
 
-        val pending = monitoringDao.pendingRecords().filter(::isAutoSyncCandidate)
+        val pending = monitoringDao.pendingRecords(userId).filter(::isAutoSyncCandidate)
         val plan = planSyncBatches(pending)
         var sawRecordRetry = false
         var sawNonRetryableFailure = false
@@ -196,8 +249,8 @@ class MonitoringRepository @Inject constructor(
             val ids = batch.map { it.clientId }
             if (ids.isEmpty()) continue
             val now = System.currentTimeMillis()
-            monitoringDao.markUploading(ids, now)
-            val items = ids.mapNotNull { monitoringDao.get(it) }
+            monitoringDao.markUploading(ids, now, userId)
+            val items = ids.mapNotNull { monitoringDao.get(it, userId) }
             if (items.isEmpty()) continue
 
             // Best-effort server-issued attestation before sync. A signing failure
@@ -284,7 +337,7 @@ class MonitoringRepository @Inject constructor(
 
         // Media upload always runs — even with zero pending monitoring records.
         val evidenceStats = try {
-            uploadPendingEvidenceStats(EVIDENCE_UPLOAD_LIMIT_PER_RUN)
+            uploadPendingEvidenceStats(EVIDENCE_UPLOAD_LIMIT_PER_RUN, userId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -340,15 +393,17 @@ class MonitoringRepository @Inject constructor(
         }
 
     suspend fun uploadPendingEvidence(limit: Int = EVIDENCE_UPLOAD_LIMIT_PER_RUN): Int =
-        uploadPendingEvidenceStats(limit).uploaded
+        uploadPendingEvidenceStats(limit, owner()).uploaded
 
-    suspend fun uploadPendingEvidenceStats(limit: Int = EVIDENCE_UPLOAD_LIMIT_PER_RUN): EvidenceUploadStats =
-        withContext(Dispatchers.IO) {
+    suspend fun uploadPendingEvidenceStats(
+        limit: Int = EVIDENCE_UPLOAD_LIMIT_PER_RUN,
+        userId: UserScope = UNOWNED_USER_ID,
+    ): EvidenceUploadStats = withContext(Dispatchers.IO) {
             val copy = syncCopy
             val runner = EvidenceSyncRunner(
-                loadCandidates = { pageSize -> evidenceDao.pendingUploads(pageSize.coerceIn(1, 50)) },
+                loadCandidates = { pageSize -> evidenceDao.pendingUploads(pageSize.coerceIn(1, 50), userId ?: UNOWNED_USER_ID) },
                 targetForRecord = { recordClientId ->
-                    val parent = monitoringDao.getRecord(recordClientId)
+                    val parent = monitoringDao.getRecord(recordClientId, userId ?: UNOWNED_USER_ID)
                     val serverId = parent?.serverId
                     if (isEvidenceEligibleForRecord(parent) && !serverId.isNullOrBlank()) {
                         EvidenceUploadTarget(serverId)
@@ -357,9 +412,9 @@ class MonitoringRepository @Inject constructor(
                     }
                 },
                 localFileProblem = ::localEvidenceProblem,
-                markUploading = { evidenceDao.markUploading(it) },
-                markUploaded = { clientId, serverId -> evidenceDao.markUploaded(clientId, serverId) },
-                markFailed = { clientId, message, retryable -> evidenceDao.markFailed(clientId, message, retryable) },
+                markUploading = { evidenceDao.markUploading(it, userId ?: UNOWNED_USER_ID) },
+                markUploaded = { clientId, serverId -> evidenceDao.markUploaded(clientId, serverId, userId ?: UNOWNED_USER_ID) },
+                markFailed = { clientId, message, retryable -> evidenceDao.markFailed(clientId, message, retryable, userId ?: UNOWNED_USER_ID) },
                 copy = copy,
                 upload = { item, target -> performEvidenceUpload(item, target.serverRecordId) },
             )
@@ -436,8 +491,9 @@ class MonitoringRepository @Inject constructor(
     fun scheduleSync() = scheduler.schedule()
 
     suspend fun retryRecord(clientId: String) = withContext(Dispatchers.IO) {
-        monitoringDao.enableRetry(listOf(clientId), System.currentTimeMillis())
-        evidenceDao.retryFailedForRecord(clientId)
+        val userId = owner() ?: return@withContext
+        monitoringDao.enableRetry(listOf(clientId), System.currentTimeMillis(), userId)
+        evidenceDao.retryFailedForRecord(clientId, userId)
         scheduler.schedule()
     }
 
@@ -447,7 +503,8 @@ class MonitoringRepository @Inject constructor(
      * kept until the user explicitly discards it.
      */
     suspend fun copyAsNewDraft(clientId: String): String = withContext(Dispatchers.IO) {
-        val original = monitoringDao.get(clientId)
+        val userId = owner() ?: throw CopyFailure(UiText(R.string.repo_err_sign_in_required))
+        val original = monitoringDao.get(clientId, userId)
             ?: throw CopyFailure(UiText(R.string.repo_err_local_record_missing))
         if (!(canCopyAsNewDraft(original.record.syncState))) {
             throw CopyFailure(UiText(R.string.repo_err_resubmit_state))
@@ -507,12 +564,13 @@ class MonitoringRepository @Inject constructor(
      * Server-accepted states can never be discarded here.
      */
     suspend fun discardUnsyncedDraft(clientId: String): Boolean = withContext(Dispatchers.IO) {
-        val existing = monitoringDao.get(clientId) ?: return@withContext false
+        val userId = owner() ?: return@withContext false
+        val existing = monitoringDao.get(clientId, userId) ?: return@withContext false
         if (!(canDiscardLocalDraft(existing.record.syncState))) {
             throw CopyFailure(UiText(R.string.repo_err_discard_submitted))
         }
         runCatching { File(context.filesDir, "evidence/$clientId").deleteRecursively() }
-        monitoringDao.delete(clientId)
+        monitoringDao.delete(clientId, userId)
         true
     }
 
@@ -524,9 +582,9 @@ class MonitoringRepository @Inject constructor(
     suspend fun mergeServerHistory(
         activityIds: List<String>,
         projectId: String,
-        currentUserId: String?,
         plotIdByActivityId: Map<String, String> = emptyMap(),
     ): Boolean = withContext(Dispatchers.IO) {
+        val currentUserId = owner() ?: return@withContext false
         var allSucceeded = true
         val boundedIds = activityIds.filter { it.isNotBlank() }.distinct().take(MAX_HISTORY_ACTIVITIES)
         for (activityId in boundedIds) {
@@ -539,7 +597,7 @@ class MonitoringRepository @Inject constructor(
                 continue
             }
             val plan = mergeServerHistoryRows(
-                existing = monitoringDao.allRecords(),
+                existing = monitoringDao.allRecords(currentUserId),
                 remote = remote,
                 currentUserId = currentUserId,
                 projectId = projectId,
@@ -550,7 +608,7 @@ class MonitoringRepository @Inject constructor(
             if (plan.updates.isEmpty() && plan.inserts.isEmpty()) continue
             database.withTransaction {
                 for (proposed in plan.updates) {
-                    val current = monitoringDao.getRecord(proposed.clientId) ?: continue
+                    val current = monitoringDao.getRecord(proposed.clientId, currentUserId) ?: continue
                     if (current.serverId == null && current.syncState != SyncState.SYNC_CONFLICT) {
                         monitoringDao.update(
                             current.copy(
@@ -570,7 +628,7 @@ class MonitoringRepository @Inject constructor(
         allSucceeded
     }
 
-    private fun importEvidence(recordId: String, selection: EvidenceSelection): EvidenceEntity {
+    private fun importEvidence(recordId: String, userId: String, selection: EvidenceSelection): EvidenceEntity {
         val evidenceId = UUID.randomUUID().toString()
         val directory = File(context.filesDir, "evidence/$recordId").apply { mkdirs() }
         val destination = File(directory, evidenceId)
@@ -591,6 +649,7 @@ class MonitoringRepository @Inject constructor(
         if (!(size > 0)) throw CopyFailure(UiText(R.string.repo_err_evidence_empty))
         return EvidenceEntity(
             clientId = evidenceId,
+            userId = userId,
             recordClientId = recordId,
             kind = selection.kind,
             localUri = Uri.fromFile(destination).toString(),

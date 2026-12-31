@@ -15,6 +15,7 @@ import org.junit.Test
 class MonitoringSyncHistoryAndCopyTest {
     private fun record(clientId: String, state: SyncState) = MonitoringRecordEntity(
         clientId = clientId,
+        userId = "monitor-1",
         serverId = if (state == SyncState.SYNC_CONFLICT) null else "srv-$clientId",
         projectId = "p1",
         plotId = "plot-1",
@@ -42,6 +43,7 @@ class MonitoringSyncHistoryAndCopyTest {
 
     private fun evidence(id: String, recordId: String) = EvidenceEntity(
         clientId = id,
+        userId = "monitor-1",
         recordClientId = recordId,
         kind = EvidenceKind.PHOTO,
         localUri = "file:///old/$id",

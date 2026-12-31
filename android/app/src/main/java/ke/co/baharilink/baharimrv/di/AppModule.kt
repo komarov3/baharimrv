@@ -16,9 +16,11 @@ import javax.inject.Singleton
 import ke.co.baharilink.baharimrv.BuildConfig
 import ke.co.baharilink.baharimrv.data.local.BahariMrvDatabase
 import ke.co.baharilink.baharimrv.data.local.MIGRATION_1_2
+import ke.co.baharilink.baharimrv.data.local.MIGRATION_2_3
 import ke.co.baharilink.baharimrv.data.local.SecureSessionStore
 import ke.co.baharilink.baharimrv.data.local.SessionMetadataSource
 import ke.co.baharilink.baharimrv.data.local.SessionMetadataStore
+import ke.co.baharilink.baharimrv.data.local.SessionOwner
 import ke.co.baharilink.baharimrv.data.local.SessionSecrets
 import ke.co.baharilink.baharimrv.data.remote.BahariMrvApi
 import ke.co.baharilink.baharimrv.data.repository.AuthGateway
@@ -48,7 +50,7 @@ object AppModule {
         context,
         BahariMrvDatabase::class.java,
         "baharimrv.db",
-    ).addMigrations(MIGRATION_1_2).build()
+    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
 
     @Provides fun monitoringDao(database: BahariMrvDatabase) = database.monitoringDao()
     @Provides fun evidenceDao(database: BahariMrvDatabase) = database.evidenceDao()
@@ -169,6 +171,8 @@ abstract class SessionStoreBindings {
     @Binds abstract fun secrets(store: SecureSessionStore): SessionSecrets
 
     @Binds abstract fun metadata(store: SessionMetadataStore): SessionMetadataSource
+
+    @Binds abstract fun owner(store: SessionMetadataStore): SessionOwner
 
     @Binds abstract fun auth(repository: AuthRepository): AuthGateway
 }

@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
+
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -283,12 +284,10 @@ class MonitorViewModel @Inject constructor(
             }
 
             // Merge server-submitted history for this project's activities (bounded to 10).
-            val currentUserId = runCatching { sessionMetadata.session.firstOrNull()?.subject?.takeIf { it.isNotBlank() } }.getOrNull()
             val merged = runCatching {
                 repository.mergeServerHistory(
                     activityIds = activities.map { it.id },
                     projectId = projectId,
-                    currentUserId = currentUserId,
                     plotIdByActivityId = activities.associate { it.id to it.plotId },
                 )
             }.getOrDefault(false)

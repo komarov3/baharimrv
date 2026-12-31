@@ -12,23 +12,24 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** Null only for JVM tests, which must not enqueue real work; the app always injects WorkManager. */
 @Singleton
-class SyncScheduler @Inject constructor(private val workManager: WorkManager) {
-    fun schedule() {
+open class SyncScheduler @Inject constructor(private val workManager: WorkManager?) {
+    open fun schedule() {
         val request = OneTimeWorkRequestBuilder<SyncWorker>()
             .setConstraints(networkConstraints())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
         // Never cancel an in-flight sync with REPLACE; chain follow-up work instead.
-        workManager.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+        workManager?.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
-    fun schedulePeriodicSync() {
+    open fun schedulePeriodicSync() {
         val request = PeriodicWorkRequestBuilder<SyncWorker>(6, TimeUnit.HOURS)
             .setConstraints(networkConstraints())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
-        workManager.enqueueUniquePeriodicWork(PERIODIC_WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+        workManager?.enqueueUniquePeriodicWork(PERIODIC_WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
     }
 
     private fun networkConstraints(): Constraints = Constraints.Builder()

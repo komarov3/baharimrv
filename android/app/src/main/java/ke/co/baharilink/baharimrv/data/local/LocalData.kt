@@ -36,12 +36,28 @@ enum class SyncState {
 enum class EvidenceKind { PHOTO, VOICE }
 enum class EvidenceUploadState { PENDING, UPLOADING, UPLOADED, FAILED }
 
+/**
+ * Owner column for every cached row. A scoped read never asks for this value, so an
+ * unowned legacy row stays invisible instead of surfacing for whoever signs in next.
+ */
+const val UNOWNED_USER_ID = "__unowned__"
+
+/**
+ * The signed-in user's subject id (see [SessionMetadata.subject]) or null while nobody is
+ * signed in. Reads keyed on it therefore return nothing when logged out.
+ */
+typealias UserScope = String?
+
 @Entity(
     tableName = "monitoring_records",
-    indices = [Index("syncState"), Index("serverId", unique = true), Index("activityId")],
+    indices = [Index("syncState"), Index("serverId", unique = true), Index("activityId"), Index("userId")],
 )
 data class MonitoringRecordEntity(
     @PrimaryKey val clientId: String,
+    // Owning user. Scoped reads filter on it so a shared field phone cannot show one
+    // monitor's cached captures to the next one. The column is added with a sentinel default at
+    // v2 -> v3 (see MIGRATION_2_3), so every persisted row carries an owner.
+    val userId: String,
     val serverId: String? = null,
     val projectId: String,
     val plotId: String,
@@ -86,10 +102,12 @@ data class MonitoringRecordEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index("recordClientId"), Index("sha256")],
+    indices = [Index("recordClientId"), Index("sha256"), Index("userId")],
 )
 data class EvidenceEntity(
     @PrimaryKey val clientId: String,
+    // Denormalised from the owning record so the media queue can be filtered without a join.
+    val userId: String,
     val serverId: String? = null,
     val recordClientId: String,
     val kind: EvidenceKind,
@@ -133,37 +151,37 @@ class RoomConverters {
 @Dao
 interface MonitoringDao {
     @Transaction
-    @Query("SELECT * FROM monitoring_records ORDER BY createdAtEpochMs DESC")
-    fun observeAll(): Flow<List<MonitoringWithEvidence>>
+    @Query("SELECT * FROM monitoring_records WHERE userId = :userId ORDER BY createdAtEpochMs DESC")
+    fun observeAll(userId: String): Flow<List<MonitoringWithEvidence>>
 
     @Transaction
-    @Query("SELECT * FROM monitoring_records WHERE clientId = :clientId")
-    suspend fun get(clientId: String): MonitoringWithEvidence?
+    @Query("SELECT * FROM monitoring_records WHERE clientId = :clientId AND userId = :userId")
+    suspend fun get(clientId: String, userId: String): MonitoringWithEvidence?
 
-    @Query("SELECT * FROM monitoring_records WHERE clientId = :clientId")
-    suspend fun getRecord(clientId: String): MonitoringRecordEntity?
+    @Query("SELECT * FROM monitoring_records WHERE clientId = :clientId AND userId = :userId")
+    suspend fun getRecord(clientId: String, userId: String): MonitoringRecordEntity?
 
-    @Query("SELECT * FROM monitoring_records")
-    suspend fun allRecords(): List<MonitoringRecordEntity>
+    @Query("SELECT * FROM monitoring_records WHERE userId = :userId")
+    suspend fun allRecords(userId: String): List<MonitoringRecordEntity>
 
     @Query(
-        "SELECT * FROM monitoring_records WHERE syncState = 'ON_DEVICE' " +
-            "OR (syncState = 'SYNC_FAILED' AND retryableFailure = 1) " +
+        "SELECT * FROM monitoring_records WHERE userId = :userId AND (syncState = 'ON_DEVICE' " +
+            "OR (syncState = 'SYNC_FAILED' AND retryableFailure = 1)) " +
             "ORDER BY clientId ASC"
     )
-    suspend fun pendingRecords(): List<MonitoringRecordEntity>
+    suspend fun pendingRecords(userId: String): List<MonitoringRecordEntity>
 
     @Query(
-        "SELECT COUNT(*) FROM monitoring_records WHERE syncState IN ('ON_DEVICE', 'UPLOADING') " +
-            "OR (syncState = 'SYNC_FAILED' AND retryableFailure = 1)"
+        "SELECT COUNT(*) FROM monitoring_records WHERE userId = :userId AND (syncState IN ('ON_DEVICE', 'UPLOADING') " +
+            "OR (syncState = 'SYNC_FAILED' AND retryableFailure = 1))"
     )
-    fun observePendingCount(): Flow<Int>
+    fun observePendingCount(userId: String): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM monitoring_records WHERE syncState = 'SYNC_CONFLICT'")
-    fun observeConflictCount(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM monitoring_records WHERE userId = :userId AND syncState = 'SYNC_CONFLICT'")
+    fun observeConflictCount(userId: String): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM monitoring_records WHERE syncState = 'SYNC_FAILED' AND retryableFailure = 0")
-    fun observeFailedCount(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM monitoring_records WHERE userId = :userId AND syncState = 'SYNC_FAILED' AND retryableFailure = 0")
+    fun observeFailedCount(userId: String): Flow<Int>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(record: MonitoringRecordEntity)
@@ -174,20 +192,27 @@ interface MonitoringDao {
     @Update
     suspend fun update(record: MonitoringRecordEntity)
 
-    @Query("UPDATE monitoring_records SET syncState = 'UPLOADING', syncAttempts = syncAttempts + 1, updatedAtEpochMs = :timestamp WHERE clientId IN (:clientIds)")
-    suspend fun markUploading(clientIds: List<String>, timestamp: Long)
+    @Query("UPDATE monitoring_records SET syncState = 'UPLOADING', syncAttempts = syncAttempts + 1, updatedAtEpochMs = :timestamp WHERE userId = :userId AND clientId IN (:clientIds)")
+    suspend fun markUploading(clientIds: List<String>, timestamp: Long, userId: String)
 
-    @Query("UPDATE monitoring_records SET syncState = 'ON_DEVICE', updatedAtEpochMs = :timestamp WHERE syncState = 'UPLOADING'")
-    suspend fun resetStrandedUploading(timestamp: Long)
+    @Query("UPDATE monitoring_records SET syncState = 'ON_DEVICE', updatedAtEpochMs = :timestamp WHERE userId = :userId AND syncState = 'UPLOADING'")
+    suspend fun resetStrandedUploading(timestamp: Long, userId: String)
 
-    @Query("UPDATE monitoring_records SET syncState = 'ON_DEVICE', retryableFailure = 1, lastError = :lastError, updatedAtEpochMs = :timestamp WHERE clientId IN (:clientIds)")
-    suspend fun markOnDeviceRetryable(clientIds: List<String>, lastError: String?, timestamp: Long)
+    @Query("UPDATE monitoring_records SET syncState = 'ON_DEVICE', retryableFailure = 1, lastError = :lastError, updatedAtEpochMs = :timestamp WHERE userId = :userId AND clientId IN (:clientIds)")
+    suspend fun markOnDeviceRetryable(clientIds: List<String>, lastError: String?, timestamp: Long, userId: String)
 
-    @Query("UPDATE monitoring_records SET syncState = 'ON_DEVICE', retryableFailure = 1, lastError = NULL, updatedAtEpochMs = :timestamp WHERE clientId IN (:clientIds)")
-    suspend fun enableRetry(clientIds: List<String>, timestamp: Long)
+    @Query("UPDATE monitoring_records SET syncState = 'ON_DEVICE', retryableFailure = 1, lastError = NULL, updatedAtEpochMs = :timestamp WHERE userId = :userId AND clientId IN (:clientIds)")
+    suspend fun enableRetry(clientIds: List<String>, timestamp: Long, userId: String)
 
-    @Query("DELETE FROM monitoring_records WHERE clientId = :clientId")
-    suspend fun delete(clientId: String)
+    @Query("DELETE FROM monitoring_records WHERE clientId = :clientId AND userId = :userId")
+    suspend fun delete(clientId: String, userId: String)
+
+    /** Rows cached for one account only; other users' queues survive an account switch. */
+    @Query("DELETE FROM monitoring_records WHERE userId = :userId")
+    suspend fun deleteForUser(userId: String)
+
+    @Query("SELECT DISTINCT userId FROM monitoring_records")
+    suspend fun ownerIds(): List<String>
 }
 
 @Dao
@@ -195,8 +220,8 @@ interface EvidenceDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertAll(evidence: List<EvidenceEntity>)
 
-    @Query("SELECT * FROM evidence_objects WHERE recordClientId = :recordClientId ORDER BY capturedAtEpochMs")
-    suspend fun forRecord(recordClientId: String): List<EvidenceEntity>
+    @Query("SELECT * FROM evidence_objects WHERE recordClientId = :recordClientId AND userId = :userId ORDER BY capturedAtEpochMs")
+    suspend fun forRecord(recordClientId: String, userId: String): List<EvidenceEntity>
 
     /**
      * Media streams only to the server record that owns this exact client version.
@@ -206,7 +231,9 @@ interface EvidenceDao {
         """
         SELECT evidence_objects.* FROM evidence_objects
         INNER JOIN monitoring_records ON monitoring_records.clientId = evidence_objects.recordClientId
-        WHERE monitoring_records.serverId IS NOT NULL
+        WHERE evidence_objects.userId = :userId
+          AND monitoring_records.userId = :userId
+          AND monitoring_records.serverId IS NOT NULL
           AND monitoring_records.syncState != 'SYNC_CONFLICT'
           AND (evidence_objects.uploadState IN ('PENDING', 'UPLOADING')
                OR (evidence_objects.uploadState = 'FAILED' AND evidence_objects.uploadRetryable = 1))
@@ -214,40 +241,45 @@ interface EvidenceDao {
         LIMIT :limit
         """
     )
-    suspend fun pendingUploads(limit: Int): List<EvidenceEntity>
+    suspend fun pendingUploads(limit: Int, userId: String): List<EvidenceEntity>
 
-    @Query("UPDATE evidence_objects SET uploadState = 'UPLOADING' WHERE clientId = :clientId")
-    suspend fun markUploading(clientId: String)
+    @Query("UPDATE evidence_objects SET uploadState = 'UPLOADING' WHERE clientId = :clientId AND userId = :userId")
+    suspend fun markUploading(clientId: String, userId: String)
 
-    @Query("UPDATE evidence_objects SET uploadState = 'UPLOADED', serverId = :serverId, lastError = NULL, uploadRetryable = 1 WHERE clientId = :clientId")
-    suspend fun markUploaded(clientId: String, serverId: String)
+    @Query("UPDATE evidence_objects SET uploadState = 'UPLOADED', serverId = :serverId, lastError = NULL, uploadRetryable = 1 WHERE clientId = :clientId AND userId = :userId")
+    suspend fun markUploaded(clientId: String, serverId: String, userId: String)
 
-    @Query("UPDATE evidence_objects SET uploadState = 'FAILED', lastError = :lastError, uploadRetryable = :retryable WHERE clientId = :clientId")
-    suspend fun markFailed(clientId: String, lastError: String?, retryable: Boolean)
+    @Query("UPDATE evidence_objects SET uploadState = 'FAILED', lastError = :lastError, uploadRetryable = :retryable WHERE clientId = :clientId AND userId = :userId")
+    suspend fun markFailed(clientId: String, lastError: String?, retryable: Boolean, userId: String)
 
-    @Query("UPDATE evidence_objects SET uploadState = 'PENDING', uploadRetryable = 1, lastError = NULL WHERE recordClientId = :recordClientId AND uploadState = 'FAILED'")
-    suspend fun retryFailedForRecord(recordClientId: String)
+    @Query("UPDATE evidence_objects SET uploadState = 'PENDING', uploadRetryable = 1, lastError = NULL WHERE recordClientId = :recordClientId AND userId = :userId AND uploadState = 'FAILED'")
+    suspend fun retryFailedForRecord(recordClientId: String, userId: String)
 
-    @Query("UPDATE evidence_objects SET uploadState = 'PENDING' WHERE uploadState = 'UPLOADING'")
-    suspend fun resetStrandedUploading()
+    @Query("UPDATE evidence_objects SET uploadState = 'PENDING' WHERE userId = :userId AND uploadState = 'UPLOADING'")
+    suspend fun resetStrandedUploading(userId: String)
 
     @Query(
         """
         SELECT COUNT(*) FROM evidence_objects
         INNER JOIN monitoring_records ON monitoring_records.clientId = evidence_objects.recordClientId
-        WHERE monitoring_records.serverId IS NOT NULL
+        WHERE evidence_objects.userId = :userId
+          AND monitoring_records.userId = :userId
+          AND monitoring_records.serverId IS NOT NULL
           AND monitoring_records.syncState != 'SYNC_CONFLICT'
           AND (evidence_objects.uploadState IN ('PENDING', 'UPLOADING')
                OR (evidence_objects.uploadState = 'FAILED' AND evidence_objects.uploadRetryable = 1))
         """
     )
-    fun observePendingUploadCount(): Flow<Int>
+    fun observePendingUploadCount(userId: String): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM evidence_objects WHERE uploadState = 'FAILED' AND uploadRetryable = 0")
-    fun observeFailedEvidenceCount(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM evidence_objects WHERE userId = :userId AND uploadState = 'FAILED' AND uploadRetryable = 0")
+    fun observeFailedEvidenceCount(userId: String): Flow<Int>
 
     @Update
     suspend fun update(evidence: EvidenceEntity)
+
+    @Query("DELETE FROM evidence_objects WHERE userId = :userId")
+    suspend fun deleteForUser(userId: String)
 }
 
 @Dao
@@ -282,9 +314,26 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // A migration has no auth context, so rows cannot be attributed to whoever signs in
+        // next. The sentinel is never a valid scope value, so an unowned row stays invisible
+        // until the app can identify its author — and it is kept, not deleted, because it may
+        // be the only copy of an unsynced capture on this phone.
+        db.execSQL(
+            "ALTER TABLE monitoring_records ADD COLUMN `userId` TEXT NOT NULL DEFAULT '$UNOWNED_USER_ID'"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_monitoring_records_userId` ON `monitoring_records` (`userId`)")
+        db.execSQL(
+            "ALTER TABLE evidence_objects ADD COLUMN `userId` TEXT NOT NULL DEFAULT '$UNOWNED_USER_ID'"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_evidence_objects_userId` ON `evidence_objects` (`userId`)")
+    }
+}
+
 @Database(
     entities = [MonitoringRecordEntity::class, EvidenceEntity::class, ReferenceCacheEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(RoomConverters::class)

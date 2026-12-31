@@ -12,6 +12,7 @@ import ke.co.baharilink.baharimrv.data.local.SessionMetadata
 import ke.co.baharilink.baharimrv.data.local.SessionMetadataSource
 import ke.co.baharilink.baharimrv.data.local.SessionSecrets
 import ke.co.baharilink.baharimrv.data.local.TokenSet
+import ke.co.baharilink.baharimrv.data.local.UserScope
 import ke.co.baharilink.baharimrv.data.remote.BahariMrvApi
 import ke.co.baharilink.baharimrv.data.remote.FederationExchangeRequest
 import ke.co.baharilink.baharimrv.data.remote.LoginRequest
@@ -69,6 +70,13 @@ class AuthRepository @Inject constructor(
 ) : AuthGateway {
     override val session = metadataStore.session
     override val isConfigured: Boolean = BuildConfig.AUTH_CONFIGURED
+
+    /**
+     * Set by [MonitoringRepository] so signing out can drop exactly one account's cached rows.
+     * Hilt cannot inject the monitoring repository here without a dependency cycle, so the
+     * owner-scoped cleanup travels through this seam. Null in unit tests that never sign out.
+     */
+    internal var localCachePurge: (suspend (UserScope) -> Unit)? = null
 
     /** Synchronous check for surfaces that outlive the session, like toasts. */
     override fun hasLocalSession(): Boolean = secureStore.accessToken() != null
@@ -167,9 +175,20 @@ class AuthRepository @Inject constructor(
         }
     }
 
+    /**
+     * The owner id is read before anything is torn down: once the session metadata is cleared there
+     * is no way to tell whose cache this was. Tokens go first, so a sync already in flight cannot
+     * write an upload state into rows that are about to be deleted.
+     *
+     * With no readable owner nothing is purged. That is not laziness: the only way to reach it is a
+     * session whose subject is blank, and a purge that guessed would delete rows this device holds
+     * for somebody else, which have no server copy to recover them.
+     */
     override suspend fun signOut() {
+        val ownerId = metadataStore.session.firstOrNull()?.subject?.takeIf { it.isNotBlank() }
         runCatching { api.logout() }
         secureStore.clearTokens()
+        if (ownerId != null) localCachePurge?.invoke(ownerId)
         metadataStore.clear()
     }
 

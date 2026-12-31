@@ -15,6 +15,7 @@ import org.junit.Test
 class MonitoringSyncStateMachineTest {
     private fun record(clientId: String, state: SyncState = SyncState.ON_DEVICE) = MonitoringRecordEntity(
         clientId = clientId,
+        userId = "monitor-1",
         serverId = if (state == SyncState.SUBMITTED) "srv-$clientId" else null,
         projectId = "p1",
         plotId = "plot-1",

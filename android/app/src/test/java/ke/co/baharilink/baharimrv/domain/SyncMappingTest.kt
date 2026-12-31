@@ -19,6 +19,7 @@ class SyncMappingTest {
         averageHeightMeters: Double = 1.5,
     ) = MonitoringRecordEntity(
         clientId = clientId,
+        userId = "monitor-1",
         projectId = "project-1",
         plotId = "plot-1",
         activityId = "activity-1",
@@ -39,6 +40,7 @@ class SyncMappingTest {
 
     private fun evidence(clientId: String, sha256: String, name: String) = EvidenceEntity(
         clientId = clientId,
+        userId = "monitor-1",
         recordClientId = "11111111-1111-4111-8111-111111111111",
         kind = EvidenceKind.PHOTO,
         localUri = "file:///evidence/$clientId",

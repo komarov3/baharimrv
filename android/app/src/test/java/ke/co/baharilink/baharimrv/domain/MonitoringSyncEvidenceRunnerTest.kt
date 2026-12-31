@@ -29,6 +29,7 @@ class MonitoringSyncEvidenceRunnerTest {
 
     private fun evidence(id: String, recordId: String = "rec-1") = EvidenceEntity(
         clientId = id,
+        userId = "monitor-1",
         recordClientId = recordId,
         kind = EvidenceKind.PHOTO,
         localUri = "file:///evidence/$id.jpg",
@@ -42,6 +43,7 @@ class MonitoringSyncEvidenceRunnerTest {
 
     private fun parent(serverId: String?, state: SyncState) = MonitoringRecordEntity(
         clientId = "rec-1",
+        userId = "monitor-1",
         serverId = serverId,
         projectId = "p",
         plotId = "plot",
