@@ -1,0 +1,1597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BahariMRV — field operations · home, projects, project detail, module entry</title>
+<link rel="stylesheet" href="system.css">
+</head>
+<body class="annot">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4.5M11 5.5 4.5 12l6.5 6.5"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5.5 15.5 12 9 18.5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6.5 9.5 12 15l5.5-5.5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M6.5 14.5 12 9l5.5 5.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.6"/><path d="M20.2 20.2 16 16"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-remove" viewBox="0 0 24 24"><path d="M5.5 12h13"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v10M8 10.5l4 4 4-4M4.5 19.5h15"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 19.5v-10M8 13.5l4-4 4 4M4.5 4.5h15"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.5 19.5h3.2L18.4 8.8a1.8 1.8 0 0 0-2.5-2.5L5.2 17v2.5z"/><path d="M14.6 7.6l2.5 2.5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.8 7h14.4M9.5 7V4.6h5V7M6.6 7l.9 12.5h9l.9-12.5"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8.5h3.1l1.5-2.2h6.8l1.5 2.2H20v10H4z"/><circle cx="12" cy="13.2" r="3.2"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="13" rx="2"/><path d="M4.6 16.4l4.2-3.8 3.2 2.7 3-2.4 4.4 3.9"/><circle cx="9.2" cy="9.8" r="1.3"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.8 12.5h5.4M9.8 16h5.4"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8.5 7h11M8.5 12h11M8.5 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 20.5s6.6-5.7 6.6-10.4A6.6 6.6 0 0 0 5.4 10c0 4.7 6.6 10.5 6.6 10.5z"/><circle cx="12" cy="9.8" r="2.4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M13.6 10.4l2.9-2.9a3.4 3.4 0 1 0-4.8-4.8l-1 1"/><path d="M10.4 13.6l-2.9 2.9a3.4 3.4 0 1 0 4.8 4.8l1-1"/><path d="M9.2 14.8l5.6-5.6"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19.5C5 11 11 5 19.5 4.5c.3 8.7-5.3 14.6-14.5 15z"/><path d="M5 19.5c3.4-3.4 6.3-5.6 10.2-7.4"/></symbol>
+  <symbol id="i-sprout" viewBox="0 0 24 24"><path d="M12 20.5V11"/><path d="M12 12.5C12 8.6 9.2 6 5.5 6c0 3.9 2.8 6.5 6.5 6.5z"/><path d="M12 14.5c0-3.3 2.4-5.8 5.8-5.8 0 3.3-2.5 5.8-5.8 5.8z"/></symbol>
+  <symbol id="i-co2" viewBox="0 0 24 24"><path d="M12 20.5c-4 0-7-3-7-6.8C5 8.6 9.4 4.5 18 3.5c0 9.2-3 17-6 17z"/><path d="M9.5 13.5c1.6-1.7 3.2-2.8 5.2-3.7"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5l7 2.6v5.2c0 4.6-2.9 7.6-7 9-4.1-1.4-7-4.4-7-9V6.1z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.4"/><path d="M8.4 10.5V8a3.6 3.6 0 0 1 7.2 0v2.5"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8.4" cy="15.6" r="3.9"/><path d="M11.2 12.8 19.5 4.5M16.2 7.8l2.4 2.4M13.6 10.4l2.4 2.4"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.2v4h-4"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M4.5 11a7.5 7.5 0 0 1 12.6-5.3"/><path d="M19.5 13a7.5 7.5 0 0 1-12.6 5.3"/><path d="M17.4 3.2v2.8h-2.8M6.6 20.8V18h2.8"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4.2 20.5 19.5h-17z"/><path d="M12 10v4.2M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 11v5.5M12 7.8h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.8 4.8L19 7"/></symbol>
+  <symbol id="i-checkc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M8.4 12.4l2.4 2.4 4.8-5"/></symbol>
+  <symbol id="i-xc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M9.4 9.4l5.2 5.2M14.6 9.4l-5.2 5.2"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M6.2 6.2l11.6 11.6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="18.5" r="1.4"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 12 12"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8a1.5 1.5 0 0 0 1.5 1.5h2.5"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4.5M8.6 8 12 4.5 15.4 8"/><path d="M5.5 13.5v5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-5"/></symbol>
+  <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 15.5h2.2V19H4zM9.4 11.5h2.2V19H9.4zM14.8 8h2.2v11h-2.2zM20 4.5h.2v14.5H20z"/></symbol>
+  <symbol id="i-batt" viewBox="0 0 24 24"><rect x="3" y="8.5" width="16" height="7" rx="2"/><path d="M21 11v2.5"/></symbol>
+  <symbol id="i-sat" viewBox="0 0 24 24"><path d="M12 20.5V16"/><path d="M8.6 16h6.8"/><rect x="9.4" y="9.6" width="5.2" height="5.2" rx="1" transform="rotate(45 12 12.2)"/><path d="M6.4 9.2 4.2 7M9.2 4.2 7 6.4"/><path d="M17.6 3.6a4.4 4.4 0 0 1 2.8 2.8"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7.5 18.5h9.2a3.8 3.8 0 0 0 .4-7.6 5.4 5.4 0 0 0-10.2-1.4A3.9 3.9 0 0 0 7.5 18.5z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 3.6v2.1M12 18.3v2.1M3.6 12h2.1M18.3 12h2.1M6.1 6.1l1.5 1.5M16.4 16.4l1.5 1.5M17.9 6.1l-1.5 1.5M7.6 16.4l-1.5 1.5"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3.5 9.5c2.2-2.4 4.4-2.4 6.6 0s4.4 2.4 6.6 0 2.6-1.8 3.8-1"/><path d="M3.5 15.5c2.2-2.4 4.4-2.4 6.6 0s4.4 2.4 6.6 0 2.6-1.8 3.8-1"/></symbol>
+  <symbol id="i-ruler" viewBox="0 0 24 24"><rect x="2.8" y="8.6" width="18.4" height="6.8" rx="1.6"/><path d="M7 8.6v3M11 8.6v4M15 8.6v3M19 8.6v4"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 19.5h16"/><path d="M6.5 16V11M11 16V6.5M15.5 16v-6M20 16v-3"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4.5 10.5 12 4.5l7.5 6v9h-5.4v-5.2H9.9v5.2H4.5z"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="17" height="12.5" rx="2.4"/><path d="M3.5 10.5h17"/><circle cx="16.4" cy="15" r="1.1"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12.5" rx="2.4"/><path d="M3 10.5h18M6.5 14.8h4"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.8v8.4M14.4 9.6a2.6 2.6 0 0 0-4.6 1.3c0 2.6 4.6 1.4 4.6 3.9a2.6 2.6 0 0 1-4.6 1.4"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.6" r="3.8"/><path d="M5.2 20c.6-4 3.3-6 6.8-6s6.2 2 6.8 6"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9.4" cy="9" r="3.3"/><path d="M3.6 19.4c.5-3.4 2.8-5.2 5.8-5.2s5.3 1.8 5.8 5.2"/><path d="M16 6.2a3.2 3.2 0 0 1 0 6.2M17.6 14.6c2.1.6 3.2 2.3 3.5 4.8"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2.2"/><path d="M4 10h16M8.6 6V4.2M15.4 6V4.2"/><path d="M8.4 13.6h2.2M8.4 16.8h2.2M13.4 13.6h2.2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.4V12l3.4 2.2"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.6 10.4a5.4 5.4 0 0 1 10.8 0c0 4 1.4 5.4 1.4 5.4H5.2s1.4-1.4 1.4-5.4z"/><path d="M10.2 18.6a2 2 0 0 0 3.6 0"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6.5h16M7 12h10M10 17.5h4"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M3.8 12h16.4M12 3.8c2.4 2.4 3.4 5.2 3.4 8.2s-1 5.8-3.4 8.2c-2.4-2.4-3.4-5.2-3.4-8.2s1-5.8 3.4-8.2z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M9.8 9.6a2.3 2.3 0 0 1 4.5.7c0 1.6-2.3 1.8-2.3 3.4"/><path d="M12 16.8h.01"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.8 12S6.4 6.2 12 6.2 21.2 12 21.2 12 17.6 17.8 12 17.8 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14.5 7.5V5.4a1.4 1.4 0 0 0-1.4-1.4H5.9a1.4 1.4 0 0 0-1.4 1.4v13.2A1.4 1.4 0 0 0 5.9 20h7.2a1.4 1.4 0 0 0 1.4-1.4v-2.1"/><path d="M9.5 12h10M16.5 8.8 19.7 12l-3.2 3.2"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><path d="M13.5 13.5h3v3h-3zM19.5 13.5v3M16.5 19.5h3.5M13.5 19.5h.01"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5M4.8 12h14.4"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6.5 20.5V4.2M6.5 5.2h11l-2.2 4 2.2 4h-11"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.2"/><path d="M4.2 7.2 12 13l7.8-5.8"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.6" y="3" width="10.8" height="18" rx="2.6"/><path d="M10.4 17.8h3.2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5 18.5 12 8 18.5z"/></symbol>
+  <symbol id="i-up-arrow" viewBox="0 0 24 24"><path d="M12 19V5.5M6.5 11 12 5.5 17.5 11"/></symbol>
+  <symbol id="i-down-arrow" viewBox="0 0 24 24"><path d="M12 5v13.5M6.5 13 12 18.5 17.5 13"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 3.5a2.6 2.6 0 0 1 2.6 2.6v5.2a2.6 2.6 0 0 1-5.2 0V6.1A2.6 2.6 0 0 1 12 3.5z"/><path d="M5.8 11.4a6.2 6.2 0 0 0 12.4 0M12 17.6v2.9M8.6 20.5h6.8"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/></symbol>
+</defs></svg>
+
+<div class="wrap">
+
+<div class="dochead">
+  <h1>Field operations — home dashboard, project list, project detail, module entry</h1>
+  <p>These are the screens a conservation officer sees before they ever reach a form: the dashboard that
+     answers <i>is this project real and healthy</i>, the list that lets them switch or open one, the detail
+     screen that owns plots and activities, and the module door that decides whether they are signed in at all.
+     Nothing here is missing honesty — Home already carries <i>“Server-reported balances · no local
+     calculation”</i> and the picker already carries <i>“No sample impact or financial data is shown.”</i>
+     What is missing is order and weight: the change figure is one of four equal rows, the wallet is a plain
+     card like every other card, and the archive dialog is the only place the app explains what archiving does.</p>
+  <div class="tags">
+    <span class="tag hi">Wireframe · not shipped</span>
+    <span class="tag">Mode: Operate</span>
+    <span class="tag">Platform: Android · Material 3</span>
+    <span class="tag">Tokens: Theme.kt + DESIGN.md</span>
+    <span class="tag">360 dp logical width</span>
+    <span class="tag">2026-12-30</span>
+  </div>
+</div>
+
+<div class="toolbar">
+  <span class="lbl">Review</span>
+  <button class="btn" id="tAnnot" aria-pressed="true">Annotations</button>
+  <button class="btn" id="tTheme" aria-pressed="false">Dark scheme</button>
+  <span class="spacer"></span>
+  <span class="warn">Sample values — not live project, satellite, or financial data.</span>
+</div>
+
+<!-- ── POV ──────────────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Design position</h2>
+  <p class="lede">Home is not a home screen, it is a dashboard response rendered top-to-bottom in the order the
+     API happened to return it. The redesign keeps every section, every disclaimer and every <code>stateTone</code>
+     mapping, and re-weights them: the one comparative number on the screen becomes the hero, the wallet takes the
+     navy financial treatment the design contract reserves for money and proof, and the two sheets that already
+     exist stop competing with the page underneath them.</p>
+  <div class="principles">
+    <div class="principle"><b>A number only leads if it is comparative</b><span><code>NdviChangeDto</code> returns
+      <code>meanNdvi</code>, <code>baselineMeanNdvi</code>, <code>changeAbs</code> and <code>coveragePct</code> as
+      four equal <code>KeyValue</code> rows. Only <code>changeAbs</code> means anything on its own, so only
+      <code>changeAbs</code> gets the hero size. The other three become its subtitle — nothing is added.</span></div>
+    <div class="principle"><b>Money and proof get navy, everything else gets hairlines</b><span>The
+      <code>WalletSummary</code> card is the one financial surface on Home. DESIGN.md reserves
+      <code>--navy</code> for financial and proof surfaces, so it takes the certificate treatment; the alerts,
+      metrics and map stay flat on the page.</span></div>
+    <div class="principle"><b>Adapter mode is always visible</b><span><code>satelliteHeadlineState()</code>
+      already refuses to call a project <code>"sandbox"</code> just because no summary exists, and the chip tone
+      is derived from <code>adapterMode</code> independently of its label. The wireframe keeps both, including the
+      asymmetry that <code>"live"</code> renders NEUTRAL while <code>"sandbox"</code> renders WARNING.</span></div>
+    <div class="principle"><b>Server-reported, never derived</b><span><code>formatAmount(null)</code> is
+      <code>"Unavailable"</code>, not <code>0</code>. <code>communityPercent</code> is a server string rendered
+      inside <code>"Community share ($it%)"</code>. No balance is summed, averaged or converted locally, and the
+      disclaimer says so in the app's own words.</span></div>
+    <div class="principle"><b>Every absent value stays visibly absent</b><span>Home omits a row when its number is
+      null; Projects prints an em dash <code>—</code>; Project detail prints <code>"—"</code> for methodology and
+      <code>"--"</code> inside the weather string. Three different absence glyphs already exist in the app. The
+      frames reproduce all three rather than unifying them, and the inconsistency is a finding.</span></div>
+    <div class="principle"><b>Destructive actions explain themselves</b><span>Archive and plot-delete already
+      carry unusually honest dialog copy — <i>“Archiving hides nothing but blocks all new plots, activities and
+      edits. It is reversible.”</i> That sentence is the model for the rest of the app, so it is left exactly as
+      written and given the space it needs.</span></div>
+  </div>
+</section>
+
+<!-- ── HOME ─────────────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Home — project dashboard</h2>
+  <div class="stage">
+    <div>
+      <div class="partcap">Home · dashboard loaded</div>
+      <p class="partnote">Replaces <code>ui/home/HomeScreen.kt</code> — <code>ContextHeader</code> +
+        <code>SatelliteHeadline</code> + <code>ProjectMap</code> + metric grid + <code>WalletSummary</code> +
+        <code>AlertList</code> + two button rows + <code>ExpandableSection</code>, all as flat siblings in one
+        <code>LazyColumn</code>.</p>
+      <div class="phone"><div class="screen">
+        <div class="sysbar"><span>09:41</span><span class="r"><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-batt"/></svg></span></div>
+        <div class="appbar">
+          <div class="ttl"><div class="t">Mikoko Park</div><div class="s">Project dashboard · 7 sites</div></div>
+          <button class="tbtn">Change <span class="mk" title="1">1</span></button>
+          <button class="ib" aria-label="Open project alerts"><svg class="i s20"><use href="#i-bell"/></svg></button>
+        </div>
+        <div class="scroll"><div class="body">
+
+          <!-- satellite headline -->
+          <div class="sect">
+            <h4>Satellite NDVI <span class="mk" title="2">2</span></h4>
+            <div class="sheet">
+              <div class="head" style="padding-bottom:12px">
+                <div class="l2"><span class="st ok">live</span>
+                  <span class="meta">12 Dec 2026 • 09:12</span></div>
+              </div>
+              <div class="herofig" style="border-bottom:0">
+                <div class="k">Change</div>
+                <div class="v">+0.018 <small>mean 0.431</small></div>
+                <div class="s">Baseline mean 0.413 <em>·</em> Coverage 71% over 12 plots</div>
+              </div>
+              <div class="notice" style="margin:0 14px 14px">
+                <p>Partial coverage. Treat the headline figure as indicative until a clearer pass sharpens it.</p>
+              </div>
+              <div class="defs" style="border:0; border-top:1px solid var(--outline-variant); border-radius:0">
+                <div class="def"><span class="k">Result hash</span><span class="v mono">a3f19c091be2…</span></div>
+              </div>
+              <div style="padding:12px 14px 14px"><button class="btn-out">Open satellite screen</button></div>
+            </div>
+          </div>
+
+          <!-- map -->
+          <div class="sect">
+            <h4>Project plots <span class="mk" title="3">3</span></h4>
+            <div class="grouphd"><span class="gs">12 plots</span></div>
+            <div class="map">
+              <div class="poly" style="inset:18% 58% 46% 10%"></div>
+              <div class="poly" style="inset:44% 14% 16% 52%; border-color:var(--tertiary)"></div>
+              <div class="pin" style="left:26%; top:36%"></div>
+              <div class="pin" style="left:64%; top:58%; background:var(--tertiary); border-color:var(--tertiary)"></div>
+              <div class="pin" style="left:72%; top:30%"></div>
+              <span class="stamp">MAPNIK · zoom 13</span>
+              <span class="tagm">© OpenStreetMap contributors</span>
+            </div>
+            <p class="hint" style="margin-top:10px">Tap a plot for returned NDVI, GPS, area and status.</p>
+            <div class="defs" style="margin-top:10px">
+              <div class="def"><span class="k">Mikoko north · <span class="st ok">active</span></span>
+                <span class="v">NDVI: 0.52 · GPS: -4.0532, 39.6741</span></div>
+              <div class="def"><span class="k">Area</span><span class="v">2.5 ha</span></div>
+              <div class="def"><span class="k">Plot ID</span><span class="v mono">plt-9f2a</span></div>
+            </div>
+          </div>
+
+          <!-- metrics -->
+          <div class="sect">
+            <h4>Metrics <span class="mk" title="4">4</span></h4>
+            <div class="ledger">
+              <div><div class="k">Planted</div><div class="v">18,400</div>
+                <div class="src">verified</div></div>
+              <div><div class="k">Survival rate</div><div class="v">86<small>%</small></div>
+                <div class="src">VERIFIED</div></div>
+            </div>
+            <div class="ledger" style="margin-top:10px">
+              <div><div class="k">Mean height</div><div class="v">1.4<small> m</small></div>
+                <div class="src">unverified</div></div>
+              <div><div class="k">Area monitored</div><div class="v">12.4<small> ha</small></div>
+                <div class="src">—</div></div>
+            </div>
+          </div>
+
+          <!-- wallet -->
+          <div class="sect">
+            <h4>Project wallet <span class="mk" title="5">5</span></h4>
+            <div class="cert">
+              <div class="ck">Project wallet <span class="pill" style="border-color:var(--navy-line); color:#dff2fb; margin-left:6px">IOTA testnet</span></div>
+              <div class="cfig">412,880<small>KES</small></div>
+              <div class="cdefs">
+                <span class="k">From tourism contributions</span><span class="v">118,400 KES</span>
+                <span class="k">From carbon credit sales</span><span class="v">294,480 KES</span>
+                <span class="k">Community share (60%)</span><span class="v">247,728 KES</span>
+              </div>
+              <div class="cfoot">Server-reported balances · no local calculation</div>
+            </div>
+          </div>
+
+          <!-- alerts -->
+          <div class="sect">
+            <h4>Alerts &amp; next actions <span class="mk" title="6">6</span></h4>
+            <div class="sheet">
+              <div class="row static">
+                <div class="l1"><span class="nm">Plot plt-4c17 has no monitoring record this period</span>
+                  <span class="st warn">WARNING</span></div>
+                <div class="mt">Last accepted pass 3 Nov 2026 • 08:12</div>
+              </div>
+              <div class="row static">
+                <div class="l1"><span class="nm">Verification queue has 3 activities awaiting review</span>
+                  <span class="st">INFO</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- actions -->
+          <div class="sect">
+            <button class="btn-filled"><svg class="i s18"><use href="#i-add"/></svg>&nbsp; Field visit <span class="mk" title="7">7</span></button>
+            <button class="btn-out" style="margin-top:8px">Reports</button>
+            <div class="dates" style="margin-top:8px">
+              <button class="btn-out" style="flex:1">Planting</button>
+              <button class="btn-out" style="flex:1">Satellite</button>
+            </div>
+          </div>
+
+          <!-- expando -->
+          <div class="sect" style="padding-bottom:6px">
+            <details class="disc"><summary><span class="dh">More metrics, methodology &amp; project tools
+              <span class="dsub">Integration: IOTA testnet</span></span>
+              <span class="mk" title="8">8</span>
+              <svg class="i s20 chev"><use href="#i-down"/></svg></summary>
+              <div class="inner">
+                <div class="defs">
+                  <div class="def"><span class="k">Methodology</span><span class="v">VCS Mangrove v1.4</span></div>
+                  <div class="def"><span class="k">Methodology period</span><span class="v">2024-01-01 → 2026-12-31</span></div>
+                  <div class="def"><span class="k">Period</span><span class="v">2026 Q4</span></div>
+                </div>
+                <button class="btn-out" style="margin-top:12px">Manage projects</button>
+              </div>
+            </details>
+          </div>
+
+        </div></div>
+        <div class="navwrap">
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-home"/></svg></span><span class="nl">Home</span></button>
+          <button class="navitem on"><span class="pill-ic"><svg class="i"><use href="#i-chart"/></svg></span><span class="nl">Monitor</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-leaf"/></svg></span><span class="nl">Credits</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-wallet"/></svg></span><span class="nl">Wallet</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-user"/></svg></span><span class="nl">Profile</span></button>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="parts">
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>The header becomes a real app bar</b><span>There is no
+          <code>TopAppBar</code> anywhere in <code>AppRoot.kt</code>; the scaffold's <code>topBar</code> is only a
+          status-bar inset plus the offline banner. The <code>ContextHeader</code> that Home draws itself carries
+          <code>dashboard.project.name</code> and the template <code>"Project dashboard · ${siteCount}
+          sites"</code>, with <code>"Change"</code> and the <code>"Open project alerts"</code> icon button as
+          trailing actions. Those three move into the app bar slot so the page below starts with content instead
+          of with a card that repeats the project name.</span></div></li>
+        <li><span class="ni">2</span><div><b>One hero figure, three supporting ones</b><span><code>ChangeCard</code>
+          on the satellite screen and <code>SatelliteHeadline</code> here both render four equal
+          <code>KeyValue</code> rows. <code>changeAbs</code> is the only comparative value, so it takes
+          <code>.herofig</code>; <code>meanNdvi</code> and <code>baselineMeanNdvi</code> become its subtitle and
+          <code>coveragePct</code> joins them as <code>"71% over 12 plots"</code> — the app's own
+          <code>"${coveragePct.toInt()}% over ${plotCount} plots"</code>. Formatting is unchanged:
+          <code>"%.3f"</code> everywhere, <code>if (delta &gt;= 0) "+" else ""</code> for the sign, and the
+          ±0.02 dead-band that decides whether the figure is primary, error or plain.</span></div></li>
+        <li><span class="ni">3</span><div><b>The map keeps its own words, and the selected plot stops being a
+          mystery</b><span><code>ProjectMap</code> is a 200 dp osmdroid view with the header count
+          <code>"${plots.size} plots"</code>, zoom 15 for one plot else 13, and the helper line <i>“Tap a plot
+          for returned NDVI, GPS, area and status.”</i> The selected-plot block prints
+          <code>"NDVI: ${plot.ndvi?.toString() ?: "Unavailable"} · GPS: …"</code> and omits the
+          <code>"Area: … ha"</code> row entirely when <code>areaHectares</code> is null. The wireframe shows the
+          populated case; the omitted case is in the states below.</span></div></li>
+        <li><span class="ni">4</span><div><b>Four metrics, not a scroll of them</b><span>The grid already takes
+          <code>dashboard.metrics.take(4)</code> as <code>CompactMetricCard</code>s; the rest wait inside the
+          expando. That is kept. The value string is the app's literal
+          <code>listOfNotNull(metric.value, metric.unit).joinToString(" ")</code>, so a metric with no unit prints
+          bare, and <code>status</code> is omitted when null — which is why one of the four source lines here is a
+          bare <code>—</code>.</span></div></li>
+        <li><span class="ni">5</span><div><b>The wallet takes the navy treatment</b><span><code>WalletSummary</code>
+          is currently a plain card with the kicker <code>"PROJECT WALLET"</code>. DESIGN.md reserves navy for
+          financial and proof surfaces, and the Wallet screen already uses it, so Home's copy of that surface now
+          matches. Three rows are kept verbatim — <code>"From tourism contributions"</code>,
+          <code>"From carbon credit sales"</code>, and
+          <code>"Community share ($it%)"</code> falling back to <code>"Community share"</code> when
+          <code>revenueRule</code> is null. <code>formatAmount</code> still returns <code>"Unavailable"</code> for
+          a null <code>AmountDto</code>, and the disclaimer
+          <i>“Server-reported balances · no local calculation”</i> stays as the footer line. The chip is
+          <code>chainNetworkLabel(data.mode)</code> with the tone taken from the raw <code>mode</code> — the two
+          are derived independently in the app, so <code>"iota_testnet"</code> prints <i>IOTA testnet</i> in the
+          NEUTRAL tone.</span></div></li>
+        <li><span class="ni">6</span><div><b>Alerts keep the severity dot and the raw severity chip</b><span>Each
+          <code>AlertDto</code> is a 10 dp <code>Icons.Default.Circle</code> tinted from
+          <code>severity.uppercase()</code> (<code>ERROR</code>/<code>CRITICAL</code> → error,
+          <code>WARNING</code> → tertiary, anything else → primary) plus <code>title</code>, an omitted
+          <code>detail</code> when null, and <code>StatusChip(alert.severity, stateTone(alert.severity))</code>.
+          The dot and the chip encode the same string twice; both are kept because dropping either would hide
+          information the app currently gives. The empty case prints the full sentence <i>“No open alerts. The
+          server returned no current project alerts.”</i></span></div></li>
+        <li><span class="ni">7</span><div><b>The two button rows become one action block</b><span>Row one is
+          <code>"+&nbsp;&nbsp;Field visit"</code> and <code>"Reports"</code>; row two is
+          <code>"Planting"</code> and <code>"Satellite"</code>. All four are kept, with the same callbacks. Note
+          what the shell actually does with them: <code>onPlanting(dashboard.project.id)</code> navigates to the
+          constant route <code>"planting"</code> and <code>onSatellite(id)</code> navigates to
+          <code>satellite/${Uri.encode(selection)}</code> using <code>shellViewModel.selectedProjectId</code>
+          — <b>not</b> the argument. The buttons work; the argument is dead. That is a finding, not a layout
+          change.</span></div></li>
+        <li><span class="ni">8</span><div><b>The expando keeps its collapsed default and gains a visible value</b>
+          <span><code>ExpandableSection("More metrics, methodology &amp; project tools")</code> is a full-width
+          <code>TextButton</code> with an <code>ExpandMore</code> chevron and a
+          <code>"Collapse $title"</code>/<code>"Expand $title"</code> description. Inside it:
+          <code>"Integration: ${chainNetworkLabel(dashboard.chainMode)}"</code>,
+          <code>"Methodology: …"</code> and <code>"Methodology period: …"</code> (both omitted when null), the
+          full metric cards with <code>"Period: …"</code>, and <code>"Manage projects"</code>. The redesign moves
+          the integration line into the summary row so the ledger mode is readable without opening anything —
+          the one thing a reviewer needs to know before trusting the wallet figure above it.</span></div></li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- HOME SHEETS -->
+  <div class="stage states">
+    <div>
+      <div class="partcap">Choose-project sheet</div>
+      <p class="partnote"><code>state.choosing</code> or dashboard not <code>Success</code> → <code>ProjectPicker</code>
+        replaces the whole page</p>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:900px">
+        <div class="appbar"><div class="ttl"><div class="t">Mikoko Park</div><div class="s">Project dashboard · 7 sites</div></div></div>
+        <div class="behind"><i class="blk"></i><i style="width:56%"></i><i class="blk"></i><i style="width:42%"></i><i class="blk"></i></div>
+        <div class="scrim"></div>
+        <div class="sheet-bot" style="border-radius:26px 26px 0 0; padding:14px 16px 20px; max-height:82%">
+          <div class="grab"></div>
+          <h5>Project dashboard</h5>
+          <p class="sub">Your authorised projects load from the server. No sample impact or financial data is
+            shown.</p>
+          <div class="dates">
+            <div class="inp" style="flex:1; flex-direction:column; align-items:flex-start; gap:3px; min-height:58px">
+              <span class="dk">Project ID</span><span class="dv">prj_2f9c18ab</span></div>
+            <button class="btn-filled" style="width:auto; flex:none; min-height:58px; padding:0 16px; border-radius:8px">Load by ID</button>
+          </div>
+          <button class="btn-out" style="margin-top:8px">Refresh list</button>
+
+          <div class="sect" style="padding-top:18px">
+            <h4>Authorized projects</h4>
+            <div class="defs">
+              <div class="def"><span class="k">Projects</span><span class="v">4</span></div>
+              <div class="def"><span class="k">Active</span><span class="v">3</span></div>
+              <div class="def"><span class="k">Awaiting verification</span><span class="v">1</span></div>
+              <div class="def"><span class="k">Achieved, unverified</span><span class="v">2</span></div>
+            </div>
+          </div>
+
+          <div class="sheet" style="margin-top:12px">
+            <div class="row static">
+              <div class="l1"><span class="code">Mikoko Park</span><span class="st ok">active</span></div>
+              <div class="mt">Mikoko Yanga Community Group <em>·</em> Gazi <em>·</em> Rhizophora mucronata <em>·</em> mangrove_restoration</div>
+              <div class="l2" style="display:flex; gap:8px; margin-top:10px; align-items:center">
+                <span class="pill ok">Proof available</span><span class="st warn">pending_verification</span></div>
+            </div>
+            <div class="row static">
+              <div class="l1"><span class="code">Mtwapa Creek</span><span class="st">archived</span></div>
+              <div class="mt">No site detail returned</div>
+              <div class="mt">Restored after the 2025 boundary survey</div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="partcap">Project alerts sheet</div>
+      <p class="partnote">local <code>showAlerts</code> — the bell icon is the only route to it</p>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:900px">
+        <div class="appbar"><div class="ttl"><div class="t">Mikoko Park</div><div class="s">Project dashboard · 7 sites</div></div></div>
+        <div class="behind"><i class="blk"></i><i style="width:56%"></i><i class="blk"></i><i style="width:42%"></i><i class="blk"></i></div>
+        <div class="scrim"></div>
+        <div class="sheet-bot" style="border-radius:26px 26px 0 0; padding:14px 16px 20px">
+          <div class="grab"></div>
+          <h5>Project alerts</h5>
+          <p class="sub">Server-returned issues and next actions</p>
+          <div class="sheet">
+            <div class="row static">
+              <div class="l1"><span class="nm">Plot plt-4c17 has no monitoring record this period</span>
+                <span class="st warn">WARNING</span></div>
+              <div class="mt">Last accepted pass 3 Nov 2026 • 08:12</div>
+            </div>
+            <div class="row static">
+              <div class="l1"><span class="nm">Credit retirement order 8842 is awaiting payment</span>
+                <span class="st err">CRITICAL</span></div>
+            </div>
+            <div class="row static">
+              <div class="l1"><span class="nm">Three activities are in the verification queue</span>
+                <span class="st">INFO</span></div>
+              <div class="mt">Verification queue opens from Reports</div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- HOME STATES -->
+  <div class="stage states">
+    <div>
+      <div class="partcap">Loading dashboard</div>
+      <p class="partnote"><code>state.dashboard == Loading</code> → <code>LoadingState("Loading project dashboard…")</code></p>
+      <div class="phone mini"><div class="screen" style="min-height:600px">
+        <div class="appbar"><div class="ttl"><div class="t">Mikoko Park</div><div class="s">Project dashboard · 7 sites</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:24px">
+          <div style="display:grid; place-items:center; gap:14px; padding:40px 0">
+            <span class="spin"></span>
+            <p class="hint">Loading project dashboard…</p>
+          </div>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="partcap">No imagery yet</div>
+      <p class="partnote"><code>liveChange == null</code> and <code>dashboard.ndvi == null</code> → NEUTRAL chip</p>
+      <div class="phone mini"><div class="screen" style="min-height:600px">
+        <div class="appbar"><div class="ttl"><div class="t">Mtwapa Creek</div><div class="s">Project dashboard · 3 sites</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="sheet">
+            <div class="head" style="padding-bottom:12px">
+              <div class="l2"><span class="st">no imagery</span><span class="meta">Satellite NDVI</span></div>
+            </div>
+            <div class="herofig" style="border-bottom:0">
+              <div class="k">Change</div>
+              <div class="v none">—</div>
+              <div class="s">No imagery computed yet. Tap Satellite below to start a refresh.</div>
+            </div>
+          </div>
+          <p class="hint" style="margin-top:12px">The three numeric rows are omitted entirely when null — the
+            card never prints a zero for a measurement that does not exist.</p>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="partcap">Wallet unavailable</div>
+      <p class="partnote"><code>wallet == Error</code> → title + raw message + <code>"Retry wallet"</code></p>
+      <div class="phone mini"><div class="screen" style="min-height:600px">
+        <div class="appbar"><div class="ttl"><div class="t">Mikoko Park</div><div class="s">Project dashboard · 7 sites</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="sect" style="padding-top:0">
+            <h4>Project wallet</h4>
+            <div class="sheet" style="padding:16px 14px">
+              <div class="code">Wallet balances unavailable</div>
+              <p class="mt" style="margin-top:8px">No server connection. Check connectivity and try again; local
+                field records are preserved.</p>
+              <button class="btn-out" style="margin-top:14px; width:auto; align-self:flex-start">Retry wallet</button>
+            </div>
+            <p class="hint" style="margin-top:12px">The message is <code>Throwable.readableMessage()</code>
+              verbatim. A null wallet instead prints <i>“Wallet balances unavailable from this dashboard.”</i>
+              with no retry, and a loading wallet prints a <code>LinearProgressIndicator</code> under
+              <i>“Loading server balances”</i>.</p>
+          </div>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="partcap">No GPS plots</div>
+      <p class="partnote"><code>plots.isEmpty()</code> → the map is not built at all</p>
+      <div class="phone mini"><div class="screen" style="min-height:600px">
+        <div class="appbar"><div class="ttl"><div class="t">Kilifi back-reef</div><div class="s">Project dashboard · 0 sites</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="sect" style="padding-top:0">
+            <h4>Project plots</h4>
+            <div class="sheet" style="padding:22px 16px; text-align:center">
+              <div class="nm">No GPS plots returned for this dashboard.</div>
+            </div>
+            <div class="sect">
+              <h4>Metrics</h4>
+              <div class="sheet" style="padding:22px 16px; text-align:center">
+                <div class="nm">No metrics returned</div>
+                <div class="mt" style="margin-top:6px; text-align:center">This dashboard response carries no
+                  measured project metrics yet.</div>
+              </div>
+            </div>
+          </div>
+        </div></div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ── PROJECTS ─────────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Projects — list and create form</h2>
+  <div class="stage">
+    <div>
+      <div class="partcap">Projects · create form open</div>
+      <p class="partnote">Replaces <code>ui/projects/ProjectsScreen.kt</code> — <code>SectionHeader</code> +
+        optional <code>CreateProjectForm</code> in a <code>LedgerCard</code> + status line +
+        <code>items(projects)</code> rows.</p>
+      <div class="phone"><div class="screen">
+        <div class="sysbar"><span>09:44</span><span class="r"><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-batt"/></svg></span></div>
+        <div class="appbar"><div class="ttl"><div class="t">Projects</div></div>
+          <button class="tbtn">Cancel <span class="mk" title="1">1</span></button></div>
+        <div class="scroll"><div class="body">
+
+          <div class="sect" style="padding-top:6px">
+            <div class="field">
+              <label>Project name <span class="req">*</span></label>
+              <div class="inp"><input value="Mikoko Park" readonly></div>
+            </div>
+            <div class="dates">
+              <div class="field" style="flex:1; margin:0"><label>Community group <span class="req">*</span></label>
+                <div class="inp"><input value="Mikoko Yanga Community Group" readonly></div></div>
+            </div>
+            <div class="dates" style="margin-top:18px">
+              <div class="field" style="flex:1; margin:0"><label>County (optional)</label>
+                <div class="inp"><input value="Kilifi" readonly></div></div>
+              <div class="field" style="flex:1; margin:0"><label>Region / country (optional)</label>
+                <div class="inp"><input value="Coast Kenya" readonly></div></div>
+            </div>
+            <div class="dates" style="margin-top:18px">
+              <div class="field" style="flex:1; margin:0"><label>Type of conservation <span class="req">*</span>
+                <span class="mk" title="4">4</span></label>
+                <div class="inp"><span style="flex:1">mangrove</span><svg class="i s18 chev"><use href="#i-down"/></svg></div></div>
+              <div class="field" style="flex:1; margin:0"><label>Species <span class="req">*</span></label>
+                <div class="inp"><input value="Rhizophora mucronata" readonly><svg class="i s18 chev"><use href="#i-down"/></svg></div></div>
+            </div>
+            <div class="field" style="margin-top:18px">
+              <label>Community share (basis points) <span class="mk" title="2">2</span></label>
+              <div class="inp"><input value="6000" readonly></div>
+              <p class="hint" style="margin-top:7px">0 to 10000 basis points; listings require a share above 0%.</p>
+            </div>
+            <div class="field">
+              <label>Sites (comma separated) <span class="req">*</span></label>
+              <div class="inp"><input placeholder="e.g. Mikoko Park, Mtwapa Creek" value="Mikoko, Gazi" readonly></div>
+            </div>
+            <div class="field">
+              <label>Methodology <span class="req">*</span> <span class="mk" title="3">3</span></label>
+              <div class="inp"><span style="flex:1">VCS Mangrove 1.4</span><svg class="i s18 chev"><use href="#i-down"/></svg></div>
+            </div>
+
+            <div class="sect">
+              <h4>First plot</h4>
+              <div class="dates">
+                <div class="field" style="flex:1; margin:0"><label>First plot code <span class="req">*</span></label>
+                  <div class="inp"><input placeholder="e.g. P1" value="P1" readonly></div></div>
+                <div class="field" style="flex:1; margin:0"><label>Area (ha) <span class="req">*</span></label>
+                  <div class="inp"><input placeholder="e.g. 2.5" value="2.5" readonly></div></div>
+              </div>
+              <div class="field" style="margin-top:18px">
+                <label>First plot site name <span class="req">*</span></label>
+                <div class="inp"><input placeholder="Must match one of the sites listed above" value="Mikoko" readonly></div>
+              </div>
+              <div class="dates" style="margin-top:18px">
+                <div class="field" style="flex:1; margin:0"><label>Latitude <span class="req">*</span></label>
+                  <div class="inp"><input placeholder="e.g. -4.0532" value="-4.0532" readonly></div></div>
+                <div class="field" style="flex:1; margin:0"><label>Longitude <span class="req">*</span></label>
+                  <div class="inp bad"><input placeholder="e.g. 39.6741" value="396.741" readonly><span class="mk" title="2">2</span></div></div>
+              </div>
+            </div>
+
+            <div class="notice err" style="margin-top:14px">
+              <div class="nh"><svg class="i"><use href="#i-alert"/></svg>Longitude is required and must be a number from -180 to 180.</div>
+            </div>
+
+            <button class="btn-filled" style="margin-top:14px">Create project</button>
+          </div>
+
+          <div class="sect">
+            <h4>Authorized projects</h4>
+            <div class="sheet">
+              <div class="row">
+                <div class="l1"><span class="code">Mikoko Park</span><span class="st ok">active</span></div>
+                <div class="mt">Site: Mikoko <em>·</em> Species: Rhizophora mucronata</div>
+                <div class="mt">Manager: Achieng Odera <span class="mk" title="5">5</span></div>
+              </div>
+              <div class="row">
+                <div class="l1"><span class="code">Mtwapa Creek</span><span class="st">archived</span></div>
+                <div class="mt">Site: — <em>·</em> Species: —</div>
+                <div class="mt">Manager: —</div>
+              </div>
+            </div>
+          </div>
+
+        </div></div>
+        <div class="navwrap">
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-home"/></svg></span><span class="nl">Home</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-chart"/></svg></span><span class="nl">Monitor</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-leaf"/></svg></span><span class="nl">Credits</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-wallet"/></svg></span><span class="nl">Wallet</span></button>
+          <button class="navitem on"><span class="pill-ic"><svg class="i"><use href="#i-user"/></svg></span><span class="nl">Profile</span></button>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="parts">
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>The header action is the only create affordance</b><span>The screen has
+          no bar and no FAB: <code>SectionHeader(title = "Projects", action = TextButton)</code> toggles local
+          <code>showCreate</code>, and the action label swaps between <code>"Create project"</code> and
+          <code>"Cancel"</code>. The form is rendered <i>above</i> the list, so opening it pushes every project card
+          down. The redesign keeps the toggle in the bar and gives the form the sheet treatment so the list stays
+          visible as context.</span></div></li>
+        <li><span class="ni">2</span><div><b>Validation appears exactly as the app decides it should</b><span>The
+          rule is <code>shouldShowError(field) = field in state.createTouchedFields || state.createSubmitAttempted</code>,
+          and a field is touched when it loses focus after having gained it. So the longitude error above is real:
+          the field was focused, edited and left. All fourteen validation strings are quoted verbatim from
+          <code>domain/ProjectFormValidation.kt</code>, including
+          <i>“Community share must be a whole number from 0 to 10000 basis points.”</i> and
+          <i>“Plot site must match one of the site names listed above.”</i> Nothing is paraphrased and no field is
+          marked required in the app that is not marked here.</span></div></li>
+        <li><span class="ni">3</span><div><b>The submit button is gated on a server list</b><span><code>enabled =
+          !state.creating &amp;&amp; state.methodologiesLoaded &amp;&amp; errors.isEmpty()</code>. While the list is
+          empty the only clue is the helper <i>“Loading methodologies from the server…”</i> plus a
+          <code>"Reload methodologies"</code> text button that appears when
+          <code>!methodologiesLoaded || isEmpty()</code>. The ViewModel also holds
+          <i>“Methodologies are still loading; wait for them to load before creating a project.”</i> — a disabled
+          button with no explanation is the worst case, so the wireframe prints the reason next to the
+          field.</span></div></li>
+        <li><span class="ni">4</span><div><b>Type drives species, but only until you touch it</b><span>
+          <code>setCreateConservationType()</code> runs <code>applyConservationTypeChange</code>, which replaces
+          species <i>only</i> if it is blank or still the previous auto-default. The option lists are literal:
+          <code>mangrove | seagrass | reef</code>, with mangrove → <code>Rhizophora mucronata · Avicennia marina ·
+          Sonneratia alba · Bruguiera gymnorrhiza</code>, seagrass → <code>Thalassia hemprichii · Cymodocea
+          rotundata · Enhalus acoroides · Halodule uninervis</code>, reef → <code>Acropora spp. · Porites spp. ·
+          Pocillopora spp. · Mixed hard coral</code>. Type is a read-only anchor
+          (<code>PrimaryNotEditable</code>), species is editable — free typing is allowed and validated only for
+          presence.</span></div></li>
+        <li><span class="ni">5</span><div><b>Rows print an em dash for absent data</b><span>Each card is
+          <code>project.name</code> + <code>StatusChip(project.status)</code> then three separate lines:
+          <code>"Site: ${project.site ?: "—"}"</code>, <code>"Species: …"</code>,
+          <code>"Manager: …"</code>. Eight other <code>ProjectRowDto</code> fields exist and are never rendered
+          here — <code>communityGroup</code>, <code>conservationType</code>, <code>activityType</code>,
+          <code>verificationState</code>, <code>proofAvailable</code>, <code>sandboxDemo</code>,
+          <code>county</code>, <code>region</code>, <code>integrationNote</code> — even though Home's
+          <code>ProjectRow</code> prints four of them. Same DTO, two different row designs.</span></div></li>
+        <li><span class="ni">6</span><div><b>The empty state has no button, on purpose</b><span><code>EmptyState(
+          "No projects yet", "Create your first conservation project to begin monitoring.")</code> is called
+          without an <code>actionLabel</code>. The affordance lives in the header. That is defensible but easy to
+          miss, so the frame keeps the sentence and adds nothing.</span></div></li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="stage states">
+    <div>
+      <div class="partcap">Loading list</div>
+      <p class="partnote"><code>LoadState.Loading</code> → <code>repeat(2) { SkeletonCard() }</code></p>
+      <div class="phone mini"><div class="screen" style="min-height:620px">
+        <div class="appbar"><div class="ttl"><div class="t">Projects</div></div>
+          <button class="tbtn">Create project</button></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="sk" style="height:104px; border-radius:12px"></div>
+          <div class="sk" style="height:104px; border-radius:12px; margin-top:12px"></div>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="partcap">Created</div>
+      <p class="partnote"><code>state.createdProjectId != null</code> → primary text line, then <code>"Done"</code></p>
+      <div class="phone mini"><div class="screen" style="min-height:620px">
+        <div class="appbar"><div class="ttl"><div class="t">Projects</div></div>
+          <button class="tbtn">Done</button></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="notice" style="border-left-color:var(--primary)">
+            <p style="color:var(--primary); font-weight:600; margin:0">Project created: prj_7d14c0b9</p>
+          </div>
+          <p class="hint" style="margin-top:12px">Success resets the form, the touched set and the submit flag,
+            then reloads the list. Failures never open a dialog — <code>state.createError</code> is red inline
+            text.</p>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="partcap">List failed</div>
+      <p class="partnote"><code>Error</code> → <code>ErrorState(message, onRetry = viewModel::load)</code></p>
+      <div class="phone mini"><div class="screen" style="min-height:620px">
+        <div class="appbar"><div class="ttl"><div class="t">Projects</div></div>
+          <button class="tbtn">Create project</button></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="sheet" style="padding:22px 16px; text-align:center">
+            <svg class="i s24" style="color:var(--error)"><use href="#i-alert"/></svg>
+            <div class="nm" style="margin-top:8px">Couldn’t load current data</div>
+            <div class="mt" style="margin-top:6px">Server request failed (HTTP 503). No success state has been assumed.</div>
+            <button class="btn-filled" style="margin-top:16px; width:auto; padding:0 20px">Retry</button>
+          </div>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="partcap">Methodologies unavailable</div>
+      <p class="partnote"><code>"Could not load methodologies: &lt;server message&gt;"</code></p>
+      <div class="phone mini"><div class="screen" style="min-height:620px">
+        <div class="appbar"><div class="ttl"><div class="t">Projects</div></div>
+          <button class="tbtn">Cancel</button></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="field" style="margin:0">
+            <label>Methodology</label>
+            <div class="inp bad"><span style="flex:1; color:var(--on-surface-variant)">—</span>
+              <svg class="i s18 chev"><use href="#i-down"/></svg></div>
+            <p class="hint" style="margin-top:7px">Loading methodologies from the server…</p>
+            <button class="tbtn" style="padding-left:0">Reload methodologies</button>
+          </div>
+          <div class="notice" style="margin-top:16px">
+            <p><i>“Select a methodology.”</i> only appears once the field has been touched or a submit has been
+              attempted — so a user who cannot load any methodology sees a disabled button and no error.</p>
+          </div>
+        </div></div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── PROJECT DETAIL ───────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Project detail — plots, activities, archive</h2>
+  <div class="stage">
+    <div>
+      <div class="partcap">Project detail</div>
+      <p class="partnote">Replaces <code>ui/projects/ProjectDetailScreen.kt</code> — back row + summary
+        <code>BahariCard</code> + action block + <code>SectionHeader("Plots")</code> +
+        <code>SectionHeader("Activities")</code>.</p>
+      <div class="phone"><div class="screen">
+        <div class="sysbar"><span>09:52</span><span class="r"><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-batt"/></svg></span></div>
+        <div class="appbar">
+          <button class="ib" aria-label="Back"><svg class="i s20"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Project detail</div><div class="s">Mikoko Park</div></div>
+        </div>
+        <div class="scroll"><div class="body">
+
+          <div class="sect" style="padding-top:6px">
+            <div class="head" style="border-bottom:0; padding:0 0 12px">
+              <div class="l2"><span class="t" style="font-size:17px">Mikoko Park</span>
+                <span class="mk" title="1">1</span></div>
+            </div>
+            <div class="defs">
+              <div class="def"><span class="k">Methodology</span><span class="v">VCS Mangrove</span></div>
+              <div class="def"><span class="k">Sites</span><span class="v">7</span></div>
+              <div class="def"><span class="k">Boundary</span><span class="v">Set · plots restricted inside</span></div>
+              <div class="def"><span class="k">Weather <span class="mk" title="6">6</span></span><span class="v">28.4 C, 74% humidity, 11 kph wind (sandbox)</span></div>
+              <div class="def"><span class="k">Salinity</span><span class="v">32.1 ppt (sandbox)</span></div>
+              <div class="def"><span class="k">Sentinel-1</span><span class="v">S1 latest fetched</span></div>
+              <div class="def"><span class="k">Sentinel-2</span><span class="v">S2 latest fetched</span></div>
+            </div>
+          </div>
+
+          <div class="sect">
+            <div class="dates"><button class="btn-filled" style="flex:1">Add plot</button>
+              <button class="btn-filled" style="flex:1">New activity</button></div>
+            <div class="dates" style="margin-top:8px">
+              <button class="btn-out" style="flex:1">Edit project</button>
+              <button class="btn-out" style="flex:1">Archive <span class="mk" title="2">2</span></button></div>
+            <button class="btn-out" style="margin-top:8px">Manage monitors <span class="mk" title="3">3</span></button>
+          </div>
+
+          <div class="sect">
+            <h4>Plots <span class="mk" title="4">4</span></h4>
+            <div class="sheet">
+              <div class="row static">
+                <div class="l1"><span class="code">Mikoko north</span><span class="st ok">active</span></div>
+                <div class="mt">-4.0532, 39.6741</div>
+                <div class="mt" style="color:var(--primary)">Surveyed outline</div>
+                <div class="dates" style="margin-top:10px">
+                  <button class="btn-out" style="flex:1; min-height:44px">Edit</button>
+                  <button class="btn-out" style="flex:1; min-height:44px; color:var(--error); border-color:var(--error)">Delete</button>
+                </div>
+              </div>
+              <div class="row static">
+                <div class="l1"><span class="code">Gazi channel</span><span class="st warn">pending</span></div>
+                <div class="mt">-4.4281, 39.5702</div>
+                <div class="dates" style="margin-top:10px">
+                  <button class="btn-out" style="flex:1; min-height:44px">Edit</button>
+                  <button class="btn-out" style="flex:1; min-height:44px; color:var(--error); border-color:var(--error)">Delete</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sect">
+            <h4>Activities <span class="mk" title="5">5</span></h4>
+            <div class="sheet">
+              <div class="row static">
+                <div class="l1"><span class="code">mangrove_restoration</span><span class="st warn">unverified</span></div>
+                <div class="mt">Period: 2026-01-01 to 2026-06-30</div>
+              </div>
+              <div class="row static">
+                <div class="l1"><span class="code">mangrove_restoration</span><span class="st ok">verified</span></div>
+                <div class="mt">Period: — to —</div>
+              </div>
+            </div>
+          </div>
+
+        </div></div>
+        <div class="navwrap">
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-home"/></svg></span><span class="nl">Home</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-chart"/></svg></span><span class="nl">Monitor</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-leaf"/></svg></span><span class="nl">Credits</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-wallet"/></svg></span><span class="nl">Wallet</span></button>
+          <button class="navitem on"><span class="pill-ic"><svg class="i"><use href="#i-user"/></svg></span><span class="nl">Profile</span></button>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="parts">
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>The project name moves into the app bar subtitle</b><span>Today the
+          title is the literal <code>"Project detail"</code> and the name only appears further down inside the
+          summary card, so two scrolls of context separate “where am I” from “which project”. The back arrow uses
+          the app's own <code>contentDescription = "Back"</code>. Nothing is renamed.</span></div></li>
+        <li><span class="ni">2</span><div><b>Archive is a dialog, and its sentence is the best copy in the app</b>
+          <span>The confirm body is verbatim: <i>“Archiving hides nothing but blocks all new plots, activities and
+          edits. It is reversible.”</i> The restore body is <i>“The project becomes editable again and new plots and
+          activities are allowed.”</i> Both are kept word for word. The button pair is
+          <code>"Archive"</code>/<code>"Restore"</code> with <code>"Cancel"</code>, and the result is the inline
+          message <code>"Project archived."</code> / <code>"Project restored."</code> — cleared at the start of
+          every call, so it cannot be relied on as confirmation. The dialog carries the weight instead.</span></div></li>
+        <li><span class="ni">3</span><div><b>“Manage monitors” is a dead end</b><span>The button is always rendered,
+          has no <code>enabled</code> condition, and works while archived — but it navigates to
+          <code>manageMonitors/{projectId}/{plotId}</code> with <code>{plotId}</code> replaced by the empty
+          string. <code>MonitorManagementScreen</code> is imported in <code>AppRoot.kt</code> and never composed
+          into the <code>NavHost</code>. The frame shows the button because the button exists; the findings record
+          that it cannot be validated on device until both halves are fixed.</span></div></li>
+        <li><span class="ni">4</span><div><b>Plot rows print coordinates with no fallback</b><span>
+          <code>"${plot.latitude}, ${plot.longitude}"</code> interpolates two non-null
+          <code>Double</code>s, so a plot always prints a pair — including <code>0.0, 0.0</code>.
+          <code>"Surveyed outline"</code> appears only when <code>plot.boundary != null</code>. Both
+          <code>"Edit"</code> and <code>"Delete"</code> are 44 dp and disabled while archived. Five
+          <code>PlotDto</code> fields are unused on this screen: <code>areaHectares</code>,
+          <code>activityType</code>, <code>chainState</code>, <code>ndvi</code>, <code>gpsAccuracyM</code>.</span></div></li>
+        <li><span class="ni">5</span><div><b>Activities print the raw type and an em-dash period</b><span>The card
+          title is <code>act.activityType</code> — an untranslated server string such as
+          <code>mangrove_restoration</code> — and the body is
+          <code>"Period: ${act.periodStart ?: "—"} to ${act.periodEnd ?: "—"}"</code>. The second row
+          above is that case. <code>act.title</code>, <code>methodologyVersion</code>, <code>plotId</code>,
+          <code>id</code> and <code>projectId</code> are all present on the DTO and none are rendered. The
+          <code>SectionHeader("Activities")</code> sits <i>outside</i> the dashboard branch, so it renders during
+          dashboard loading and error too.</span></div></li>
+        <li><span class="ni">6</span><div><b>Environment rows are three different kinds of placeholder</b><span>
+          <code>weather</code>, <code>salinity</code>, <code>satelliteS1</code> and <code>satelliteS2</code> all
+          start as the literal <code>"Loading..."</code> — three dots, not the ellipsis character the rest of the
+          app uses. Weather composes <code>"${w.temperatureC ?: "--"} C, ${w.humidityPct ?: "--"}%
+          humidity, ${w.windKph ?: "--"} kph wind (${w.source ?: "sandbox"})"</code>, so a missing
+          reading prints <code>--</code> and a missing source prints <code>sandbox</code> as if it were a fact.
+          The satellite rows print only <i>“S1 latest fetched”</i> / <i>“S2 latest fetched”</i> — the fetched pass
+          object is discarded, so no scene id, date or cloud cover is ever shown.</span></div></li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="stage states">
+    <div>
+      <div class="partcap">Archive confirmation</div>
+      <p class="partnote"><code>confirmArchive = true</code> → <code>AlertDialog</code></p>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:640px">
+        <div class="appbar"><div class="ttl"><div class="t">Project detail</div><div class="s">Mikoko Park</div></div></div>
+        <div class="behind"><i class="blk"></i><i style="width:56%"></i><i class="blk"></i><i style="width:42%"></i><i class="blk"></i></div>
+        <div class="scrim"></div>
+        <div class="dlg"><h5>Archive project?</h5>
+          <p>Archiving hides nothing but blocks all new plots, activities and edits. It is reversible.</p>
+          <div class="acts"><button class="tbtn">Cancel</button><button class="tbtn" style="color:var(--error)">Archive</button></div>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="partcap">Delete plot</div>
+      <p class="partnote">title interpolates <code>plot.label</code></p>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:640px">
+        <div class="appbar"><div class="ttl"><div class="t">Project detail</div><div class="s">Mikoko Park</div></div></div>
+        <div class="behind"><i class="blk"></i><i style="width:56%"></i><i class="blk"></i><i style="width:42%"></i><i class="blk"></i></div>
+        <div class="scrim"></div>
+        <div class="dlg"><h5>Delete plot Gazi channel?</h5>
+          <p>The plot is removed from the project. Plots that already have activities cannot be deleted.</p>
+          <div class="acts"><button class="tbtn">Cancel</button><button class="tbtn" style="color:var(--error)">Delete</button></div>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="partcap">Archived</div>
+      <p class="partnote"><code>dash.project.status == "archived"</code> → NEUTRAL <code>"Archived"</code> chip</p>
+      <div class="phone mini"><div class="screen" style="min-height:640px">
+        <div class="appbar"><button class="ib" aria-label="Back"><svg class="i s20"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Project detail</div><div class="s">Mtwapa Creek</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="l2" style="display:flex; justify-content:space-between; align-items:center">
+            <span class="code">Mtwapa Creek</span><span class="st">Archived</span></div>
+          <div class="notice" style="margin-top:14px">
+            <p><i>“Add plot”</i> and <i>“New activity”</i> are hidden, <i>“Edit project”</i> is disabled, and
+              the button reads <i>“Restore”</i>. <i>“Manage monitors”</i> stays enabled.</p>
+          </div>
+          <div class="sect">
+            <h4>Plots</h4>
+            <div class="sheet" style="padding:22px 16px; text-align:center">
+              <div class="nm">No plots</div>
+              <div class="mt" style="margin-top:6px">Add a plot to start monitoring.</div>
+            </div>
+          </div>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="partcap">Dashboard failed</div>
+      <p class="partnote"><code>ErrorState(d.message)</code> — <b>no retry callback</b></p>
+      <div class="phone mini"><div class="screen" style="min-height:640px">
+        <div class="appbar"><button class="ib" aria-label="Back"><svg class="i s20"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Project detail</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="sheet" style="padding:22px 16px; text-align:center">
+            <svg class="i s24" style="color:var(--error)"><use href="#i-alert"/></svg>
+            <div class="nm" style="margin-top:8px">Couldn’t load current data</div>
+            <div class="mt" style="margin-top:6px">Failed to load dashboard</div>
+          </div>
+          <p class="hint" style="margin-top:12px">No <code>"Retry"</code> button is rendered because
+            <code>onRetry</code> is null. The only way out is the back arrow. The Activities section still renders
+            below it.</p>
+        </div></div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+
+
+<!-- ── EDITORS ──────────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Plot and project editors</h2>
+  <div class="stage">
+    <div>
+      <div class="partcap">Add plot</div>
+      <p class="partnote">Replaces <code>ui/projects/AddPlotScreen.kt</code> — a bare <code>Column</code> of three
+        <code>BahariCard</code>s with no bar, no placeholders and no supporting text.</p>
+      <div class="phone"><div class="screen">
+        <div class="sysbar"><span>10:03</span><span class="r"><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-batt"/></svg></span></div>
+        <div class="appbar"><button class="ib" aria-label="Back"><svg class="i s20"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Add plot <span class="mk" title="1">1</span></div><div class="s">Mikoko Park</div></div>
+        </div>
+        <div class="scroll"><div class="body">
+
+          <div class="sect" style="padding-top:6px">
+            <div class="dates">
+              <div class="field" style="flex:1; margin:0"><label>Site name <span class="req">*</span></label>
+                <div class="inp"><input value="Mikoko" readonly></div></div>
+              <div class="field" style="flex:1; margin:0"><label>Plot code <span class="req">*</span></label>
+                <div class="inp"><input value="P1" readonly></div></div>
+            </div>
+          </div>
+
+          <div class="sect">
+            <h4>Plot boundary <span class="mk" title="2">2</span></h4>
+            <div class="segbar"><button aria-pressed="true">Tap corners</button>
+              <button aria-pressed="false">Walk perimeter</button></div>
+            <div class="map" style="margin-top:10px; height:200px">
+              <div class="poly" style="inset:16% 22% 20% 16%; border-style:solid"></div>
+              <div class="pin" style="left:16%; top:16%"></div>
+              <div class="pin" style="left:78%; top:16%"></div>
+              <div class="pin" style="left:78%; top:80%"></div>
+              <div class="pin" style="left:16%; top:80%"></div>
+              <span class="stamp">-4.0532, 39.6741 · ±8 m <span class="mk" title="6">6</span></span>
+              <span class="tagm">© OpenStreetMap contributors</span>
+              <span class="tagm stack">Surveyed outline · derived 2.31 ha</span>
+            </div>
+            <div class="dates" style="margin-top:10px">
+              <button class="btn-out" style="flex:1; min-height:44px">Undo</button>
+              <button class="btn-out" style="flex:1; min-height:44px">Clear</button>
+            </div>
+            <p class="hint" style="margin-top:10px">Tap the map to drop each corner of the plot. Drop at least
+              three.</p>
+          </div>
+
+          <div class="sect">
+            <h4>Approximate fallback <span class="mk" title="3">3</span></h4>
+            <p class="hint">Used only when no outline is captured. The satellite sample becomes a square of this
+              area around the point.</p>
+            <div class="dates" style="margin-top:12px">
+              <div class="field" style="flex:1; margin:0"><label>Area (ha)</label>
+                <div class="inp"><input value="1.0" readonly></div></div>
+            </div>
+            <div class="dates" style="margin-top:18px">
+              <div class="field" style="flex:1; margin:0"><label>Latitude</label>
+                <div class="inp"><input value="-4.0532" readonly></div></div>
+              <div class="field" style="flex:1; margin:0"><label>Longitude</label>
+                <div class="inp bad"><input value="" readonly><span class="mk" title="4">4</span></div></div>
+            </div>
+            <button class="btn-out" style="margin-top:14px"><svg class="i s18"><use href="#i-pin"/></svg>Use current location</button>
+            <div class="notice err" style="margin-top:12px">
+              <div class="nh"><svg class="i"><use href="#i-alert"/></svg>Capture an outline or enter coordinates.</div>
+            </div>
+          </div>
+
+          <div class="stickybar" style="margin-top:18px">
+            <button class="btn-filled">Save plot <span class="mk" title="5">5</span></button>
+            <button class="btn-out" style="margin-top:8px">Back</button>
+          </div>
+
+        </div></div>
+      </div></div>
+    </div>
+
+    <div class="parts">
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>All three editors get an app bar and a project subtitle</b><span>
+          <code>AddPlotScreen</code>, <code>EditPlotScreen</code> and <code>EditProjectScreen</code> each open on a
+          plain <code>Text(&lt;title&gt;, titleLarge)</code> with no back control — the only way out is a
+          full-width <code>"Back"</code> button at the bottom of a scrolling column. The title slot is free, so
+          the project name goes into the subtitle and the back arrow into the leading slot. The bottom
+          <code>"Back"</code> stays, because removing a control is not this exercise.</span></div></li>
+        <li><span class="ni">2</span><div><b>The boundary card keeps both capture modes and the derived area</b>
+          <span>The toggle is two <code>BahariChip(color = ChipColor.GREEN)</code> buttons bound to
+          <code>mode == CaptureMode.TAP</code> / <code>WALK</code>, over a 260 dp
+          <code>BoundaryCaptureMap</code> whose <code>tapEnabled</code> follows the mode. The status line is the
+          app's literal <code>"Surveyed outline · derived %.2f ha"</code> from
+          <code>ringAreaHectares(ring)</code>, shown only when <code>vertices.size &gt;= 3 &amp;&amp;
+          isValidBoundary(ring)</code> — a closed ring of at least four points with every coordinate inside
+          ±180/±90. The mode help text is swapped verbatim: <i>“Tap the map to drop each corner of the plot. Drop
+          at least three.”</i> versus <i>“Walk the plot edge and record a GPS vertex at each corner.”</i>
+          <code>"Record GPS vertex"</code> exists only in WALK mode.</span></div></li>
+        <li><span class="ni">3</span><div><b>The fallback card explains itself, so it is left alone</b><span>
+          <i>“Used only when no outline is captured. The satellite sample becomes a square of this area around the
+          point.”</i> is the clearest statement of consequence in the app. It stays as the card's first line,
+          above the fields rather than below them.</span></div></li>
+        <li><span class="ni">4</span><div><b>One shared message line becomes per-field supporting text</b><span>
+          Validation here is <code>onClick</code>-asserted into a single <code>message</code> string printed in
+          error colour below everything: <code>"Site name and plot code are required."</code>,
+          <code>"Capture an outline or enter coordinates."</code>, <code>"Enter the plot area in hectares."</code>
+          There is no touched-field rule and no per-field error. The redesign keeps every sentence intact and
+          attaches each one to the field it indicts, matching what the Projects create form already does — the
+          error text is unchanged, only its position. The separate <code>state.error</code> line, which the screen
+          never clears, remains below.</span></div></li>
+        <li><span class="ni">5</span><div><b>Nothing is gated until save is pressed</b><span><code>enabled =
+          !state.saving</code> is the whole condition — blank names, blank codes and unparsed coordinates are all
+          accepted by the button and rejected afterwards. That is kept, because inventing live gating would
+          change behaviour rather than presentation. The saving state is only a label swap to
+          <code>"Saving…"</code>; fields stay editable.</span></div></li>
+        <li><span class="ni">6</span><div><b>Accuracy is captured, sent, and never printed</b><span>
+          <code>requestLocation()</code> stores the figure in <code>gpsAccuracy</code> and both save paths send
+          it; nothing on the screen prints it. The frame shows it in the map stamp —
+          <code>-4.0532, 39.6741 · ±8 m</code> — as a bare figure, because <code>recentGpsFix()</code> returns
+          whichever of <code>GPS_PROVIDER</code> and <code>NETWORK_PROVIDER</code> answered first and
+          <code>GpsFix</code> records no provider, so the word <i>GPS</i> would claim a provenance the object
+          cannot support. <code>coordinateSourceLabel()</code> does keep the two apart, and the field it would
+          need is recorded in the change log. A plotted boundary without an accuracy figure cannot be judged;
+          this is the one addition in this section.</span></div></li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="stage states">
+    <div>
+      <div class="partcap">Edit plot</div>
+      <p class="partnote"><code>ui/projects/EditPlotScreen.kt</code> — same shape, fewer controls</p>
+      <div class="phone mini"><div class="screen" style="min-height:760px">
+        <div class="appbar"><button class="ib" aria-label="Back"><svg class="i s20"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Edit plot</div><div class="s">Mikoko Park</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="field" style="margin:0"><label>Plot code</label>
+            <div class="inp"><input value="Mikoko north" readonly></div>
+            <p class="hint" style="margin-top:7px">Seeded from <code>plot.label</code>, not from a code field.</p></div>
+          <div class="sect">
+            <h4>Boundary</h4>
+            <div class="map" style="height:150px">
+              <div class="poly" style="inset:18% 26% 22% 18%"></div>
+              <span class="tagm">Surveyed outline · derived 2.31 ha</span>
+            </div>
+            <p class="hint" style="margin-top:10px">Existing outline loaded. Tap to reposition the map and undo
+              corners, then tap new ones to redraw.</p>
+            <div class="notice" style="margin-top:10px">
+              <p>Clearing the corners does not remove the stored outline; redraw it to replace.</p>
+            </div>
+          </div>
+          <div class="sect">
+            <h4>Position and area</h4>
+            <div class="dates">
+              <div class="field" style="flex:1; margin:0"><label>Area (ha)</label><div class="inp"><input value="2.31" readonly></div></div>
+            </div>
+            <div class="dates" style="margin-top:18px">
+              <div class="field" style="flex:1; margin:0"><label>Latitude</label><div class="inp"><input value="-4.0532" readonly></div></div>
+              <div class="field" style="flex:1; margin:0"><label>Longitude</label><div class="inp"><input value="39.6741" readonly></div></div>
+            </div>
+            <p class="hint" style="margin-top:12px">This whole card is hidden when a valid outline is being drawn
+              over an existing boundary.</p>
+          </div>
+          <button class="btn-filled" style="margin-top:18px">Save plot</button>
+          <button class="btn-out" style="margin-top:8px">Back</button>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="partcap">Edit project</div>
+      <p class="partnote"><code>ui/projects/EditProjectScreen.kt</code> — seven fields and an outline</p>
+      <div class="phone mini"><div class="screen" style="min-height:760px">
+        <div class="appbar"><button class="ib" aria-label="Back"><svg class="i s20"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Edit project</div><div class="s">Mikoko Park</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="sect" style="padding-top:0">
+            <h4>Basics</h4>
+            <p class="hint">The methodology stays as created; it defines how results are measured and cannot
+              change.</p>
+            <div class="field" style="margin-top:12px"><label>Project name</label>
+              <div class="inp"><input value="Mikoko Park" readonly></div></div>
+            <div class="dates">
+              <div class="field" style="flex:1; margin:0"><label>Community group</label><div class="inp"><input value="Mikoko Yanga" readonly></div></div>
+            </div>
+            <div class="dates" style="margin-top:18px">
+              <div class="field" style="flex:1; margin:0"><label>County</label><div class="inp"><input value="Kilifi" readonly></div></div>
+              <div class="field" style="flex:1; margin:0"><label>Region / country</label><div class="inp"><input value="Coast Kenya" readonly></div></div>
+            </div>
+            <div class="dates" style="margin-top:18px">
+              <div class="field" style="flex:1; margin:0"><label>Species</label><div class="inp"><input value="Rhizophora mucronata" readonly></div></div>
+            </div>
+            <div class="dates" style="margin-top:18px">
+              <div class="field" style="flex:1; margin:0"><label>Conservation type</label><div class="inp"><input value="mangrove" readonly></div></div>
+              <div class="field" style="flex:1; margin:0"><label>Community share (basis points)</label><div class="inp"><input value="6000" readonly></div></div>
+            </div>
+          </div>
+          <div class="sect">
+            <h4>Project outline</h4>
+            <div class="map" style="height:150px"><div class="poly" style="inset:14% 16% 18% 20%"></div>
+              <span class="tagm">Outline set · 41.20 ha</span></div>
+            <p class="hint" style="margin-top:10px">Existing outline loaded. Tap the map to redraw it corner by
+              corner; plots must stay inside.</p>
+          </div>
+          <button class="btn-filled" style="margin-top:18px">Save changes</button>
+          <button class="btn-out" style="margin-top:8px">Back</button>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="partcap">Editor failure</div>
+      <p class="partnote">both editors pass a retry callback, unlike Project detail</p>
+      <div class="phone mini"><div class="screen" style="min-height:760px">
+        <div class="appbar"><button class="ib" aria-label="Back"><svg class="i s20"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Edit plot</div><div class="s">Mikoko Park</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="sheet" style="padding:22px 16px; text-align:center">
+            <svg class="i s24" style="color:var(--error)"><use href="#i-alert"/></svg>
+            <div class="nm" style="margin-top:8px">Couldn’t load current data</div>
+            <div class="mt" style="margin-top:6px">This plot is no longer in the project.</div>
+            <button class="btn-filled" style="margin-top:16px; width:auto; padding:0 20px">Retry</button>
+          </div>
+          <p class="hint" style="margin-top:12px"><code>ErrorState(message, onRetry)</code> renders the
+            <code>"Retry"</code> button only when a callback is supplied. <code>EditPlotScreen</code> and
+            <code>EditProjectScreen</code> both supply one; <code>ProjectDetailScreen</code> does not.</p>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="partcap">New activity</div>
+      <p class="partnote"><code>ui/projects/AddActivityScreen.kt</code> — reproduced exactly, including the stub</p>
+      <div class="phone mini"><div class="screen" style="min-height:760px">
+        <div class="appbar"><div class="ttl"><div class="t">New activity</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="field"><label>Plot ID</label><div class="inp"><input value="" readonly></div></div>
+          <div class="field"><label>Activity type</label><div class="inp"><input value="mangrove_restoration" readonly></div></div>
+          <div class="field"><label>Methodology version</label><div class="inp"><input value="1.0" readonly></div></div>
+          <div class="field"><label>Reporting start (ISO-8601)</label><div class="inp"><input value="" readonly></div></div>
+          <div class="field"><label>Reporting end (ISO-8601)</label><div class="inp"><input value="" readonly></div></div>
+          <button class="btn-filled">Save (wire to repository in next step)</button>
+          <button class="btn-out" style="margin-top:8px">Back</button>
+          <div class="notice err" style="margin-top:14px">
+            <div class="nh"><svg class="i"><use href="#i-alert"/></svg>This screen does not save</div>
+            <p>The button label is the app's own string. <code>onClick</code> calls <code>onBack</code>, the five
+              values live in local <code>remember</code> state with no ViewModel, no DTO binding and no validation,
+              and the <code>projectId</code> parameter is never read. The frame shows the stub as it is rather
+              than designing the finished form.</p>
+          </div>
+        </div></div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── MODULE ENTRY ─────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Module entry — Mikoko</h2>
+  <div class="stage">
+    <div>
+      <div class="partcap">Signed out</div>
+      <p class="partnote">Replaces <code>ui/moduleentry/ModuleEntryScreen.kt</code> — full-bleed
+        <code>Surface</code>, centred column, gradient hero card.</p>
+      <div class="phone"><div class="screen">
+        <div class="sysbar"><span>10:11</span><span class="r"><svg class="i"><use href="#i-signal"/></svg><svg class="i"><use href="#i-batt"/></svg></span></div>
+        <div class="scroll"><div class="body" style="padding-top:24px">
+          <div class="cert" style="border-radius:28px; padding:26px 22px; text-align:center">
+            <div style="display:grid; place-items:center; gap:12px">
+              <span class="avatar lg" style="background:#ffffff1f; color:#fff; margin:0 auto">
+                <svg class="i s28"><use href="#i-leaf"/></svg></span>
+              <div class="ct" style="font-size:30px; letter-spacing:-.5px">Mikoko <span class="mk" title="3">3</span></div>
+              <p style="margin:0; color:#c9e3f2; font-size:14px; line-height:20px">
+                Grow the coast. Verify the carbon. Share the value.</p>
+            </div>
+          </div>
+
+          <div style="height:120px"></div>
+
+          <button class="btn-filled"><svg class="i s18"><use href="#i-shield"/></svg>Sign in with Blue ID <span class="mk" title="1">1</span></button>
+          <button class="btn-out" style="margin-top:8px"><svg class="i s18"><use href="#i-user"/></svg>Join as a community monitor</button>
+          <p class="caption" style="text-align:center; margin-top:14px">Same account as Nanga &amp; Jahazi <span class="mk" title="2">2</span></p>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div class="parts">
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>Both buttons are always enabled</b><span><code>BahariButton(variant =
+          GREEN)</code> with a <code>Shield</code> icon and <code>"Sign in with Blue ID"</code>, and
+          <code>variant = OUTLINED</code> with a <code>Person</code> icon and
+          <code>"Join as a community monitor"</code>. Neither has an <code>enabled</code> condition, and in the
+          shell both callbacks navigate rather than authenticate: <code>onSignIn → "home"</code> and
+          <code>onJoinMonitor → "monitor"</code>. The gradient is the app's own
+          <code>BahariGradients.hero</code> (<code>#022C22 → #065F46 → #0E7490</code>), which is why the hero card
+          is the one navy surface on this page.</span></div></li>
+        <li><span class="ni">2</span><div><b>The cross-module line is a claim, so it stays legible</b><span>
+          <i>“Same account as Nanga &amp; Jahazi”</i> is the only statement of scope on the screen. It currently
+          sits as <code>bodySmall</code> under two buttons; it becomes a caption with the same words and the same
+          weight relationship to the buttons.</span></div></li>
+        <li><span class="ni">3</span><div><b>Nothing on the hero card is bound to data</b><span>The module name
+          <code>"Mikoko"</code>, the tagline and the <code>contentDescription = "Mikoko"</code> are hard-coded
+          literals. There is no project, no balance and no metric on this screen, which is the correct
+          behaviour for a door — and the reason the signed-in card below matters so much.</span></div></li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div>
+      <div class="partcap">Signed in</div>
+      <p class="partnote"><code>session.isAuthenticated</code> → the auth block is replaced by the identity card;
+        the gradient hero card is gone, so nothing above these two pills is left to carry the module name.</p>
+      <div class="phone mini"><div class="screen" style="min-height:700px">
+        <div class="appbar"><div class="ttl"><div class="t">Mikoko</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="sheet" style="padding:16px 14px">
+            <div class="code">Shared identity</div>
+            <p class="mt" style="margin-top:8px">One Blue ID, one wallet, one profile across all BahariMRV modules.</p>
+            <div class="l2" style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; gap:10px">
+              <span class="nm">Network</span><span class="pill ok">Independent_verifier <span class="mk" title="2">2</span></span></div>
+            <div class="l2" style="margin-top:10px"><span class="pill">IOTA Testnet · Sandbox until provider selected <span class="mk" title="1">1</span></span></div>
+            <button class="tbtn" style="padding-left:0; margin-top:14px">Open dashboard <span class="mk" title="3">3</span></button>
+          </div>
+          <p class="hint" style="margin-top:12px"><code>"Open dashboard"</code> is wired to the same callback as
+            <code>"Sign in with Blue ID"</code> — both navigate to <code>"home"</code>.</p>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div class="parts">
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>The ledger disclaimer on the identity card is not derived from
+          anything</b><span>The second <code>BahariStatusPill</code> is the literal string <i>“IOTA Testnet ·
+          Sandbox until provider selected”</i>. It is not read from a DTO, so it cannot change when the provider
+          does. It is reproduced verbatim and flagged, not corrected, because a wireframe should not silently fix
+          a data-binding bug.</span></div></li>
+        <li><span class="ni">2</span><div><b>The role pill prints a snake_case server value with one letter
+          capitalised</b><span><code>session.role.replaceFirstChar { it.uppercase() }</code> turns
+          <code>"independent_verifier"</code> into <code>"Independent_verifier"</code>. The store treats
+          <code>role.equals("independent_verifier", ignoreCase = true)</code> as the verifier flag, so the value is
+          meaningful and the presentation is not. The frame keeps the raw string — the Honest State Rule applies
+          to labels too — and the finding records the mapping that is missing.</span></div></li>
+        <li><span class="ni">3</span><div><b>“Open dashboard” reuses the sign-in callback</b><span>
+          <code>TextButton(onClick = onSignIn)</code> sits under the identity card, the same lambda the hero
+          button uses. Both arrive at <code>"home"</code> today, so the label reads as a destination and the
+          handler reads as an authentication act. The wireframe keeps the words and the tap target and flags the
+          binding, because separating them is a navigation decision rather than a layout one.</span></div></li>
+        <li><span class="ni">4</span><div><b>The error branch is unreachable, so no marker points at it</b><span><code>state.error !=
+          null</code> renders <code>ErrorState(message, onRetry = viewModel::retry)</code>, but
+          <code>ModuleEntryViewModel</code> always maps <code>error = null</code> and <code>retry()</code> is an
+          empty function documented as <i>“Session is restored automatically by AuthRepository; nothing to do
+          client-side.”</i> No frame is drawn for it.</span></div></li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="stage states">
+    <div>
+      <div class="partcap">Restoring</div>
+      <p class="partnote"><code>state.loading &amp;&amp; session == null</code> — the whole screen is replaced</p>
+      <div class="phone mini"><div class="screen" style="min-height:700px">
+        <div class="scroll"><div class="body" style="padding-top:200px">
+          <div style="display:grid; place-items:center; gap:14px">
+            <span class="spin"></span>
+            <p class="hint">Restoring secure session…</p>
+          </div>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="partcap">Route reachability</div>
+      <p class="partnote"><code>Routes.MODULE_ENTRY = "module-entry"</code> is not in the shell's destinations</p>
+      <div class="phone mini"><div class="screen" style="min-height:700px">
+        <div class="scroll"><div class="body" style="padding-top:24px">
+          <div class="notice">
+            <div class="nh"><svg class="i"><use href="#i-info"/></svg>Not reachable from navigation</div>
+            <p>Nothing in the package navigates to <code>module-entry</code>, and it is absent from
+              <code>AppRoot</code>'s bottom-nav <code>destinations</code> list. The screen is mounted but only
+              opened through the <code>externalRoute</code> intent path in <code>MainActivity</code>, filtered by
+              <code>IntentRouteSafety.satelliteRouteFromIntent</code>. A frame for it is included because the
+              screen exists and a user can arrive there — but no in-app entry point is drawn, because there is
+              none to draw.</p>
+          </div>
+        </div></div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ── CHANGE LOG ───────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Change log</h2>
+  <p class="lede">Every row is a presentational change against the current Kotlin. No field is renamed, no
+     string is rewritten, and no server value is reformatted beyond digit grouping. Three rows are the
+     exception — <b>GPS-fix plumbing</b>, <b>Map provenance</b> and <b>Map attribution</b> — because they record
+     what the boundary maps need before they can be drawn differently rather than restyling them. They are the
+     only rows in this table that reach code outside a composable.</p>
+  <table>
+    <thead><tr><th style="width:22%">Surface</th><th style="width:39%">Today</th><th>Redesign</th></tr></thead>
+    <tbody>
+      <tr><td><b>Home chrome</b><br><code>HomeScreen</code></td>
+        <td class="was">No <code>TopAppBar</code> anywhere; <code>ContextHeader</code> is the first list item and scrolls away</td>
+        <td class="now">Standard app bar carrying the same title, the same <code>"Project dashboard · N sites"</code> subtitle, and the same two trailing actions</td></tr>
+      <tr><td><b>Satellite headline</b><br><code>SatelliteHeadline</code></td>
+        <td class="was">Four equal <code>KeyValue</code> rows; the partial-coverage sentence is a separate sibling below the card</td>
+        <td class="now"><code>changeAbs</code> as the hero figure, the other three as its subtitle, the notice anchored inside the same sheet</td></tr>
+      <tr><td><b>Adapter chip</b></td>
+        <td class="was"><code>live</code> → NEUTRAL, <code>sandbox</code> → WARNING, <code>no imagery</code> → NEUTRAL, tone derived independently of the label</td>
+        <td class="now">Unchanged, including the asymmetry — the rule is already correct and is quoted in the note</td></tr>
+      <tr><td><b>Project wallet</b></td>
+        <td class="was">A plain card with the kicker <code>"PROJECT WALLET"</code>, visually identical to the alerts card</td>
+        <td class="now">The navy certificate treatment DESIGN.md reserves for money, so Home and the Wallet screen agree</td></tr>
+      <tr><td><b>Metrics</b></td>
+        <td class="was">First four of <code>dashboard.metrics</code> as <code>CompactMetricCard</code>s, value = <code>listOfNotNull(value, unit).joinToString(" ")</code></td>
+        <td class="now">Two hairline <code>.ledger</code> pairs; labels, values, units and the omitted status chip are untouched</td></tr>
+      <tr><td><b>Action block</b></td>
+        <td class="was">Two button rows mid-page: <code>"+  Field visit"</code> + <code>"Reports"</code>, then <code>"Planting"</code> + <code>"Satellite"</code></td>
+        <td class="now">One block, same four labels and same four callbacks</td></tr>
+      <tr><td><b>Expando summary</b></td>
+        <td class="was"><code>"Integration: …"</code> is only visible after opening <code>ExpandableSection</code></td>
+        <td class="now">The integration line moves into the collapsed summary, so ledger mode is readable without a tap</td></tr>
+      <tr><td><b>Project rows</b><br><code>ProjectsScreen</code></td>
+        <td class="was">Three lines with an em dash for each absent value; nine other DTO fields never rendered</td>
+        <td class="now">Same three lines, same <code>—</code>; the missing fields are a finding, not a layout change</td></tr>
+      <tr><td><b>Create-form validation</b></td>
+        <td class="was"><code>supportingText</code> shown once a field is touched or a submit is attempted</td>
+        <td class="now">Unchanged rule, unchanged strings — the frames show the touched state because that is the state a reviewer needs to see</td></tr>
+      <tr><td><b>Detail title</b></td>
+        <td class="was">Title is the literal <code>"Project detail"</code>; the project name appears only inside the summary card</td>
+        <td class="now">Name in the subtitle, <code>"Project detail"</code> as the title; both strings already exist</td></tr>
+      <tr><td><b>Environment rows</b></td>
+        <td class="was"><code>"Loading..."</code>, <code>"--"</code> inside the weather string, and a hard-coded <code>"sandbox"</code> source fallback</td>
+        <td class="now">All three reproduced verbatim and listed as findings rather than tidied away</td></tr>
+      <tr><td><b>Editor chrome</b><br>Add / Edit plot, Edit project</td>
+        <td class="was">Bare <code>Column</code> opening on a title, with <code>"Back"</code> as the last button in the scroll</td>
+        <td class="now">App bar with the project as subtitle, and the save/back pair in a sticky footer block</td></tr>
+      <tr><td><b>Editor validation</b></td>
+        <td class="was">One shared <code>message</code> string printed below every card, plus a never-cleared <code>state.error</code> line</td>
+        <td class="now">Each sentence attaches to the field it indicts; the sentences and the <code>state.error</code> line are unchanged</td></tr>
+      <tr><td><b>Boundary capture</b><br><code>AddPlotScreen</code></td>
+        <td class="was">Mode chips, a 260 dp map, Undo/Clear, and a derived-area line; the accuracy figure is fetched, held in screen state and sent to the server, and never printed</td>
+        <td class="now">Same controls. The map stamp prints the accuracy on <b>Add plot only</b> — see
+          <b>GPS-fix plumbing</b> for why the two editors get no stamp, and <b>Map provenance</b> for why it
+          prints no source word</td></tr>
+      <tr><td><b>GPS-fix plumbing</b><br><code>recentGpsFix()</code></td>
+        <td class="was">Add plot already has the value in scope: <code>gpsAccuracy</code> at
+          <code>AddPlotScreen.kt:66</code>, set at :81/:100/:118 and sent at :210/:223.
+          <code>EditPlotScreen</code> and <code>EditProjectScreen</code> never call <code>recentGpsFix()</code>,
+          and <code>BoundaryCaptureMap.kt:48</code> takes a fix internally for centring only, discarding
+          <code>accuracyM</code></td>
+        <td class="now">The Add-plot stamp needs no new plumbing — it reads a value the screen already holds and
+          already uploads. The two editors keep no stamp: adding one would mean introducing a location fetch to a
+          screen that edits stored geometry, which is behaviour, not presentation. Passing accuracy out of
+          <code>BoundaryCaptureMap</code> is likewise unnecessary for this row</td></tr>
+      <tr><td><b>Map provenance</b></td>
+        <td class="was"><code>recentGpsFix()</code> returns the first of <code>GPS_PROVIDER</code> then
+          <code>NETWORK_PROVIDER</code> (<code>BoundaryCaptureMap.kt:25-30</code>) and <code>GpsFix</code> keeps
+          no provider field, so nothing downstream can tell a satellite fix from a network fix</td>
+        <td class="now">The stamp prints the bare figure — <code>±8 m</code> — with no source word, because
+          <code>coordinateSourceLabel()</code> has no neutral branch: its GPS arm reads <i>“GPS ±N m”</i> and a
+          network fix would be mislabelled. Truthful provenance needs a <code>provider</code> field on
+          <code>GpsFix</code>, which is a data-class change and is recorded here rather than assumed</td></tr>
+      <tr><td><b>Map attribution</b><br>4 surfaces</td>
+        <td class="was"><code>TileSourceFactory.MAPNIK</code> is set at <code>BoundaryCaptureMap.kt:44</code> and
+          <code>HomeScreen.kt:545</code> with no attribution drawn; <code>satellite_osm_attribution</code> exists
+          in both <code>strings.xml</code> files and has exactly one call site,
+          <code>SatelliteMonitoringScreen.kt:305-310</code></td>
+        <td class="now">The Home and Add-plot frames in this document already print the line the app omits, so
+          the existing string is reused verbatim on all four surfaces. It is a licence obligation, not chrome: pinned over the
+          tiles, never scrolled away, never recoloured by the tone rule</td></tr>
+      <tr><td><b>New activity</b></td>
+        <td class="was">Five unbound fields and a button labelled <code>"Save (wire to repository in next step)"</code> that pops the back stack</td>
+        <td class="now">Reproduced exactly, with an explicit note that it does not save — no finished form is invented</td></tr>
+      <tr><td><b>Figures</b></td>
+        <td class="was">Raw DTO strings concatenated with units; no digit grouping anywhere on Home</td>
+        <td class="now"><code>tabular-nums</code> throughout; thousands grouping is presentation only, <code>%.3f</code> for NDVI is kept</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ── FINDINGS ─────────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Findings to resolve before build</h2>
+  <div class="findings">
+    <div class="find hi"><h5>Two Home buttons pass an argument the shell ignores</h5>
+      <p><code>onPlanting(dashboard.project.id)</code> navigates to the constant route <code>"planting"</code>, and
+        <code>onSatellite(id)</code> navigates to <code>satellite/${Uri.encode(selection)}</code> built from
+        <code>shellViewModel.selectedProjectId</code>. The lambda parameter is dead in both cases. It happens to
+        work while Home and the shell agree on the selection — which is exactly the kind of coupling a wireframe
+        cannot detect and a build must not assume.</p></div>
+    <div class="find hi"><h5>“Manage monitors” navigates to an empty plot id, to a screen that is never composed</h5>
+      <p><code>ProjectDetailScreen</code> builds <code>manageMonitors/{projectId}/{plotId}</code> with
+        <code>{plotId}</code> replaced by <code>""</code>, and <code>MonitorManagementScreen</code> is imported in
+        <code>AppRoot.kt</code> but never registered in the <code>NavHost</code>. The monitoring frames in the
+        companion document can therefore only be reviewed as layouts, not as reachable destinations.</p></div>
+    <div class="find hi"><h5>Four map surfaces draw OSM tiles with no attribution</h5>
+      <p><code>TileSourceFactory.MAPNIK</code> is set at <code>BoundaryCaptureMap.kt:44</code> and
+        <code>HomeScreen.kt:545</code>, and the boundary map is composed three times — Add plot, Edit plot,
+        Edit project — none of which draw an attribution line. The string exists and is already localised
+        (<code>values-sw</code> reads <i>“Wachangiaji wa OpenStreetMap”</i>) but is read in exactly one place,
+        <code>SatelliteMonitoringScreen.kt:306</code>. The frames here print the line the app omits, which makes
+        the gap visible instead of designing it in. Only the Home and Add-plot frames carry the line; the two
+        editor frames are the same component with the same omission. Whoever implements must add it rather than
+        copy the frames and drop it as decoration.</p></div>
+    <div class="find"><h5>Project detail has no way out of a failure</h5>
+      <p><code>ErrorState(d.message)</code> is called without <code>onRetry</code> for both the dashboard and the
+        activities load, so the shared component omits its <code>"Retry"</code> button. The two editors on the next
+        screen down both pass one. The fallback strings <i>“Failed to load dashboard”</i> and <i>“Failed to load
+        activities”</i> are the only signal, and the Activities section renders regardless.</p></div>
+    <div class="find"><h5>Four different ways to say “no value”</h5>
+      <p>Home omits the row entirely; Projects prints <code>—</code>; Project detail prints <code>"—"</code> for
+        methodology and <code>"--"</code> inside the weather string; <code>formatAmount(null)</code> prints
+        <code>"Unavailable"</code>; <code>formatInstant(null)</code> prints <code>"timestamp unavailable"</code>.
+        Five vocabularies for one state. The frames reproduce all of them because unifying them is a copy
+        decision, not a layout one.</p></div>
+    <div class="find"><h5>The same DTO is rendered two different ways</h5>
+      <p><code>ProjectRowDto</code> on Home shows <code>communityGroup · site · species · activityType</code>, a
+        verification chip and a guarded <code>"Proof available"</code> chip. The Projects list shows
+        <code>Site</code>, <code>Species</code> and <code>Manager</code> and drops
+        <code>verificationState</code>, <code>proofAvailable</code>, <code>sandboxDemo</code>,
+        <code>integrationNote</code>, <code>county</code> and <code>region</code> — so the one field that tells a
+        reviewer a row is synthetic is never printed there.</p></div>
+    <div class="find"><h5><code>Archived</code> is the only chip that bypasses the tone rule</h5>
+      <p><code>StatusChip("Archived", tone = ChipTone.NEUTRAL)</code> is hard-coded, while
+        <code>plot.status</code> and <code>act.status</code> go through <code>stateTone()</code>. Since
+        <code>"ARCHIVED"</code> is in none of the three tone lists it would be NEUTRAL anyway — but the literal
+        means the chip's text is a UI string while every other chip is a server string.</p></div>
+    <div class="find"><h5><code>"Loading..."</code> versus <code>"Loading…"</code></h5>
+      <p>The four environment rows initialise to three full stops; every other loading string in the app —
+        <i>“Loading current data…”</i>, <i>“Loading plot…”</i>, <i>“Loading project…”</i>,
+        <i>“Restoring secure session…”</i> — uses the ellipsis character. Cosmetic, but it is the kind of drift a
+        shared component is supposed to prevent.</p></div>
+    <div class="find"><h5>Environment sources default to the word “sandbox”</h5>
+      <p><code>${w.source ?: "sandbox"}</code> and <code>${sal.source ?: "sandbox"}</code> print a provenance claim
+        when the provenance is unknown. Under the Honest State Rule that is the one fallback in these screens that
+        actively misleads, and it should render as absent rather than as a mode.</p></div>
+    <div class="find"><h5>Satellite rows announce a fetch and discard the result</h5>
+      <p><i>“S1 latest fetched”</i> / <i>“S2 latest fetched”</i> are the whole row. The pass object is not rendered,
+        so there is no scene id, no acquisition date and no cloud cover — the three things that decide whether the
+        dashboard figures are worth anything. The failure case <i>“Satellite unavailable”</i> is at least honest.</p></div>
+    <div class="find"><h5>Plot editors accept impossible coordinates</h5>
+      <p><code>AddPlotScreen</code> and <code>EditPlotScreen</code> parse latitude and longitude with
+        <code>toDoubleOrNull()</code> and never range-check them, while <code>ProjectFormValidation</code> enforces
+        −90…90 and −180…180 on the create-project plot fields. <code>isValidBoundary()</code> does range-check the
+        drawn ring, so a typed point can be invalid while a drawn outline cannot.
+        <code>AddPlotViewModel.clearError()</code> exists and is never called.</p></div>
+    <div class="find"><h5>Edit project loosens two rules the create form enforces</h5>
+      <p><code>conservationType</code> is a free-text field rather than the
+        <code>mangrove | seagrass | reef</code> choice, with no species coupling, and community share is validated
+        only as <i>“a whole number of basis points”</i> — the 0…10000 bound lives in
+        <code>ProjectFormValidation</code>, which this screen does not import. Blank optional fields are sent as
+        <code>""</code> rather than <code>null</code>, and a stored outline can never be removed because
+        <code>boundary = null</code> means “omit”.</p></div>
+    <div class="find"><h5>The two plot editors are the same screen twice</h5>
+      <p>Card scaffolding, the Undo/Clear row, the <code>message</code> + <code>state.error</code> block and the
+        submit/Back pair are duplicated between <code>AddPlotScreen</code> and <code>EditPlotScreen</code>, and
+        both submit buttons read <code>"Save plot"</code>. Edit drops the site name, the walk mode and
+        <code>"Use current location"</code>, and seeds <code>"Plot code"</code> from <code>plot.label</code> rather
+        than from any code field.</p></div>
+    <div class="find"><h5>New activity is a stub, and says so</h5>
+      <p>The button label <i>“Save (wire to repository in next step)”</i> is the app admitting the screen is
+        unimplemented. Values live in local <code>remember</code>, nothing is validated, and the tap discards them.
+        No finished form is designed here; the frame keeps the label and adds a note.</p></div>
+    <div class="find"><h5>Module entry has three things that cannot change</h5>
+      <p><i>“IOTA Testnet · Sandbox until provider selected”</i> is a literal, not a binding. The role pill prints
+        <code>Independent_verifier</code> — a snake_case server value with one letter capitalised. And the screen is
+        not in the shell's destination list, so it is reachable only through the external intent route.</p></div>
+    <div class="find"><h5>Nothing here has been rendered by Compose</h5>
+      <p>These frames were built from <code>HomeScreen.kt</code>, <code>ProjectsScreen.kt</code>,
+        <code>ProjectDetailScreen.kt</code>, <code>AddPlotScreen.kt</code>, <code>EditPlotScreen.kt</code>,
+        <code>EditProjectScreen.kt</code>, <code>AddActivityScreen.kt</code>, <code>ModuleEntryScreen.kt</code> and
+        their ViewModels, and rendered in a browser at 360 dp logical width. There is no emulator or device in this
+        workspace, so the osmdroid tiles and marker info windows, the <code>BoundaryCaptureMap</code> gestures,
+        exposed-dropdown behaviour, TalkBack labels and font scaling are all unverified.</p></div>
+  </div>
+</section>
+
+<footer>
+  <b>Sources read for this wireframe:</b>
+  <code>android/app/src/main/java/ke/co/baharilink/baharimrv/ui/home/{HomeScreen,HomeViewModel}.kt</code> ·
+  <code>ui/projects/{ProjectsScreen,ProjectsViewModel,ProjectDetailScreen,AddPlotScreen,AddPlotViewModel,EditPlotScreen,EditProjectScreen,AddActivityScreen}.kt</code> ·
+  <code>ui/moduleentry/{ModuleEntryScreen,ModuleEntryViewModel}.kt</code> ·
+  <code>domain/ProjectFormValidation.kt</code> · <code>domain/PlotGeometry.kt</code> ·
+  <code>data/remote/Api.kt</code> (<code>ProjectDashboardDto</code>, <code>ProjectHeaderDto</code>,
+  <code>ProjectRowDto</code>, <code>PlotDto</code>, <code>ProjectActivityDto</code>, <code>MetricDto</code>,
+  <code>AlertDto</code>, <code>WalletDto</code>, <code>AmountDto</code>, <code>NdviChangeDto</code>,
+  <code>NdviDto</code>, <code>WeatherDto</code>, <code>SalinityDto</code>, <code>GeoPolygonDto</code>,
+  <code>CreatePlotRequestDto</code>, <code>UpdatePlotRequest</code>, <code>UpdateProjectRequest</code>) ·
+  <code>ui/components/{Common,BahariComponents,BoundaryCaptureMap}.kt</code> ·
+  <code>ui/theme/{Theme,Type}.kt</code> · <code>domain/CoordinateSource.kt</code> ·
+  <code>ui/AppRoot.kt</code> · <code>MainActivity</code> intent routing ·
+  <code>app/src/main/res/{values,values-sw}/strings.xml</code> ·
+  <code>DESIGN.md</code> · <code>PRODUCT.md</code><br>
+  <b>Status:</b> design artifact only — no application code was modified. Every field, label, placeholder,
+  validation sentence, disclaimer and tone rule shown here exists in the sources above and is quoted rather than
+  paraphrased. The additions are: the wallet taking the navy financial treatment, the integration line surfacing
+  into the collapsed expando summary, per-field placement of the existing editor validation sentences, a bare
+  accuracy figure stamped on the Add-plot boundary map from state that screen already holds and uploads, and an
+  explicit note that <i>New activity</i> does not save. The OpenStreetMap attribution printed on the Home and
+  boundary-map frames is <b>not</b> an invention of this document — it is missing from those four surfaces in
+  the shipping app and is listed as a finding. Project names, plot labels, balances, NDVI and weather figures are sample
+  values, not live project or satellite data. Rendered in a browser at 360 dp logical width — not by Jetpack
+  Compose.
+</footer>
+
+</div>
+
+<script>
+const annot = document.getElementById('tAnnot'), theme = document.getElementById('tTheme');
+annot.addEventListener('click', () => {
+  const on = annot.getAttribute('aria-pressed') === 'true';
+  annot.setAttribute('aria-pressed', String(!on));
+  document.body.classList.toggle('annot', !on);
+});
+theme.addEventListener('click', () => {
+  const on = theme.getAttribute('aria-pressed') === 'true';
+  theme.setAttribute('aria-pressed', String(!on));
+  theme.textContent = on ? 'Dark scheme' : 'Light scheme';
+  document.querySelectorAll('.screen').forEach(s => {
+    if (on) s.removeAttribute('data-scheme'); else s.setAttribute('data-scheme', 'dark');
+  });
+});
+</script>
+</body>
+</html>

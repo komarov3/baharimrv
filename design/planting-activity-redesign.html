@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BahariMRV — Planting activity redesign (wireframe)</title>
+<style>
+/* ─────────────────────────────────────────────────────────────────────────────
+   BahariMRV · Field Evidence Ledger — minimalist redesign
+   Wireframe only. Nothing here is implemented in the Android app.
+   Role tokens are lifted from ui/theme/Theme.kt (LightColors / DarkColors) so
+   the frames can be reviewed in both first-class schemes.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+:root{
+  --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+
+  /* document chrome (not app tokens) */
+  --doc-bg:#0d1512; --doc-panel:#141d19; --doc-line:#22302a;
+  --doc-ink:#e6efe9; --doc-mut:#8fa39a; --doc-em:#6ee7b7;
+}
+
+/* App colour roles — light scheme (Theme.kt LightColors) */
+.screen{
+  --primary:#047857; --on-primary:#ffffff;
+  --primary-container:#d1fae5; --on-primary-container:#064e3b;
+  --secondary:#2563eb; --secondary-container:#dbeafe; --on-secondary-container:#1e40af;
+  --tertiary:#b45309; --tertiary-container:#fef3c7; --on-tertiary-container:#78350f;
+  --background:#f2f6f3; --on-background:#14201b;
+  --surface:#ffffff; --on-surface:#14201b;
+  --surface-1:#f7faf8; --surface-2:#edf2ef; --surface-3:#e4ebe7; --surface-4:#dbe5df;
+  --surface-variant:#e4ebe6; --on-surface-variant:#4a5a52;
+  --outline:#cbd8d0; --outline-variant:#e2eae5;
+  --error:#dc2626; --error-container:#fee2e2; --on-error-container:#7f1d1d;
+  --navy:#12263b; --navy-line:#2a4356; --on-navy:#dff2fb; --mint:#6ee7b7; --gold:#fcd34d;
+  --scrim:rgba(11,24,19,.52);
+}
+.screen[data-scheme="dark"]{
+  --primary:#6ee7b7; --on-primary:#022c22;
+  --primary-container:#065f46; --on-primary-container:#a7f3d0;
+  --secondary:#93c5fd; --secondary-container:#1e40af; --on-secondary-container:#dbeafe;
+  --tertiary:#fcd34d; --tertiary-container:#78350f; --on-tertiary-container:#fde68a;
+  --background:#0c1210; --on-background:#e3ebe6;
+  --surface:#131b17; --on-surface:#e3ebe6;
+  --surface-1:#0c1210; --surface-2:#131b17; --surface-3:#1a2420; --surface-4:#222e28;
+  --surface-variant:#24302a; --on-surface-variant:#a8b8af;
+  --outline:#4a5a52; --outline-variant:#2e3a34;
+  --error:#fca5a5; --error-container:#7f1d1d; --on-error-container:#fecaca;
+  --navy:#1e293b; --navy-line:#334155; --on-navy:#dff2fb;
+  --scrim:rgba(0,0,0,.6);
+}
+
+/* ── Material type roles (Type.kt BahariTypography) ───────────────────────── */
+.screen{font-family:var(--font); color:var(--on-surface); -webkit-font-smoothing:antialiased}
+.t-headline-med{font-size:20px; line-height:28px; font-weight:700; letter-spacing:-.3px}
+.t-headline-sm {font-size:18px; line-height:24px; font-weight:600}
+.t-title-lg    {font-size:16px; line-height:24px; font-weight:600}
+.t-title-md    {font-size:14px; line-height:20px; font-weight:600}
+.t-title-sm    {font-size:13px; line-height:18px; font-weight:500}
+.t-body-md     {font-size:14px; line-height:20px; font-weight:400}
+.t-body-sm     {font-size:12px; line-height:16px; font-weight:400}
+.num{font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1}
+.mono{font-family:var(--mono)}
+
+/* ── Document shell ────────────────────────────────────────────────────────── */
+*{box-sizing:border-box}
+body{margin:0; background:var(--doc-bg); color:var(--doc-ink); font-family:var(--font)}
+::selection{background:#6ee7b733; color:#eafff6}
+.wrap{max-width:1420px; margin:0 auto; padding:40px 32px 96px}
+
+.dochead{border-bottom:1px solid var(--doc-line); padding-bottom:28px; margin-bottom:32px}
+.dochead h1{margin:0 0 10px; font-size:34px; line-height:1.15; font-weight:700; letter-spacing:-.03em}
+.dochead p{margin:0; color:var(--doc-mut); font-size:15px; line-height:1.6; max-width:74ch}
+.dochead .tags{display:flex; flex-wrap:wrap; gap:8px; margin-top:18px}
+.tag{font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+  padding:5px 10px; border:1px solid var(--doc-line); border-radius:8px; color:var(--doc-mut)}
+.tag.hi{color:var(--doc-em); border-color:#1f4d3c; background:#0f2a20}
+
+.toolbar{position:sticky; top:0; z-index:9; display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+  background:#0d1512f2; backdrop-filter:saturate(140%) blur(8px); border-bottom:1px solid var(--doc-line);
+  margin:0 -32px 32px; padding:12px 32px}
+.toolbar .lbl{font-size:12px; color:var(--doc-mut)}
+.btn{appearance:none; border:1px solid var(--doc-line); background:var(--doc-panel); color:var(--doc-ink);
+  font:600 12px/1 var(--font); padding:9px 13px; border-radius:8px; cursor:pointer; transition:border-color .15s, background .15s}
+.btn:hover{border-color:#38504642; background:#1a2621}
+.btn[aria-pressed="true"]{background:var(--doc-em); color:#022c22; border-color:var(--doc-em)}
+.btn:focus-visible{outline:2px solid var(--doc-em); outline-offset:2px}
+.toolbar .spacer{flex:1}
+.warn{font-size:12px; color:#fcd34d}
+
+h2.sec{font-size:11px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--doc-mut);
+  margin:0 0 18px; padding-bottom:10px; border-bottom:1px solid var(--doc-line)}
+section{margin-bottom:68px}
+.lede{font-size:15px; line-height:1.65; color:#c3d3cb; max-width:78ch; margin:0 0 22px}
+code{font-family:var(--mono)}
+
+/* ── Principles ────────────────────────────────────────────────────────────── */
+.principles{display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:1px;
+  background:var(--doc-line); border:1px solid var(--doc-line); border-radius:12px; overflow:hidden}
+.principle{background:var(--doc-panel); padding:20px 22px}
+.principle b{display:block; font-size:14px; font-weight:600; margin-bottom:6px; letter-spacing:-.01em}
+.principle span{font-size:13px; line-height:1.6; color:var(--doc-mut)}
+.principle code{font-size:12px; color:#8fb8a3}
+
+/* ── Screen blocks ─────────────────────────────────────────────────────────── */
+.stage{display:grid; grid-template-columns:392px minmax(320px,1fr); gap:32px; align-items:start}
+@media (max-width:1080px){ .stage{grid-template-columns:1fr} }
+.stage.states{grid-template-columns:repeat(auto-fit,minmax(300px,400px)); gap:28px}
+
+.framecap{margin-bottom:14px}
+.framecap .n{font-size:11px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--doc-em)}
+.framecap h3{margin:6px 0 4px; font-size:19px; font-weight:600; letter-spacing:-.02em}
+.framecap p{margin:0; font-size:13px; line-height:1.55; color:var(--doc-mut)}
+.framecap code{font-size:12px; color:#a9c6b8}
+
+.parts{display:flex; flex-direction:column; gap:28px}
+.partcap{display:flex; align-items:center; gap:10px; margin-bottom:11px;
+  font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--doc-mut)}
+.partcap::after{content:""; flex:1; height:1px; background:var(--doc-line)}
+
+/* phone */
+.phone{width:392px; padding:14px; border-radius:38px; background:#1b2622; border:1px solid #2c3a34;
+  box-shadow:0 30px 70px -28px rgba(0,0,0,.85)}
+.phone.mini{width:100%; max-width:340px; padding:10px; border-radius:30px}
+.screen{width:100%; border-radius:26px; overflow:hidden; background:var(--background); position:relative;
+  display:flex; flex-direction:column}
+.phone.mini .screen{border-radius:22px}
+
+.sysbar{display:flex; align-items:center; justify-content:space-between; padding:9px 18px 5px;
+  font:600 12px/1 var(--font); color:var(--on-surface); background:var(--background)}
+.sysbar .r{display:flex; gap:6px; align-items:center; opacity:.9}
+.phone.mini .sysbar{display:none}
+
+.appbar{display:flex; align-items:center; gap:4px; padding:2px 8px 2px 4px; min-height:56px; background:var(--background)}
+.appbar .ttl{flex:1; padding-left:4px}
+.appbar .ttl .t{font-size:16px; line-height:24px; font-weight:600; letter-spacing:-.1px}
+.appbar .ttl .s{font-size:12px; line-height:16px; color:var(--on-surface-variant)}
+.scroll{flex:1}
+.scroll::-webkit-scrollbar{width:6px}
+.scroll::-webkit-scrollbar-thumb{background:var(--outline); border-radius:6px}
+
+.body{padding:0 16px 22px}
+
+/* top app bar icon buttons — 48 dp targets */
+.ib{width:48px; height:48px; display:grid; place-items:center; border:0; background:none; padding:0;
+  color:var(--on-surface-variant); border-radius:24px; cursor:pointer}
+.ib:hover{background:var(--surface-2)}
+.ib:focus-visible{outline:2px solid var(--primary); outline-offset:-2px}
+svg.i{width:22px; height:22px; display:block; fill:none; stroke:currentColor; stroke-width:1.7;
+  stroke-linecap:round; stroke-linejoin:round}
+svg.i.s18{width:18px;height:18px} svg.i.s16{width:16px;height:16px} svg.i.s20{width:20px;height:20px}
+svg.i.inline{display:inline-block; vertical-align:-3px}
+
+/* ── List screen ───────────────────────────────────────────────────────────── */
+.search{display:flex; align-items:center; gap:10px; height:52px; padding:0 14px; background:var(--surface-2);
+  border:1px solid transparent; border-radius:12px; color:var(--on-surface-variant)}
+.search input{flex:1; min-width:0; border:0; background:none; font:400 15px/1 var(--font); color:var(--on-surface); outline:none}
+.search input::placeholder{color:var(--on-surface-variant)}
+.search:focus-within{border-color:var(--primary); background:var(--surface)}
+.search .clr{width:32px;height:32px;display:grid;place-items:center;border:0;background:none;color:var(--on-surface-variant);border-radius:16px;cursor:pointer}
+
+.metarow{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:14px 2px 10px}
+.metarow .cnt{font-size:12px; line-height:16px; color:var(--on-surface-variant); flex:1}
+.metarow .cnt b{color:var(--on-surface); font-weight:600}
+.tbtn{border:0; background:none; color:var(--primary); font:600 13px/1 var(--font); padding:10px 8px;
+  border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:6px}
+.tbtn:hover{background:var(--surface-2)}
+.tbtn[disabled]{color:var(--on-surface-variant); opacity:.6; cursor:default}
+
+/* one bordered sheet replaces N cards */
+.sheet{background:var(--surface); border:1px solid var(--outline-variant); border-radius:12px; overflow:hidden}
+.row{display:block; width:100%; text-align:left; border:0; background:none; cursor:pointer; padding:14px 16px;
+  color:inherit; font:inherit}
+.row + .row{border-top:1px solid var(--outline-variant)}
+.row:hover{background:var(--surface-1)}
+.row:focus-visible{outline:2px solid var(--primary); outline-offset:-2px}
+.row .l1{display:flex; align-items:baseline; justify-content:space-between; gap:12px}
+.row .code{font-size:14px; line-height:20px; font-weight:600; letter-spacing:-.1px}
+.row .nm{font-size:14px; line-height:20px; margin-top:3px}
+.row .mt{font-size:12px; line-height:16px; color:var(--on-surface-variant); margin-top:5px; font-variant-numeric:tabular-nums}
+.row .mt em{font-style:normal; color:var(--outline)}
+.pager{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 16px 10px;
+  border-top:1px solid var(--outline-variant); background:var(--surface)}
+.pager .pg{font-size:12px; color:var(--on-surface-variant); font-variant-numeric:tabular-nums; flex:1}
+
+/* status: one encoding = dot + word */
+.st{display:inline-flex; align-items:center; gap:6px; font-size:11px; line-height:16px; font-weight:600;
+  letter-spacing:.02em; white-space:nowrap; color:var(--on-surface-variant)}
+.st::before{content:""; width:7px; height:7px; border-radius:50%; background:var(--outline); flex:none}
+.st.ok{color:var(--primary)} .st.ok::before{background:var(--primary)}
+.st.warn{color:var(--tertiary)} .st.warn::before{background:var(--tertiary)}
+.st.err{color:var(--error)} .st.err::before{background:var(--error)}
+
+/* pill — used once per screen */
+.pill{display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:20px;
+  font-size:11px; font-weight:600; line-height:14px; white-space:nowrap;
+  border:1px solid var(--outline); color:var(--on-surface-variant)}
+.pill.ok{background:var(--primary-container); border-color:var(--primary); color:var(--on-primary-container)}
+.pill.warn{background:var(--tertiary-container); border-color:var(--tertiary); color:var(--on-tertiary-container)}
+.pill.err{background:var(--error-container); border-color:var(--error); color:var(--on-error-container)}
+
+/* FAB */
+.fabwrap{position:absolute; right:16px; bottom:20px; z-index:3; display:flex; align-items:center; gap:8px}
+.fab{width:56px; height:56px; flex:none; border-radius:18px; border:0; background:var(--primary);
+  color:var(--on-primary); display:grid; place-items:center; cursor:pointer;
+  box-shadow:0 6px 16px -4px rgba(4,120,87,.5), 0 2px 4px rgba(0,0,0,.14)}
+.fab:hover{background:#08775e}
+.fab svg.i{width:26px; height:26px}
+
+/* ── Detail screen ─────────────────────────────────────────────────────────── */
+.head{padding:2px 16px 16px; border-bottom:1px solid var(--outline-variant)}
+.head .t{font-size:20px; line-height:28px; font-weight:700; letter-spacing:-.3px}
+.head .l2{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; flex-wrap:wrap}
+.head .l2 .meta{font-size:13px; line-height:18px; color:var(--on-surface-variant); font-variant-numeric:tabular-nums}
+.head .l2 .meta em{font-style:normal; color:var(--outline)}
+
+.sect{padding-top:22px}
+.sect > h4{margin:0 0 10px; font-size:11px; font-weight:700; letter-spacing:.09em; text-transform:uppercase;
+  color:var(--on-surface-variant); display:flex; align-items:center; gap:8px}
+
+/* figures ledger */
+.ledger{display:flex; border:1px solid var(--outline-variant); border-radius:12px; background:var(--surface)}
+.ledger > div{flex:1; min-width:0; padding:14px 12px}
+.ledger > div + div{border-left:1px solid var(--outline-variant)}
+.ledger .k{font-size:11px; line-height:14px; color:var(--on-surface-variant); font-weight:600}
+.ledger .v{font-size:22px; line-height:28px; font-weight:700; margin-top:6px; letter-spacing:-.4px; font-variant-numeric:tabular-nums}
+.ledger .v small{font-size:12px; font-weight:600}
+.ledger .src{font-size:11px; line-height:14px; color:var(--on-surface-variant); margin-top:5px}
+.ledger .v.none{font-size:17px; font-weight:600; color:var(--on-surface-variant); letter-spacing:-.1px}
+
+/* definition rows */
+.defs{background:var(--surface); border:1px solid var(--outline-variant); border-radius:12px}
+.def{display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:11px 14px}
+.def + .def{border-top:1px solid var(--outline-variant)}
+.def .k{font-size:13px; line-height:20px; color:var(--on-surface-variant)}
+.def .v{font-size:13px; line-height:20px; font-weight:600; text-align:right; font-variant-numeric:tabular-nums}
+.def .v.mono{font-family:var(--mono); font-weight:500; font-size:11.5px; word-break:break-all}
+.def .v.mut{font-weight:500; color:var(--on-surface-variant)}
+.def .v .sub{font-weight:400; color:var(--on-surface-variant)}
+
+.prose{font-size:13px; line-height:20px; color:var(--on-surface-variant)}
+.quote{border-left:2px solid var(--outline); padding:2px 0 2px 12px; font-size:13px; line-height:20px; color:var(--on-surface)}
+.caption{font-size:11px; line-height:15px; color:var(--on-surface-variant)}
+.caption code{font-size:11px; color:#7d9a8b}
+
+/* disclosure */
+.disc{background:var(--surface); border:1px solid var(--outline-variant); border-radius:12px}
+.disc > summary{display:flex; align-items:center; gap:12px; padding:12px 14px; cursor:pointer; list-style:none}
+.disc > summary::-webkit-details-marker{display:none}
+.disc > summary:hover{background:var(--surface-1)}
+.disc > summary:focus-visible{outline:2px solid var(--primary); outline-offset:-2px; border-radius:12px}
+.disc .dh{flex:1; font-size:13px; font-weight:600; line-height:18px}
+.disc .dsub{display:block; font-weight:400; font-size:12px; line-height:16px; color:var(--on-surface-variant); margin-top:2px}
+.disc .dval{flex:none; font:600 12px/16px var(--font); color:var(--on-surface-variant)}
+.disc .chev{flex:none; color:var(--on-surface-variant); transition:transform .18s}
+.disc[open] .chev{transform:rotate(180deg)}
+.disc .inner{padding:0 14px 12px}
+.disc .inner .defs{border:0; border-top:1px solid var(--outline-variant); border-radius:0}
+
+/* evidence */
+.egrid{display:grid; grid-template-columns:repeat(4,1fr); gap:8px}
+.ethumb{position:relative; aspect-ratio:1; border-radius:10px; border:1px solid var(--outline-variant);
+  background:linear-gradient(140deg, var(--surface-3), var(--surface-2) 55%, var(--surface-4));
+  display:grid; place-items:center; cursor:pointer; padding:0}
+.ethumb.sel{border:2px solid var(--primary)}
+.ethumb svg.i{width:22px; height:22px; color:var(--on-surface-variant)}
+.ethumb .idx{position:absolute; left:7px; top:5px; font:600 10px/14px var(--font); color:var(--on-surface-variant); font-variant-numeric:tabular-nums}
+.grouphd{display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:0 0 8px; flex-wrap:wrap}
+.grouphd .gt{font-size:13px; font-weight:600}
+.grouphd .gs{font-size:11px; color:var(--on-surface-variant)}
+
+/* navy proof panel — the single high-trust moment */
+.proof{background:var(--navy); border:1px solid var(--navy-line); border-radius:16px; padding:16px; color:var(--on-navy)}
+.proof .pt{display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:#cfe8f6}
+.proof .pv{font-size:18px; line-height:24px; font-weight:700; margin-top:12px; color:#fff}
+.proof .pf{display:flex; justify-content:space-between; gap:12px; margin-top:10px; font-size:12px; color:#9fc0d8}
+.proof .pf b{font-weight:600; color:#dff2fb}
+.proof .hash{font-family:var(--mono); font-size:11px; color:#b9d6e8; margin-top:12px; word-break:break-all; line-height:1.5}
+.proof .plink{display:inline-flex; align-items:center; gap:6px; margin-top:14px; padding:10px 14px;
+  border:1px solid #3d5b73; border-radius:8px; background:none; color:var(--mint); font:600 13px/1 var(--font); cursor:pointer}
+.proof .plink:hover{background:#1c3549}
+.proof .fnote{font-size:11px; line-height:15px; color:#8fb2cb; margin-top:12px; margin-bottom:0}
+.proof .pstat{display:inline-flex; align-items:center; gap:7px; color:var(--mint)}
+.proof .pstat::before{content:""; width:7px; height:7px; border-radius:50%; background:var(--mint)}
+.proof .pstat.pending{color:var(--gold)} .proof .pstat.pending::before{background:var(--gold)}
+
+/* ── Create form ───────────────────────────────────────────────────────────── */
+.ctxline{padding:2px 16px 14px; font-size:13px; line-height:18px; color:var(--on-surface-variant);
+  display:flex; align-items:baseline; gap:8px; flex-wrap:wrap}
+.ctxline b{color:var(--on-surface); font-weight:600}
+.field{margin-bottom:18px}
+.field > label{display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; line-height:18px; margin-bottom:7px}
+.field .req{color:var(--tertiary)}
+.inp{display:flex; align-items:center; gap:10px; min-height:52px; padding:0 14px; background:var(--surface);
+  border:1px solid var(--outline); border-radius:12px}
+.inp:focus-within{border-color:var(--primary); border-width:2px; padding:0 13px}
+.inp input,.inp select{flex:1; min-width:0; border:0; background:none; outline:none; color:var(--on-surface);
+  font:400 15px/22px var(--font); appearance:none}
+.inp select{cursor:pointer}
+.inp .chev{color:var(--on-surface-variant); flex:none}
+.inp.bad{border-color:var(--error)}
+.hint{font-size:12px; line-height:16px; color:var(--on-surface-variant); margin:7px 0 0}
+.hint.err{color:var(--error)}
+.hint b{font-weight:600; color:var(--on-surface)}
+.inlmeta{display:flex; align-items:baseline; gap:8px; margin-top:8px; font-size:12px; line-height:16px;
+  color:var(--on-surface-variant); flex-wrap:wrap}
+.inlmeta .dot{color:var(--outline)}
+.stepper{display:flex; align-items:center; gap:8px}
+.stepper .inp{flex:1}
+.stepper .val{font-size:24px; font-weight:700; letter-spacing:-.5px; font-variant-numeric:tabular-nums;
+  border:0; background:none; outline:none; width:100%; min-width:0; color:var(--on-surface)}
+.stepper .unit{font-size:13px; color:var(--on-surface-variant); font-weight:500; white-space:nowrap}
+.sbtn{width:48px; height:52px; flex:none; border:1px solid var(--outline); background:var(--surface);
+  border-radius:12px; color:var(--on-surface); display:grid; place-items:center; cursor:pointer}
+.sbtn:hover{background:var(--surface-1)}
+.presets{display:flex; gap:6px; margin-top:10px; flex-wrap:wrap}
+.pchip{border:1px solid var(--outline-variant); background:var(--surface); color:var(--on-surface-variant);
+  font:600 12px/1 var(--font); padding:9px 12px; border-radius:8px; cursor:pointer; font-variant-numeric:tabular-nums}
+.pchip:hover{border-color:var(--outline)}
+.pchip[aria-pressed="true"]{background:var(--surface-4); border-color:var(--primary); color:var(--on-primary-container)}
+.dates{display:flex; gap:10px}
+.dates .inp{flex:1; flex-direction:column; align-items:flex-start; gap:3px; padding:10px 14px; min-height:58px; cursor:pointer}
+.dates .inp .dk{font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--on-surface-variant)}
+.dates .inp .dv{font-size:15px; font-weight:600; font-variant-numeric:tabular-nums}
+.addphoto{display:flex; align-items:center; gap:12px; width:100%; padding:14px; background:var(--surface);
+  border:1px dashed var(--outline); border-radius:12px; cursor:pointer; color:var(--on-surface-variant); text-align:left}
+.addphoto:hover{border-color:var(--primary)}
+.addphoto:hover .at{color:var(--primary)}
+.addphoto .ap{flex:1; min-width:0}
+.addphoto .at{display:block; font-size:14px; font-weight:600; color:var(--on-surface)}
+.addphoto .as{display:block; font-size:12px; line-height:16px; margin-top:2px}
+.prow{display:flex; align-items:center; gap:12px; padding:10px 0}
+.prow + .prow{border-top:1px solid var(--outline-variant)}
+.prow .pth{width:40px; height:40px; flex:none; border-radius:8px; border:1px solid var(--outline-variant);
+  background:linear-gradient(140deg,var(--surface-3),var(--surface-2)); display:grid; place-items:center}
+.prow .pm{flex:1; min-width:0}
+.prow .pm .a{display:block; font-size:13px; font-weight:600; line-height:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.prow .pm .b{display:block; font-size:11px; line-height:15px; color:var(--on-surface-variant); margin-top:2px}
+.pstate{display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:600; white-space:nowrap}
+.pstate.up{color:var(--tertiary)} .pstate.done{color:var(--primary)} .pstate.fail{color:var(--error)}
+.spin{width:12px;height:12px;border-radius:50%;border:1.7px solid currentColor;border-top-color:transparent;
+  display:inline-block; animation:sp .9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+.stickybar{margin-top:20px; padding-top:14px; border-top:1px solid var(--outline-variant)}
+.stickybar .need{font-size:12px; line-height:16px; color:var(--tertiary); margin:0 0 10px}
+.btn-filled{width:100%; min-height:52px; border:0; border-radius:12px; background:var(--primary); color:var(--on-primary);
+  font:600 15px/1 var(--font); cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px}
+.btn-filled:hover{background:#08775e}
+.btn-filled[disabled]{background:var(--surface-4); color:var(--on-surface-variant); cursor:default}
+.btn-out{width:100%; min-height:50px; border:1px solid var(--outline); border-radius:12px; background:var(--surface);
+  color:var(--on-surface); font:600 14px/1 var(--font); cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px}
+.btn-out:hover{background:var(--surface-1)}
+.btn-out[disabled]{color:var(--on-surface-variant); cursor:default}
+
+/* ── Annotations ───────────────────────────────────────────────────────────── */
+.mk{display:none; flex:none; width:18px; height:18px; border-radius:50%; background:var(--doc-em); color:#022c22;
+  font:700 11px/18px var(--font); text-align:center; cursor:default}
+.screen .mk{background:var(--primary); color:#fff}
+body.annot .mk{display:inline-block}
+.screen .btn-filled .mk{background:#fff; color:#047857}
+.notes{list-style:none; margin:0; padding:0}
+.notes li{display:flex; gap:12px; padding:13px 0; border-bottom:1px solid var(--doc-line); font-size:14px; line-height:1.6}
+.notes li:last-child{border-bottom:0}
+.notes .ni{flex:none; width:20px; height:20px; border-radius:50%; background:#12332a; color:var(--doc-em);
+  font:700 11px/20px var(--font); text-align:center; margin-top:1px}
+.notes b{display:block; font-weight:600; margin-bottom:2px; letter-spacing:-.01em}
+.notes span{color:#a9bdb3}
+.notes code{font-size:12px; color:#8fb8a3; background:#16241e; padding:1px 5px; border-radius:4px}
+
+/* ── Tables ────────────────────────────────────────────────────────────────── */
+table{width:100%; border-collapse:collapse; font-size:13.5px; background:var(--doc-panel);
+  border:1px solid var(--doc-line); border-radius:12px; overflow:hidden}
+th{text-align:left; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--doc-mut);
+  padding:12px 16px; border-bottom:1px solid var(--doc-line); font-weight:700}
+td{padding:13px 16px; border-bottom:1px solid var(--doc-line); vertical-align:top; line-height:1.55; color:#c8d8cf}
+tr:last-child td{border-bottom:0}
+td.was{color:#8fa39a} td.now{color:#e6efe9}
+td code{font-size:12px; color:#8fb8a3}
+td b{color:#e6efe9; font-weight:600}
+
+.findings{display:grid; grid-template-columns:repeat(auto-fit,minmax(330px,1fr)); gap:16px}
+.find{background:var(--doc-panel); border:1px solid var(--doc-line); border-left:2px solid var(--doc-em);
+  border-radius:12px; padding:18px 20px}
+.find.hi{border-left-color:#fcd34d}
+.find h5{margin:0 0 8px; font-size:14px; font-weight:600}
+.find p{margin:0; font-size:13px; line-height:1.6; color:var(--doc-mut)}
+.find code{font-size:12px; color:#8fb8a3}
+
+.tokens{display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px}
+.tok{background:var(--doc-panel); border:1px solid var(--doc-line); border-radius:12px; padding:14px 16px}
+.tok .sw{height:34px; border-radius:8px; border:1px solid #ffffff1f; margin-bottom:10px}
+.tok .nm{font-size:13px; font-weight:600}
+.tok .hx{font-family:var(--mono); font-size:11.5px; color:var(--doc-mut); margin-top:2px}
+.tok .rl{font-size:12px; color:var(--doc-mut); margin-top:6px; line-height:1.5}
+footer{border-top:1px solid var(--doc-line); padding-top:22px; margin-top:24px; font-size:12.5px;
+  color:var(--doc-mut); line-height:1.75}
+footer code{color:#8fb8a3}
+</style>
+</head>
+<body class="annot">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4.5M11 5.5 4.5 12l6.5 6.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.6"/><path d="M20.2 20.2 16 16"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-remove" viewBox="0 0 24 24"><path d="M5.5 12h13"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6.5 9.5 12 15l5.5-5.5"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v10M8 10.5l4 4 4-4M4.5 19.5h15"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.5 19.5h3.2L18.4 8.8a1.8 1.8 0 0 0-2.5-2.5L5.2 17v2.5z"/><path d="M14.6 7.6l2.5 2.5"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8.5h3.1l1.5-2.2h6.8l1.5 2.2H20v10H4z"/><circle cx="12" cy="13.2" r="3.2"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="13" rx="2"/><path d="M4.6 16.4l4.2-3.8 3.2 2.7 3-2.4 4.4 3.9"/><circle cx="9.2" cy="9.8" r="1.3"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.8 12.5h5.4M9.8 16h5.4"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 20.5s6.6-5.7 6.6-10.4A6.6 6.6 0 0 0 5.4 10c0 4.7 6.6 10.5 6.6 10.5z"/><circle cx="12" cy="9.8" r="2.4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M13.6 10.4l2.9-2.9a3.4 3.4 0 1 0-4.8-4.8l-1 1"/><path d="M10.4 13.6l-2.9 2.9a3.4 3.4 0 1 0 4.8 4.8l1-1"/><path d="M9.2 14.8l5.6-5.6"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19.5C5 11 11 5 19.5 4.5c.3 8.7-5.3 14.6-14.5 15z"/><path d="M5 19.5c3.4-3.4 6.3-5.6 10.2-7.4"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5l7 2.6v5.2c0 4.6-2.9 7.6-7 9-4.1-1.4-7-4.4-7-9V6.1z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.4"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.2v4h-4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4.2 20.5 19.5h-17z"/><path d="M12 10v4.2M12 17h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.8 4.8L19 7"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="18.5" r="1.4"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 12 12"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></symbol>
+  <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 15.5h2.2V19H4zM9.4 11.5h2.2V19H9.4zM14.8 8h2.2v11h-2.2zM20 4.5h.2v14.5H20z"/></symbol>
+  <symbol id="i-batt" viewBox="0 0 24 24"><rect x="3" y="8.5" width="16" height="7" rx="2"/><path d="M21 11v2.5"/></symbol>
+  <symbol id="i-sat" viewBox="0 0 24 24"><path d="M12 20.5V16"/><path d="M8.6 16h6.8"/><rect x="9.4" y="9.6" width="5.2" height="5.2" rx="1" transform="rotate(45 12 12.2)"/><path d="M6.4 9.2 4.2 7M9.2 4.2 7 6.4"/><path d="M17.6 3.6a4.4 4.4 0 0 1 2.8 2.8"/></symbol>
+</defs></svg>
+
+<div class="wrap">
+
+<div class="dochead">
+  <h1>Planting activity — minimalist redesign</h1>
+  <p>Three Android screens reworked as one wireframe: the planting activities list, the activity report, and
+     the new-activity form. Same data, same API fields, same Material&nbsp;3 behaviour — less chrome. Nothing here
+     is implemented; this is the target to build against.</p>
+  <div class="tags">
+    <span class="tag hi">Wireframe · not shipped</span>
+    <span class="tag">Mode: Operate</span>
+    <span class="tag">Platform: Android · Material 3</span>
+    <span class="tag">Tokens: Theme.kt + DESIGN.md</span>
+    <span class="tag">360 dp logical width</span>
+    <span class="tag">2026-12-30</span>
+  </div>
+</div>
+
+<div class="toolbar">
+  <span class="lbl">Review</span>
+  <button class="btn" id="tAnnot" aria-pressed="true">Annotations</button>
+  <button class="btn" id="tTheme" aria-pressed="false">Dark scheme</button>
+  <span class="spacer"></span>
+  <span class="warn">Sample values — not live project, satellite, or chain data.</span>
+</div>
+
+<!-- ── POV ─────────────────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Design position</h2>
+  <p class="lede">The current screens are not over-decorated; they are over-<em>containerised</em>. Every fact gets
+     a card, a tinted panel, or an icon tile, so nothing outranks anything else and a verifier scrolls for a while
+     before learning whether a plot is worth their time. The redesign keeps <b>The Field Evidence Ledger</b> and the
+     Honest State Rule exactly as pinned in <code>DESIGN.md</code>, and spends the saved attention on the evidence.</p>
+  <div class="principles">
+    <div class="principle"><b>One encoding per status</b><span>A tinted icon tile, a full-width emerald border <i>and</i> a status chip all say the same thing today. Keep one: a dot and a word.</span></div>
+    <div class="principle"><b>Groups, not cards</b><span>Hairline-separated rows inside one bordered sheet replace stacks of identical <code>BahariCard</code>s. <code>DESIGN.md</code>: avoid nesting cards.</span></div>
+    <div class="principle"><b>Colour is only ever state</b><span><code>primary-container</code>, <code>secondary-container</code> and <code>tertiary-container</code> stop being decoration. Tinted surfaces then genuinely mean something.</span></div>
+    <div class="principle"><b>Identifiers recede</b><span>Activity, project, plot, client and commitment IDs move into one disclosure. They are for incident triage, not for scanning.</span></div>
+    <div class="principle"><b>Proof gets the one navy panel</b><span>Navy is reserved for high-trust summaries. On a report, that is the anchor. Nothing else competes with it.</span></div>
+    <div class="principle"><b>Numbers are the product</b><span>Tabular figures, units inside the layout, and an explicit source for every value: <i>baseline</i>, <i>monitoring record</i>, <i>derived</i>, <i>estimate</i>.</span></div>
+  </div>
+</section>
+
+<!-- ── SCREEN 1 : LIST ─────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Screen 1 · Planting activities page</h2>
+  <div class="stage">
+    <div>
+      <div class="framecap">
+        <div class="n">List / feed</div>
+        <h3>Planting activities</h3>
+        <p>Replaces <code>ui/planting/PlantingListScreen.kt</code> — <code>PlantingListScreen</code> + <code>ActivityCard</code>.</p>
+      </div>
+      <div class="phone">
+        <div class="screen">
+          <div class="sysbar">
+            <span>09:41</span>
+            <span class="r"><svg class="i s16"><use href="#i-signal"/></svg><svg class="i s16"><use href="#i-batt"/></svg></span>
+          </div>
+          <div class="appbar">
+            <button class="ib" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+            <div class="ttl">
+              <div class="t">Planting activities</div>
+              <div class="s">Gazi Bay Mangrove Restoration</div>
+            </div>
+            <button class="ib" aria-label="More options"><svg class="i"><use href="#i-more"/></svg></button>
+          </div>
+
+          <div class="scroll">
+            <div class="body">
+              <div class="search">
+                <svg class="i s20"><use href="#i-search"/></svg>
+                <input value="gzi" aria-label="Search plot, title, activity type or status">
+                <button class="clr" aria-label="Clear search"><svg class="i s18"><use href="#i-close"/></svg></button>
+                <span class="mk" title="1">1</span>
+              </div>
+
+              <div class="metarow">
+                <span class="cnt"><b>4</b> of 12 match</span>
+                <button class="tbtn"><svg class="i s18"><use href="#i-dl"/></svg>Export CSV</button>
+                <span class="mk" title="2">2</span>
+              </div>
+
+              <div class="sheet">
+                <button class="row">
+                  <div class="l1">
+                    <span class="code">PLT-GZ-04</span>
+                    <span><span class="st warn">Open</span> <span class="mk" title="3">3</span></span>
+                  </div>
+                  <div class="nm">Mangrove planting · Q1 cohort</div>
+                  <div class="mt">5 Jan – 31 Mar 2026 <em>·</em> methodology v3.2</div>
+                </button>
+                <button class="row">
+                  <div class="l1"><span class="code">PLT-GZ-07</span><span class="st warn">Open</span></div>
+                  <div class="nm">Community planting · Diani back shore</div>
+                  <div class="mt">3 Feb – 2 May 2026 <em>·</em> methodology v3.1</div>
+                </button>
+                <button class="row">
+                  <div class="l1"><span class="code">PLT-GZ-02</span><span class="st err">Due</span></div>
+                  <div class="nm">Avicennia marina planting</div>
+                  <div class="mt">18 Feb – 30 Apr 2026 <em>·</em> methodology v3.2</div>
+                </button>
+                <button class="row">
+                  <div class="l1"><span class="code">PLT-GZ-01</span><span class="st ok">Complete</span></div>
+                  <div class="nm">Rhizophora mucronata planting</div>
+                  <div class="mt">12 Jan – 20 Mar 2026 <em>·</em> methodology v3.2</div>
+                </button>
+
+                <div class="pager">
+                  <span class="pg">Showing 4 of 12</span>
+                  <button class="tbtn"><svg class="i s18"><use href="#i-down"/></svg>Load 6 more</button>
+                  <span class="mk" title="4">4</span>
+                </div>
+              </div>
+
+              <p class="caption" style="margin-top:16px; display:flex; gap:8px; align-items:flex-start; padding-right:76px">
+                <svg class="i s16" style="flex:none;margin-top:1px"><use href="#i-alert"/></svg>
+                <span>Offline — field records stay on this device; server data may be out of date.</span>
+                <span class="mk" title="5">5</span>
+              </p>
+            </div>
+          </div>
+
+          <div class="fabwrap">
+            <span class="mk" title="6">6</span>
+            <button class="fab" aria-label="New planting activity"><svg class="i"><use href="#i-add"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>Search stops being a form field</b><span>Same <code>OutlinedTextField</code> behaviour, restyled as a tonal search bar: no floating label, no border at rest, clear affordance only when there is text. The placeholder “Search plot, type, status…” becomes the accessible label instead of competing with the title.</span></div></li>
+        <li><span class="ni">2</span><div><b>Count and export share one line</b><span>“12 activities” and the <i>Export CSV</i> outlined button become a quiet meta row: a number plus a text action. <code>shareActivitiesCsv(context, filtered)</code> is unchanged, and still reads as unavailable when nothing matches.</span></div></li>
+        <li><span class="ni">3</span><div><b>Four lines per row become three</b><span>Dropped: the <code>BahariIconBackground</code> Forest tile (identical on every row, so it carries no signal), the trailing chevron (rows are already tappable on Android), and the raw <code>ID 8f2c1a…</code> line — that identifier lives in the report’s technical disclosure. Status loses its chip <i>and</i> its emerald card border, keeping one dot-plus-word encoding that matches the existing <code>ChipTone</code> mapping exactly.</span></div></li>
+        <li><span class="ni">4</span><div><b>Page math becomes “Load 6 more”</b><span>Current prev/next chevrons force a tap per six items and hide how much is left. The count is stated instead; <code>PAGE_SIZE = 6</code> and the client-side paging in <code>PlantingListViewModel</code> are untouched.</span></div></li>
+        <li><span class="ni">5</span><div><b>Offline reads as a caption, not a banner</b><span><code>OfflineBanner()</code> currently spends a full tonal strip at the top. Kept as text with an icon so the list stays the priority — the wording is unchanged, because the honesty of it matters more than the chrome.</span></div></li>
+        <li><span class="ni">6</span><div><b>Create moves out of the scroll</b><span>“Create planting activity” is today the final item inside the <code>LazyColumn</code> — it scrolls away and reads as another row. A single 56 dp FAB owns it, per Material’s one-FAB-one-action rule. <code>onCreate</code> → <code>Routes.PLANTING_CREATE</code> unchanged.</span></div></li>
+        <li><span class="ni">7</span><div><b>Rows group into one sheet</b><span>Four bordered <code>BahariCard</code>s become one bordered container with inset hairlines. Twelve activities now read as a list rather than a stack of panels, and the emerald <code>highlighted</code> border for <code>status == "open"</code> is gone — it duplicated the chip.</span></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ── SCREEN 1 STATES ─────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Screen 1 · states</h2>
+  <div class="stage states">
+    <div>
+      <div class="framecap"><h3>Empty</h3><p><code>items.isEmpty()</code> → <code>EmptyState</code></p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><button class="ib"><svg class="i"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Planting activities</div><div class="s">Gazi Bay Mangrove Restoration</div></div></div>
+        <div class="body" style="padding-top:8px">
+          <div class="search"><svg class="i s20"><use href="#i-search"/></svg><input placeholder="Search plot, title, type or status"></div>
+          <div class="sheet" style="margin-top:14px; padding:34px 24px; text-align:center">
+            <svg class="i" style="width:28px;height:28px;color:var(--outline);margin:0 auto 12px"><use href="#i-leaf"/></svg>
+            <div class="t-title-md">No planting activities yet</div>
+            <p class="prose" style="margin:6px auto 16px; max-width:34ch">Create one to begin tracking survival. Records you capture offline appear here first.</p>
+            <button class="btn-out" style="width:auto;padding:0 18px;display:inline-flex">New planting activity</button>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Search with no matches</h3><p>query set, <code>filtered.isEmpty()</code></p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><button class="ib"><svg class="i"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Planting activities</div><div class="s">Gazi Bay Mangrove Restoration</div></div></div>
+        <div class="body" style="padding-top:8px">
+          <div class="search"><svg class="i s20"><use href="#i-search"/></svg><input value="kili">
+            <button class="clr"><svg class="i s18"><use href="#i-close"/></svg></button></div>
+          <div class="metarow"><span class="cnt"><b>0</b> of 12 match</span>
+            <button class="tbtn" disabled><svg class="i s18"><use href="#i-dl"/></svg>Export CSV</button></div>
+          <div class="sheet" style="padding:28px 24px; text-align:center">
+            <div class="t-title-md">No matches for “kili”</div>
+            <p class="prose" style="margin:6px auto 14px; max-width:34ch">Search matches plot, title, activity type, status and methodology.</p>
+            <button class="btn-out" style="width:auto;padding:0 18px;display:inline-flex">Clear search</button>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Loading &amp; error</h3><p><code>LoadState.Loading</code> / <code>LoadState.Error</code></p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><button class="ib"><svg class="i"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Planting activities</div><div class="s">Loading…</div></div></div>
+        <div class="body" style="padding-top:8px">
+          <div class="search"><svg class="i s20"><use href="#i-search"/></svg><input placeholder="Search plot, title, type or status"></div>
+          <div class="sheet" style="margin-top:14px; padding:6px 0">
+            <div style="padding:14px 16px"><div style="height:13px;width:34%;border-radius:4px;background:var(--surface-3)"></div>
+              <div style="height:11px;width:62%;border-radius:4px;background:var(--surface-2);margin-top:9px"></div>
+              <div style="height:11px;width:44%;border-radius:4px;background:var(--surface-2);margin-top:7px"></div></div>
+            <div style="padding:14px 16px;border-top:1px solid var(--outline-variant)"><div style="height:13px;width:30%;border-radius:4px;background:var(--surface-3)"></div>
+              <div style="height:11px;width:70%;border-radius:4px;background:var(--surface-2);margin-top:9px"></div>
+              <div style="height:11px;width:40%;border-radius:4px;background:var(--surface-2);margin-top:7px"></div></div>
+            <div style="padding:14px 16px;border-top:1px solid var(--outline-variant)"><div style="height:13px;width:38%;border-radius:4px;background:var(--surface-3)"></div>
+              <div style="height:11px;width:56%;border-radius:4px;background:var(--surface-2);margin-top:9px"></div></div>
+          </div>
+          <div class="sheet" style="margin-top:16px; padding:16px">
+            <div style="display:flex;gap:10px;align-items:flex-start">
+              <svg class="i s20" style="color:var(--error);flex:none"><use href="#i-alert"/></svg>
+              <div>
+                <div class="t-title-md" style="color:var(--error)">Couldn’t load current data</div>
+                <p class="prose" style="margin:4px 0 12px">No server connection. Check connectivity and try again; local field records are preserved.</p>
+                <button class="btn-out" style="width:auto;padding:0 16px;min-height:44px;display:inline-flex">Retry</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── SCREEN 2 : DETAIL ───────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Screen 2 · Planting activity view</h2>
+  <div class="stage">
+    <div class="parts">
+      <div class="framecap">
+        <div class="n">Detail / report</div>
+        <h3>Activity report</h3>
+        <p>Replaces <code>ui/planting/PlantingDetailScreen.kt</code> — <code>PlantingDetailScreen</code> + <code>ActivityDetailContent</code>.</p>
+      </div>
+
+      <div>
+        <div class="partcap">Part 1 · top of scroll</div>
+        <div class="phone part">
+          <div class="screen">
+            <div class="sysbar"><span>09:41</span><span class="r"><svg class="i s16"><use href="#i-signal"/></svg><svg class="i s16"><use href="#i-batt"/></svg></span></div>
+            <div class="appbar">
+              <button class="ib" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+              <div class="ttl"><div class="t">Activity report</div></div>
+              <button class="ib" aria-label="Rename activity"><svg class="i"><use href="#i-edit"/></svg></button>
+              <button class="ib" aria-label="More options"><svg class="i"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="scroll">
+              <div class="head">
+                <div class="t">Mangrove planting · Q1 cohort</div>
+                <div class="l2">
+                  <span class="meta">PLT-GZ-04 <em>·</em> 5 Jan – 31 Mar 2026</span>
+                  <span><span class="pill warn">Open</span> <span class="mk" title="1">1</span></span>
+                </div>
+              </div>
+
+              <div class="body">
+                <div class="sect">
+                  <h4>Planting outcome <span class="mk" title="2">2</span></h4>
+                  <div class="ledger">
+                    <div><div class="k">Planted</div><div class="v">1,200</div><div class="src">baseline</div></div>
+                    <div><div class="k">Alive</div><div class="v">1,043</div><div class="src">monitoring record</div></div>
+                    <div><div class="k">Survival</div><div class="v">86.9<small>%</small></div><div class="src">derived · alive ÷ planted</div></div>
+                  </div>
+                </div>
+
+                <div class="sect">
+                  <h4>Satellite baseline <span class="mk" title="3">3</span></h4>
+                  <div class="defs">
+                    <div class="def"><span class="k">Status</span><span class="v" style="color:var(--primary)">Capture complete</span></div>
+                    <div class="def"><span class="k">Mean NDVI</span><span class="v">0.6124</span></div>
+                    <div class="def"><span class="k">Scene date</span><span class="v">11 Feb 2026</span></div>
+                    <div class="def"><span class="k">Cloud cover</span><span class="v">4.2%</span></div>
+                    <div class="def"><span class="k">Usable coverage</span><span class="v">97.6%</span></div>
+                    <div class="def"><span class="k">Change vs baseline</span><span class="v">+0.0417 <span class="sub">(+7.31%)</span></span></div>
+                    <div class="def"><span class="k">Adapter</span><span class="v mut">live · Sentinel-2 · good</span></div>
+                  </div>
+                  <p class="caption" style="margin-top:10px">Vegetation signal, not a seedling survival count or carbon verification. Clouds, shadows and tides can limit optical NDVI.</p>
+                  <details class="disc" style="margin-top:10px">
+                    <summary><span class="dh">Provenance<span class="dsub">Scene, provider, processing, result hash</span></span>
+                      <svg class="i s18 chev"><use href="#i-down"/></svg></summary>
+                    <div class="inner">
+                      <div class="defs">
+                        <div class="def"><span class="k">Scene</span><span class="v mono">S2B_MSIL2A_20260211</span></div>
+                        <div class="def"><span class="k">Provider</span><span class="v">Copernicus</span></div>
+                        <div class="def"><span class="k">Processing</span><span class="v">ndvi-v4</span></div>
+                        <div class="def"><span class="k">Result SHA-256</span><span class="v mono">9c1f0a7d5b2e8841…c6a0</span></div>
+                        <div class="def"><span class="k">Search window</span><span class="v">2025-12-21 → 2026-01-20</span></div>
+                      </div>
+                    </div>
+                  </details>
+                  <div style="display:flex;gap:4px;margin-top:4px">
+                    <button class="tbtn"><svg class="i s18"><use href="#i-refresh"/></svg>Check status</button>
+                    <button class="tbtn">Recapture baseline</button>
+                  </div>
+                </div>
+
+                <div class="sect">
+                  <h4>Field record <span class="mk" title="4">4</span></h4>
+                  <div class="defs">
+                    <div class="def"><span class="k">Species</span><span class="v">Rhizophora mucronata</span></div>
+                    <div class="def"><span class="k">Average height</span><span class="v">0.42 m</span></div>
+                    <div class="def"><span class="k">Coordinates</span><span class="v">−4.42913, 39.51264</span></div>
+                    <div class="def"><span class="k">GPS accuracy</span><span class="v">±3.2 m <span style="color:var(--primary)">· within plot</span></span></div>
+                    <div class="def"><span class="k">Device captured</span><span class="v">11 Mar 2026 · 09:42</span></div>
+                    <div class="def"><span class="k">Server receipt</span><span class="v">12 Mar 2026 · 06:05</span></div>
+                    <div class="def"><span class="k">Signed</span><span class="v" style="color:var(--primary)">Yes — monitor key</span></div>
+                    <div class="def"><span class="k">Sync</span><span class="v">Stored</span></div>
+                  </div>
+                  <div style="margin-top:14px">
+                    <div class="t-title-sm" style="margin-bottom:6px">Observations</div>
+                    <p class="prose" style="margin:0">Seedlings established along the inner creek bank. Roughly 40 lost to crab damage in the outer rows; replanting recommended next neap tide.</p>
+                  </div>
+                  <div style="margin-top:14px">
+                    <div class="t-title-sm" style="margin-bottom:6px">Attestation</div>
+                    <p class="quote" style="margin:0">I observed and recorded these counts at this location on the stated date.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="partcap">Part 2 · scrolled</div>
+        <div class="phone part">
+          <div class="screen">
+            <div class="appbar">
+              <button class="ib" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+              <div class="ttl"><div class="t">Activity report</div></div>
+              <button class="ib" aria-label="Rename activity"><svg class="i"><use href="#i-edit"/></svg></button>
+              <button class="ib" aria-label="More options"><svg class="i"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="scroll">
+              <div class="body" style="padding-top:6px">
+                <div class="sect" style="padding-top:8px">
+                  <h4>Evidence <span class="mk" title="5">5</span></h4>
+
+                  <div class="grouphd"><span class="gt">Monitoring record · attested</span><span class="gs">2 photos, 1 audio</span></div>
+                  <div class="egrid">
+                    <button class="ethumb sel"><span class="idx">1</span><svg class="i"><use href="#i-img"/></svg></button>
+                    <button class="ethumb"><span class="idx">2</span><svg class="i"><use href="#i-img"/></svg></button>
+                    <button class="ethumb"><span class="idx">3</span><svg class="i"><use href="#i-doc"/></svg></button>
+                    <div></div>
+                  </div>
+                  <div class="defs" style="margin-top:10px">
+                    <div class="def"><span class="k">Selected</span><span class="v">Photo 1 · image/jpeg · 1.8 MB</span></div>
+                    <div class="def"><span class="k">Captured</span><span class="v">11 Mar 2026 · 09:38</span></div>
+                    <div class="def"><span class="k">SHA-256</span><span class="v mono">e3b0c44298fc1c14…9b6c</span></div>
+                  </div>
+                  <button class="btn-out" style="margin-top:10px">Open full screen</button>
+
+                  <div class="grouphd" style="margin-top:20px"><span class="gt">Manager uploads · not attested or anchored</span><span class="gs">3 photos</span></div>
+                  <div class="egrid">
+                    <button class="ethumb"><span class="idx">1</span><svg class="i"><use href="#i-img"/></svg></button>
+                    <button class="ethumb"><span class="idx">2</span><svg class="i"><use href="#i-img"/></svg></button>
+                    <button class="ethumb"><span class="idx">3</span><svg class="i"><use href="#i-img"/></svg></button>
+                    <div></div>
+                  </div>
+                  <details class="disc" style="margin-top:10px">
+                    <summary><span class="dh">Upload provenance<span class="dsub">Stored hash, size and time for each upload</span></span>
+                      <svg class="i s18 chev"><use href="#i-down"/></svg></summary>
+                    <div class="inner">
+                      <div class="defs">
+                        <div class="def"><span class="k">Photo 1</span><span class="v mono">4f2b91…7d05 · 1.4 MB · 12 Mar</span></div>
+                        <div class="def"><span class="k">Photo 2</span><span class="v mono">a7c083…1ee2 · 2.1 MB · 12 Mar</span></div>
+                        <div class="def"><span class="k">Photo 3</span><span class="v mono">6d15ff…b3a9 · 0.9 MB · 12 Mar</span></div>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+
+                <div class="sect">
+                  <div class="proof">
+                    <div class="pt"><svg class="i s18"><use href="#i-link"/></svg>On-chain anchor <span class="mk" title="6">6</span></div>
+                    <div class="pv"><span class="pstat">Anchored</span></div>
+                    <div class="pf"><span>Ledger</span><b>IOTA testnet</b></div>
+                    <div class="pf"><span>Object</span><b class="mono">0x8c1f…a47e</b></div>
+                    <div class="hash">Content commitment<br>2f7d8a01c9b34e56…7f40a1d2</div>
+                    <button class="plink">View on IOTA<svg class="i s16"><use href="#i-ext"/></svg></button>
+                    <p class="fnote">The anchor proves this record existed at this hash. It is not an independent verification of the counts.</p>
+                  </div>
+                </div>
+
+                <div class="sect">
+                  <details class="disc">
+                    <summary><span class="dh">Technical details<span class="dsub">Identifiers, methodology, record provenance</span></span>
+                      <span class="dval">v3.2</span><span class="mk" title="7">7</span>
+                      <svg class="i s18 chev"><use href="#i-down"/></svg></summary>
+                    <div class="inner">
+                      <div class="defs">
+                        <div class="def"><span class="k">Activity ID</span><span class="v mono">8f2c1a44-0b7d-4e11-9c3a…</span></div>
+                        <div class="def"><span class="k">Project ID</span><span class="v mono">prj_5d0a7c19</span></div>
+                        <div class="def"><span class="k">Plot ID</span><span class="v mono">plt_gz_04</span></div>
+                        <div class="def"><span class="k">Activity type</span><span class="v">planting</span></div>
+                        <div class="def"><span class="k">Methodology</span><span class="v">VM0033 · v3.2</span></div>
+                        <div class="def"><span class="k">Client record</span><span class="v mono">dev-7c21-f9</span></div>
+                        <div class="def"><span class="k">Monitor ID</span><span class="v mono">m_88f2c1a4</span></div>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+
+                <p class="caption" style="margin-top:20px">Route <code>planting/detail/{activityId}</code> · system Back honoured ·
+                  full-screen photo overlay unchanged <span class="mk" title="8">8</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>The hero card is deleted</b><span>Today it spends a 52 dp tinted Forest tile, a title, “Plot PLT-GZ-04” and a status chip to restate what the app bar and one line of text already say. The report now opens on the activity’s own name at 20/28 bold, with plot + period and the screen’s single status pill on one line beneath. Rename is one 48 dp icon action in the bar, gated on <code>canManage</code> exactly as the <code>TextButton</code> is now.</span></div></li>
+        <li><span class="ni">2</span><div><b>Nine key-value rows collapse into three figures</b><span>“Seedlings planted: 1200”, “Alive count: 1043” and a derived rate sit side by side in tabular type, each with an explicit source line. The third is a computation, so it says <i>derived · alive ÷ planted</i> rather than dressing up as a measurement — that is the Honest State Rule doing work, not decoration.</span></div></li>
+        <li><span class="ni">3</span><div><b>NDVI keeps its weight and its disclaimers, loses its bulk</b><span>The seven <code>NdviReading</code> rows drop to five, provenance goes behind a disclosure, and both honesty paragraphs are kept verbatim — <code>ActivityNdviSection.kt</code> carries the load-bearing text on this screen and none of it is cut. Sandbox output would still read <i>SANDBOX · Synthetic, not live imagery</i>, in the same slot.</span></div></li>
+        <li><span class="ni">4</span><div><b>Monitoring record, location and attestation merge</b><span>Three cards → one <i>Field record</i> group, because a verifier reads them together. This also surfaces fields that <code>MonitoringRecordViewDto</code> already returns and the screen currently ignores: <code>signed</code>, <code>syncStatus</code>, <code>coordinateSource</code>, <code>plotContainment</code>, <code>lowAccuracy</code> and <code>coordinateFlagLabel</code>. In an MRV report, a ±3 m fix inside the plot boundary is the point of the page.</span></div></li>
+        <li><span class="ni">5</span><div><b>Two photo sections and a detached “Selected photo” card become one</b><span><code>FilterChip</code>s labelled “Photo 1 / Evidence 1 · Photo” are replaced by the thumbnails themselves — tap to select, which is what the chips were standing in for. The two evidence classes stay separated by an explicit group heading, because <i>manager upload, not attested</i> and <i>monitoring evidence, attested</i> must never look interchangeable; the heading carries that, not a coloured panel.</span></div></li>
+        <li><span class="ni">6</span><div><b>The anchor is the only navy surface</b><span><code>DESIGN.md</code> reserves navy for high-trust proof, so it is spent once. The existing <code>NavyLedgerCard</code> treatment, status colours and <code>chainNetworkLabel()</code> values are kept; <code>contentCommitment</code> is added since the DTO supplies it. The closing line states what an anchor proves, which is the claim most likely to be over-read.</span></div></li>
+        <li><span class="ni">7</span><div><b>Identifiers go behind one disclosure</b><span>Activity, project and plot IDs leave the top of the report, and “Methodology version” — duplicated in two sections today — appears once, in the collapsed row so it doubles as a methodology readout. Everything stays one tap away and copyable.</span></div></li>
+        <li><span class="ni">8</span><div><b>Net effect</b><span>Ten equal cards → six groups with real hierarchy. Same sections, same <code>ActivityDetailDto</code>, same photo selection and full-screen overlay behaviour, and roughly 40 % less vertical scroll before the anchor.</span></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ── SCREEN 2 STATES ─────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Screen 2 · states that matter</h2>
+  <p class="lede">The redesign earns its keep in how it degrades. Each of these is an existing branch in
+     <code>ActivityDetailContent</code> or <code>ActivityNdviSection</code>; the rule is that an absent or pending
+     value never borrows the styling of a present one.</p>
+  <div class="stage states">
+    <div>
+      <div class="framecap"><h3>No monitoring record</h3><p><code>dto.record == null</code></p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><button class="ib"><svg class="i"><use href="#i-back"/></svg></button><div class="ttl"><div class="t">Activity report</div></div></div>
+        <div class="body" style="padding-top:16px">
+          <div class="ledger">
+            <div><div class="k">Planted</div><div class="v">1,200</div><div class="src">baseline</div></div>
+            <div><div class="k">Alive</div><div class="v none">None</div><div class="src">awaiting sync</div></div>
+            <div><div class="k">Survival</div><div class="v none">—</div><div class="src">not computable</div></div>
+          </div>
+          <div class="sect"><h4>Field record</h4>
+            <div class="defs">
+              <div class="def"><span class="k">Status</span><span class="v mut">No records synchronised yet</span></div>
+              <div class="def"><span class="k">Expected from</span><span class="v mut">monitor device, once online</span></div>
+            </div>
+            <p class="caption" style="margin-top:10px">Survival stays uncomputed rather than showing 0 %. A zero would read as a failed planting.</p>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>NDVI pending / cloud-limited</h3><p><code>waiting</code>, <code>queued</code>, <code>running</code>, <code>cloudy</code>, <code>no_observation</code></p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><div class="ttl" style="padding-left:16px"><div class="t">Satellite baseline</div></div></div>
+        <div class="body" style="padding-top:14px">
+          <div class="defs">
+            <div class="def"><span class="k">Status</span><span class="v" style="color:var(--tertiary)"><span class="spin" style="color:var(--tertiary);margin-right:6px;vertical-align:-1px"></span>Waiting for imagery slot</span></div>
+            <div class="def"><span class="k">Search window</span><span class="v">2025-12-21 → 2026-01-20</span></div>
+            <div class="def"><span class="k">Mean NDVI</span><span class="v mut">Not measured</span></div>
+            <div class="def"><span class="k">Cloud cover</span><span class="v mut">Not measured</span></div>
+          </div>
+          <p class="caption" style="margin-top:10px">Waiting for this project’s imagery slot. The shared limit is six refreshes per hour.</p>
+          <div class="sheet" style="margin-top:14px; padding:14px">
+            <div class="t-title-md">Cloud-limited observation</div>
+            <p class="prose" style="margin:5px 0 0">No usable observation was returned. Imagery may be cloud-limited or unavailable; this is not an NDVI value of zero.</p>
+          </div>
+          <div class="sheet" style="margin-top:10px; padding:14px">
+            <div class="t-title-md">Sandbox output, not satellite imagery</div>
+            <p class="prose" style="margin:5px 0 0">SANDBOX · Synthetic. Adapter mode comes from the server; the client never renders an integration mode it did not receive.</p>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Anchor pending, weak coordinates</h3><p><code>provenance.status</code> · <code>record.lowAccuracy</code></p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><div class="ttl" style="padding-left:16px"><div class="t">Proof status</div></div></div>
+        <div class="body" style="padding-top:14px">
+          <div class="proof">
+            <div class="pt"><svg class="i s18"><use href="#i-link"/></svg>On-chain anchor</div>
+            <div class="pv"><span class="pstat pending">Pending</span></div>
+            <div class="pf"><span>Ledger</span><b>IOTA testnet</b></div>
+            <div class="pf"><span>Object</span><b class="mono" style="color:#8fb2cb">Not yet issued</b></div>
+            <p class="fnote">The anchor transaction will confirm on IOTA testnet within a few seconds. No explorer link is offered until one exists.</p>
+          </div>
+          <div class="sect"><h4>Field record · location</h4>
+            <div class="defs">
+              <div class="def"><span class="k">Coordinates</span><span class="v">−4.42913, 39.51264</span></div>
+              <div class="def"><span class="k">GPS accuracy</span><span class="v">±28.6 m <span style="color:var(--tertiary)">· low accuracy</span></span></div>
+              <div class="def"><span class="k">Plot containment</span><span class="v" style="color:var(--error)">24.1 m outside boundary</span></div>
+              <div class="def"><span class="k">Source</span><span class="v mut">network</span></div>
+            </div>
+            <p class="caption" style="margin-top:10px">Flag values come from <code>coordinateFlagLabel</code> and <code>distanceOutsideMeters</code> — server-supplied, never inferred locally.</p>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── SCREEN 3 : CREATE ───────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Screen 3 · New planting activity</h2>
+  <div class="stage">
+    <div class="parts">
+      <div class="framecap">
+        <div class="n">Form</div>
+        <h3>New planting activity</h3>
+        <p>Replaces <code>ui/planting/PlantingActivityScreen.kt</code>. Same fields, same <code>CreateActivityRequestDto</code>.</p>
+      </div>
+
+      <div>
+        <div class="partcap">Part 1 · required</div>
+        <div class="phone part">
+          <div class="screen">
+            <div class="sysbar"><span>09:41</span><span class="r"><svg class="i s16"><use href="#i-signal"/></svg><svg class="i s16"><use href="#i-batt"/></svg></span></div>
+            <div class="appbar">
+              <button class="ib" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+              <div class="ttl"><div class="t">New planting activity</div></div>
+            </div>
+            <div class="ctxline"><span><b>Gazi Bay Mangrove Restoration</b> · planting</span><span class="mk" title="1">1</span></div>
+            <div class="scroll">
+              <div class="body">
+                <div class="field">
+                  <label>Plot<span class="req">*</span> <span class="mk" title="2">2</span></label>
+                  <div class="inp"><svg class="i s20" style="color:var(--on-surface-variant);flex:none"><use href="#i-pin"/></svg>
+                    <select><option>PLT-GZ-07 · active · 12.4 ha</option></select>
+                    <svg class="i s20 chev"><use href="#i-down"/></svg></div>
+                  <p class="hint">3 active plots in this project</p>
+                </div>
+
+                <div class="field">
+                  <label>Activity name <span style="font-weight:400;color:var(--on-surface-variant)">(optional)</span></label>
+                  <div class="inp"><input value="Q1 cohort — inner creek"></div>
+                  <p class="hint">Up to 120 characters · 23 used. Blank uses “Planting”.</p>
+                </div>
+
+                <div class="field">
+                  <label>Species<span class="req">*</span> <span class="mk" title="3">3</span></label>
+                  <div class="inp"><svg class="i s20" style="color:var(--on-surface-variant);flex:none"><use href="#i-leaf"/></svg>
+                    <select><option>Rhizophora mucronata</option></select>
+                    <svg class="i s20 chev"><use href="#i-down"/></svg></div>
+                  <div class="inlmeta"><span>Red Mangrove</span><span class="dot">·</span><span>Rhizophoraceae</span>
+                    <span class="dot">·</span><span>70–85% typical survival</span></div>
+                </div>
+
+                <div class="field">
+                  <label>Seedlings planted<span class="req">*</span> <span class="mk" title="4">4</span></label>
+                  <div class="stepper">
+                    <button class="sbtn" aria-label="Decrease by 10"><svg class="i s20"><use href="#i-remove"/></svg></button>
+                    <div class="inp"><input class="val num" value="1,250"><span class="unit">seedlings</span></div>
+                    <button class="sbtn" aria-label="Increase by 10"><svg class="i s20"><use href="#i-add"/></svg></button>
+                  </div>
+                  <div class="presets">
+                    <button class="pchip" aria-pressed="false">100</button>
+                    <button class="pchip" aria-pressed="false">250</button>
+                    <button class="pchip" aria-pressed="true">500</button>
+                    <button class="pchip" aria-pressed="false">1,000</button>
+                  </div>
+                  <p class="hint">This is the planted baseline — the denominator for survival rate.<br>
+                    <b>Expected survival 875–1,062</b> at 70–85% typical. Estimate from the species table, not a measurement.</p>
+                </div>
+
+                <div class="field">
+                  <label>Methodology<span class="req">*</span></label>
+                  <div class="inp"><svg class="i s20" style="color:var(--on-surface-variant);flex:none"><use href="#i-doc"/></svg>
+                    <select><option>VM0033 · v3.2</option></select>
+                    <svg class="i s20 chev"><use href="#i-down"/></svg></div>
+                </div>
+
+                <div class="field">
+                  <label>Reporting period <span style="font-weight:400;color:var(--on-surface-variant)">(optional)</span> <span class="mk" title="5">5</span></label>
+                  <div class="dates">
+                    <div class="inp"><span class="dk">Start</span><span class="dv">2026-01-05</span></div>
+                    <div class="inp"><span class="dk">End</span><span class="dv">2026-03-31</span></div>
+                  </div>
+                  <p class="hint">Monitoring period typically 90 days</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="partcap">Part 2 · scrolled</div>
+        <div class="phone part">
+          <div class="screen">
+            <div class="appbar">
+              <button class="ib" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+              <div class="ttl"><div class="t">New planting activity</div></div>
+            </div>
+            <div class="scroll">
+              <div class="body" style="padding-top:20px">
+                <div class="field">
+                  <label>Activity photos <span class="mk" title="6">6</span></label>
+                  <button class="addphoto"><svg class="i s20" style="flex:none"><use href="#i-cam"/></svg>
+                    <span class="ap"><span class="at">Add photos</span>
+                      <span class="as">Camera, or choose from gallery · 3 of 10 · JPEG, PNG or GIF, 5 MB each</span></span>
+                    <svg class="i s20 chev" style="flex:none"><use href="#i-add"/></svg></button>
+                  <div style="margin-top:12px">
+                    <div class="prow"><span class="pth"><svg class="i s18"><use href="#i-img"/></svg></span>
+                      <span class="pm"><span class="a">bahari_1739442118.jpg</span><span class="b">1.4 MB</span></span>
+                      <span class="pstate done"><svg class="i s16"><use href="#i-check"/></svg>Stored</span></div>
+                    <div class="prow"><span class="pth"><svg class="i s18"><use href="#i-img"/></svg></span>
+                      <span class="pm"><span class="a">IMG_2261.PNG</span><span class="b">2.1 MB</span></span>
+                      <span class="pstate up"><span class="spin"></span>Uploading</span></div>
+                    <div class="prow"><span class="pth"><svg class="i s18"><use href="#i-img"/></svg></span>
+                      <span class="pm"><span class="a">tide_line.jpg</span><span class="b">6.2 MB · exceeds the 5 MB limit</span></span>
+                      <span class="pstate fail"><svg class="i s16"><use href="#i-alert"/></svg>Failed</span>
+                      <button class="tbtn" style="padding:8px">Retry</button></div>
+                  </div>
+                  <p class="hint">Keep this screen open until uploads finish.</p>
+                </div>
+
+                <details class="disc">
+                  <summary><span class="dh">Conditions and team<span class="dsub">Optional · weather, tide, soil, notes, team</span></span>
+                    <span class="dval">3 added</span><span class="mk" title="7">7</span>
+                    <svg class="i s18 chev"><use href="#i-down"/></svg></summary>
+                  <div class="inner" style="display:grid; gap:14px; padding-top:6px">
+                    <div class="field" style="margin:0"><label style="font-size:12px">Weather</label>
+                      <div class="inp" style="min-height:48px"><input value="Sunny, 29°C, light breeze"></div></div>
+                    <div class="field" style="margin:0"><label style="font-size:12px">Tide conditions</label>
+                      <div class="inp" style="min-height:48px"><input placeholder="e.g. Low tide, calm water"></div></div>
+                    <div class="field" style="margin:0"><label style="font-size:12px">Soil / substrate</label>
+                      <div class="inp" style="min-height:48px"><input placeholder="e.g. Soft mud, well-drained"></div></div>
+                    <div class="field" style="margin:0"><label style="font-size:12px">Team lead</label>
+                      <div class="inp" style="min-height:48px"><input value="Halima Mwajuma"></div></div>
+                    <div class="field" style="margin:0"><label style="font-size:12px">Team size</label>
+                      <div class="inp" style="min-height:48px"><input value="14" inputmode="numeric"></div></div>
+                    <div class="field" style="margin:0"><label style="font-size:12px">Volunteers / community</label>
+                      <div class="inp" style="min-height:48px"><input placeholder="Names or groups involved"></div></div>
+                    <div class="field" style="margin:0"><label style="font-size:12px">Additional notes</label>
+                      <div class="inp" style="min-height:76px; align-items:flex-start; padding-top:13px"><input placeholder="Any other relevant observations"></div></div>
+                  </div>
+                </details>
+
+                <p class="caption" style="margin:16px 0 0; display:flex; gap:8px; align-items:flex-start">
+                  <svg class="i s16" style="flex:none;margin-top:1px"><use href="#i-sat" /></svg>
+                  <span>Planting NDVI is not shown while the form is empty. It appears in the result panel below, where it is a real status.</span>
+                  <span class="mk" title="9">9</span>
+                </p>
+
+                <div class="stickybar">
+                  <p class="hint" style="margin:0 0 12px">Photos are stored on the activity. Saving does not attest or anchor them.</p>
+                  <button class="btn-filled"><svg class="i s20"><use href="#i-check"/></svg>Create planting activity <span class="mk" title="8">8</span></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>The chain notice is gone</b><span>A tinted <code>primaryContainer</code> panel with two paragraphs currently sits above the first field, before anything has been entered. Its substance survives as one line of caption under the submit button — where it is a consequence of the action, not a warning label on a blank form. The <code>ContextHeader</code> that repeated the app-bar title becomes this single context line.</span></div></li>
+        <li><span class="ni">2</span><div><b>Fields in decision order, with no cards between them</b><span>Plot, name, species, count, methodology, period, photos, optional detail. Seven <code>BahariCard</code>s and a bare dropdown become one flat scroll with labelled groups — <code>DESIGN.md</code>’s “dense where operators scan, spacious where they decide”.</span></div></li>
+        <li><span class="ni">3</span><div><b>The fake read-only field disappears</b><span>“Activity type: Planting · mangrove” is an <code>OutlinedTextField</code> with <code>readOnly = true</code> that can never change — an input that cannot be used. It is now text in the header, which is what it actually is.</span></div></li>
+        <li><span class="ni">4</span><div><b>Species metadata stops being a nested card</b><span>A <code>primaryContainer</code> card inside the Core Information card, with Growth Rate and Survival Rate columns, becomes one line of quiet metadata under the field. Family and growth rate are dropped from the form because nothing downstream consumes them — <code>measurements</code> stores <code>species</code> only.</span></div></li>
+        <li><span class="ni">5</span><div><b>One number, one mechanism</b><span>The stepper, the four presets and the expected-survival line stay — they are genuinely useful — but the value moves <i>into</i> the field at 24 dp tabular with the unit inside the layout, and the <code>secondaryContainer</code> box becomes a caption labelled <b>estimate</b>. The range uses the same integer arithmetic as <code>PlantingActivityScreen</code>, so 1,250 at 70–85% reads 875–1,062. Presets keep 48 dp targets. <code>setSeedlingsPlanted</code> still steps by 10.</span></div></li>
+        <li><span class="ni">6</span><div><b>Two capture buttons → one action, and four upload states → one</b><span>Side-by-side <i>Camera</i> / <i>Gallery / files</i> outlined buttons collapse into one <i>Add photos</i> control that opens the existing source menu as a bottom sheet. The <code>StatusChip("N stored")</code>, the per-row <code>uploadStatus</code> string and the <code>"x of y stored"</code> summary line all reported the same fact; now each file row carries one token — Uploading, Stored, or Failed with Retry — and the limit is stated once.</span></div></li>
+        <li><span class="ni">7</span><div><b>Two expandable cards merge into one</b><span><i>Planting conditions</i> and <i>Team information</i> are both optional and both feed the same <code>measurements</code> map, so they are one disclosure. The collapsed row shows how many were filled, which removes the need to open it just to know whether anything was recorded.</span></div></li>
+        <li><span class="ni">8</span><div><b>Submit is reachable, and its gate is legible</b><span>The button is sticky instead of the last row of a long scroll, and the four required conditions stay identical (<code>plotId</code>, <code>species</code>, <code>methodologyVersion</code>, <code>seedlingsPlanted</code>, title ≤ 120 code points). When they are unmet the disabled state names what is missing rather than sitting inert. <code>creating</code> → “Creating activity…”, <code>anchoring</code> → “Anchoring on IOTA…”.</span></div></li>
+        <li><span class="ni">9</span><div><b>NDVI moves after creation</b><span><code>ActivityNdviSection</code> currently renders above the form with the text “Captured automatically after saving” while <code>createdActivityId == null</code> — a status card for a thing that does not exist yet. It belongs in the result panel, shown below.</span></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ── SCREEN 3 STATES ─────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Screen 3 · validation and result</h2>
+  <div class="stage states">
+    <div>
+      <div class="framecap"><h3>Incomplete</h3><p>Button disabled, with the reason stated inline</p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><button class="ib"><svg class="i"><use href="#i-back"/></svg></button><div class="ttl"><div class="t">New planting activity</div></div></div>
+        <div class="body" style="padding-top:10px">
+          <div class="field"><label>Species<span class="req">*</span></label>
+            <div class="inp bad"><svg class="i s20"><use href="#i-leaf"/></svg><select><option>Select species</option></select></div>
+            <p class="hint err">Choose the species planted. It sets the expected survival range.</p></div>
+          <div class="field"><label>Seedlings planted<span class="req">*</span></label>
+            <div class="stepper"><button class="sbtn"><svg class="i s20"><use href="#i-remove"/></svg></button>
+              <div class="inp bad"><input class="val" placeholder="0"><span class="unit">seedlings</span></div>
+              <button class="sbtn"><svg class="i s20"><use href="#i-add"/></svg></button></div></div>
+          <div class="field"><label>Activity name (optional)</label>
+            <div class="inp"><input value="Kipondya nursery cohort — replanting after cyclone damage"></div>
+            <p class="hint err">57 of 120 characters used</p></div>
+          <div class="stickybar">
+            <p class="need">Add species and seedlings planted to continue</p>
+            <button class="btn-filled" disabled><svg class="i s20"><use href="#i-check"/></svg>Create planting activity</button>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Submitted · anchoring</h3><p><code>createdActivityId != null</code>, pending anchor</p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><button class="ib"><svg class="i"><use href="#i-back"/></svg></button><div class="ttl"><div class="t">New planting activity</div></div></div>
+        <div class="body" style="padding-top:10px">
+          <div class="sheet" style="padding:16px">
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              <span class="pill ok">Created</span>
+              <span class="t-title-md">PLT-GZ-07 · 1,250 seedlings</span>
+            </div>
+            <p class="prose" style="margin:12px 0 0">Activity saved. <b>875–1,062</b> expected to survive at 70–85% typical — an estimate, not a measurement.</p>
+          </div>
+          <div class="proof" style="margin-top:12px;padding:14px">
+            <div class="pt"><svg class="i s18"><use href="#i-link"/></svg>On-chain anchor</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:16px;font-weight:700;color:#fff">
+              <span class="pstat pending" style="font-size:16px"><span class="spin" style="border-color:currentColor;border-top-color:transparent"></span>Anchor pending</span></div>
+            <p class="fnote" style="margin-top:10px">The anchor transaction will confirm on IOTA testnet within a few seconds. No explorer link is offered until one exists.</p>
+          </div>
+          <div class="sect" style="padding-top:16px"><h4>Satellite baseline</h4>
+            <div class="defs"><div class="def"><span class="k">Status</span><span class="v" style="color:var(--tertiary)">Capture queued</span></div>
+              <div class="def"><span class="k">Window</span><span class="v">2025-12-21 → 2026-01-20</span></div></div>
+            <p class="caption" style="margin-top:8px">Captured automatically after saving, from the plot boundary or its buffered location.</p></div>
+          <button class="btn-out" style="margin-top:16px" disabled><span class="spin"></span>Uploading 2 of 3 photos</button>
+          <button class="btn-filled" style="margin-top:10px">View activity report</button>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Leave guard</h3><p>Existing dialog, same vocabulary</p></div>
+      <div class="phone mini"><div class="screen" style="min-height:600px">
+        <div class="appbar"><button class="ib"><svg class="i"><use href="#i-back"/></svg></button><div class="ttl"><div class="t">New planting activity</div></div></div>
+        <div class="body" style="padding-top:10px">
+          <div class="field"><label>Plot<span class="req">*</span></label><div class="inp"><input value="PLT-GZ-07 · active"></div></div>
+          <div style="position:absolute; inset:0; background:var(--scrim); display:grid; place-items:center; padding:20px">
+            <div style="background:var(--surface);border-radius:16px;padding:20px;max-width:300px">
+              <div class="t-headline-sm">Photos not uploaded</div>
+              <p class="prose" style="margin:10px 0 18px">Leaving will discard selected photos that have not uploaded. Photos already stored on the activity will remain.</p>
+              <div style="display:flex;gap:6px;justify-content:flex-end">
+                <button class="tbtn">Stay</button>
+                <button class="tbtn" style="color:var(--error)">Leave without photos</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── CHANGES ─────────────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Change log</h2>
+  <table>
+    <thead><tr><th style="width:24%">Surface</th><th style="width:38%">Today</th><th>Redesign</th></tr></thead>
+    <tbody>
+      <tr><td><b>List row</b><br><code>ActivityCard</code></td>
+        <td class="was">Icon tile + plot ID + status chip + title + period + methodology + raw UUID + chevron; each row its own bordered card, with an emerald border when <code>open</code></td>
+        <td class="now">Three lines in one sheet: <b>plot ID</b> + status dot, title, period · methodology. No tile, no chevron, no UUID, no highlight border</td></tr>
+      <tr><td><b>List create action</b></td>
+        <td class="was">Full-width green button as the last item inside the scrolling <code>LazyColumn</code></td>
+        <td class="now">56 dp FAB, always reachable; pager becomes “Load 6 more” with a visible count</td></tr>
+      <tr><td><b>Detail header</b></td>
+        <td class="was">52 dp tinted tile, title, “Plot X”, status chip — inside a card that repeats the app bar</td>
+        <td class="now">Activity name at 20/28, plot + period line, one status pill; rename as a bar icon action</td></tr>
+      <tr><td><b>Detail sections</b></td>
+        <td class="was">10 equal <code>BahariCard</code>s, each icon + title, plus a <code>NavyLedgerCard</code></td>
+        <td class="now">6 groups with hierarchy: outcome figures, satellite baseline, field record, evidence, proof, technical</td></tr>
+      <tr><td><b>Photo selection</b></td>
+        <td class="was"><code>FilterChip</code>s “Photo 1 / Evidence 1 · Photo”, then a separate “Selected photo” card</td>
+        <td class="now">Thumbnail grid is the selector; one selected-photo block; two attestation groups keep their headings</td></tr>
+      <tr><td><b>Identifiers</b></td>
+        <td class="was">Activity ID, Project ID, Plot ID as full rows; “Methodology version” twice</td>
+        <td class="now">One collapsed <i>Technical details</i> disclosure, methodology shown in its collapsed row</td></tr>
+      <tr><td><b>Trust signals</b></td>
+        <td class="was"><code>signed</code>, <code>lowAccuracy</code>, <code>coordinateSource</code>, <code>plotContainment</code>, <code>syncStatus</code>, <code>contentCommitment</code> returned by the API but never rendered</td>
+        <td class="now">Present in <i>Field record</i> and the navy proof panel</td></tr>
+      <tr><td><b>Form notice</b></td>
+        <td class="was">Two-paragraph <code>primaryContainer</code> panel above the first field; NDVI section above the form</td>
+        <td class="now">One caption under submit; NDVI appears only once an activity exists</td></tr>
+      <tr><td><b>Form structure</b></td>
+        <td class="was">7 cards + 2 bare dropdowns + a read-only “Planting · mangrove” field + nested metadata card + 2 expandable cards</td>
+        <td class="now">Flat labelled groups + 1 disclosure holding all optional fields; fake field removed; metadata inline</td></tr>
+      <tr><td><b>Photo capture</b></td>
+        <td class="was">Camera + Gallery buttons, per-row status string, “N stored” chip, and an “x of y stored” line</td>
+        <td class="now">One <i>Add photos</i> → bottom sheet; one state token per file; limits stated once</td></tr>
+      <tr><td><b>Submit</b></td>
+        <td class="was">In-scroll button that silently disables</td>
+        <td class="now">Sticky bar; disabled state names the missing fields; loading/anchoring labels unchanged</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ── FINDINGS ────────────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Findings to resolve before build</h2>
+  <div class="findings">
+    <div class="find hi"><h5>The list cannot be sorted by date</h5><p><code>ProjectActivityDto</code> returns only id, projectId, plotId, activityType, status, title, periodStart, periodEnd, methodologyVersion — no <code>createdAt</code>. Any “newest first” ordering has to come from the API; period start is a reporting window, not a capture date. Adding it is a one-field change to the activities endpoint.</p></div>
+    <div class="find hi"><h5>“Due” currently reads as an error</h5><p>The card mapping renders <code>due</code> in <code>ChipTone.ERROR</code>. A planting activity reaching a monitoring due date is not a failure. Worth a distinct amber-and-clock treatment; shown as-is here to avoid changing meaning without a decision.</p></div>
+    <div class="find"><h5>Container radius drift</h5><p><code>DESIGN.md</code> specifies 12 px cards; <code>BahariCard</code> and <code>LedgerCard</code> use <code>shapes.medium</code> = 16 dp, and controls use <code>shapes.small</code> = 12 dp rather than the documented 8 px. This wireframe uses 12 dp containers / 8 dp controls / 16 dp proof panel — all three already exist in <code>Theme.kt</code>.</p></div>
+    <div class="find"><h5>Colour tokens disagree between docs and code</h5><p><code>DESIGN.md</code> declares primary <code>#079b76</code>; <code>Theme.kt LightColors</code> sets it to <code>#047857</code>, with <code>#079b76</code> living as <code>inversePrimary</code>. Frames here follow the code so the Android build is reproducible, and the dark scheme is rendered from <code>DarkColors</code> rather than inverted.</p></div>
+    <div class="find"><h5>Copy is hardcoded English</h5><p>All three planting screens inline their strings, while <code>strings.xml</code> + <code>values-sw/</code> and PRODUCT.md commit to Swahili-ready content. Swahili labels run materially longer — “Create planting activity”, the pager row and the field labels are the tightest fits, so re-check them against <code>values-sw</code>.</p></div>
+    <div class="find"><h5>Font scale is untested</h5><p>PRODUCT.md requires system font scaling. The three-line list row is the layout most likely to clip at 1.3×, and the detail figures wrap to one column. Verify on device or emulator — there is no emulator in this workspace, so nothing here has been rendered by Compose.</p></div>
+    <div class="find"><h5>Survival is a client-side derivation</h5><p><code>aliveCount / plantedCount</code> is computable from <code>ActivityDetailDto</code>, and the wireframe labels it <i>derived</i>. If the backend or a methodology rule publishes an official rate, prefer that and relabel the source line; do not let two numbers with different rounding appear on one screen.</p></div>
+    <div class="find"><h5>Only one planting screen is tested</h5><p><code>ActivityCsvTest</code> covers <code>matchesQuery</code> and CSV export; there are no Compose UI tests for these screens. Search, paging and the photo-selection reducer are the pieces worth pinning before a rewrite — <code>matchesQuery</code> behaviour must survive, since the redesign keeps the field.</p></div>
+  </div>
+</section>
+
+<!-- ── TOKENS ──────────────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Tokens in play</h2>
+  <div class="tokens">
+    <div class="tok"><div class="sw" style="background:#047857"></div><div class="nm">Primary</div><div class="hx">#047857 · dark #6EE7B7</div><div class="rl">Verified state, single primary action, current selection. Not decoration.</div></div>
+    <div class="tok"><div class="sw" style="background:#d1fae5"></div><div class="nm">Primary container</div><div class="hx">#D1FAE5 / #065F46</div><div class="rl">Now reserved for genuinely positive state fills only. Was used for notices.</div></div>
+    <div class="tok"><div class="sw" style="background:#b45309"></div><div class="nm">Tertiary</div><div class="hx">#B45309 · dark #FCD34D</div><div class="rl">Pending, open, uploading, awaiting, sandbox — never “bad”, which is error’s job.</div></div>
+    <div class="tok"><div class="sw" style="background:#dc2626"></div><div class="nm">Error</div><div class="hx">#DC2626 · dark #FCA5A5</div><div class="rl">Failed, due, rejected, outside boundary. Text plus word, never colour alone.</div></div>
+    <div class="tok"><div class="sw" style="background:#12263b"></div><div class="nm">Ledger navy</div><div class="hx">#12263B · line #2A4356</div><div class="rl">One panel per report: the anchor. Secondary text is tinted from the hue, not gray.</div></div>
+    <div class="tok"><div class="sw" style="background:#f2f6f3;border-color:#cbd8d0"></div><div class="nm">Background / surface</div><div class="hx">#F2F6F3 · #FFFFFF</div><div class="rl">Canvas carries chrome; content sits in one bordered sheet, not many cards.</div></div>
+    <div class="tok"><div class="sw" style="background:#4a5a52"></div><div class="nm">On surface variant</div><div class="hx">#4A5A52 · dark #A8B8AF</div><div class="rl">Secondary text at ≥6:1 on both surfaces. Replaces the old <code>#607080</code> muted.</div></div>
+    <div class="tok"><div class="sw" style="background:#e2eae5"></div><div class="nm">Outline variant</div><div class="hx">#E2EAE5 · dark #2E3A34</div><div class="rl">Hairlines: row separators, container strokes. Flat at rest, no shadows on content.</div></div>
+  </div>
+  <p class="lede" style="margin-top:22px">Type stays on the existing Material roles from <code>Type.kt</code> — headlineMedium 20/28 700 for report titles, titleMedium 14/20 600 for row and group
+     labels, bodyMedium 14/20 for values, bodySmall 12/16 and labelSmall 11/16 for metadata, nothing functional below 11 sp. Inter with system fallbacks, one family, and
+     <code>font-variant-numeric: tabular-nums</code> on every measurement so figures align down a column. Spacing keeps the 4 / 8 / 16 / 24 / 32 rhythm; touch targets stay at 48 dp with ≥ 8 dp between.</p>
+</section>
+
+<footer>
+  <b>Sources read for this wireframe:</b>
+  <code>android/app/src/main/java/ke/co/baharilink/baharimrv/ui/planting/{PlantingListScreen,PlantingDetailScreen,PlantingActivityScreen,ActivityNdviSection,ActivityCsv}.kt</code> ·
+  <code>ui/components/{Common,BahariComponents}.kt</code> · <code>ui/theme/{Theme,Type}.kt</code> ·
+  <code>data/remote/Api.kt</code> (<code>ProjectActivityDto</code>, <code>ActivityDetailDto</code>, <code>MonitoringRecordViewDto</code>, <code>ProvViewDto</code>, <code>ActivityNdviDto</code>, <code>CreateActivityRequestDto</code>) ·
+  <code>ui/AppRoot.kt</code> · <code>DESIGN.md</code> · <code>PRODUCT.md</code><br>
+  <b>Status:</b> design artifact only — no application code was modified. Every field shown exists in the DTOs named above; the additions are <code>signed</code>, <code>syncStatus</code>,
+  <code>coordinateSource</code>, <code>plotContainment</code>, <code>distanceOutsideMeters</code>, <code>coordinateFlagLabel</code> and <code>contentCommitment</code> (already returned, previously unrendered)
+  plus one client-side derivation (survival %). The one genuine data gap is <code>ProjectActivityDto.createdAt</code>. Rendered in a browser at 360 dp logical width — not by Jetpack Compose.
+</footer>
+
+</div>
+
+<script>
+const annot = document.getElementById('tAnnot'), theme = document.getElementById('tTheme');
+annot.addEventListener('click', () => {
+  const on = annot.getAttribute('aria-pressed') === 'true';
+  annot.setAttribute('aria-pressed', String(!on));
+  document.body.classList.toggle('annot', !on);
+});
+theme.addEventListener('click', () => {
+  const on = theme.getAttribute('aria-pressed') === 'true';
+  theme.setAttribute('aria-pressed', String(!on));
+  theme.textContent = on ? 'Dark scheme' : 'Light scheme';
+  document.querySelectorAll('.screen').forEach(s => s.setAttribute('data-scheme', on ? 'light' : 'dark'));
+});
+</script>
+</body>
+</html>

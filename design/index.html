@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BahariMRV — app-wide wireframe system</title>
+<link rel="stylesheet" href="system.css">
+<style>
+  /* page-local extras — shared primitives stay in system.css */
+  .role{display:inline-block; font:600 11px/16px var(--font); letter-spacing:.06em; text-transform:uppercase;
+        padding:2px 7px; border-radius:5px; background:#16241e; color:#8fb8a3}
+  .role.m{background:#042a1f; color:#6ee7b7}
+  .role.mo{background:#0e2a3a; color:#93c5fd}
+  .role.v{background:#2a1f0e; color:#fcd34d}
+  .role.b{background:#1f0e2a; color:#c4b5fd}
+  .herofig{padding:18px 16px 16px; border-bottom:1px solid var(--outline-variant)}
+  .herofig .k{font-size:11px; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--on-surface-variant)}
+  .herofig .v{font-size:32px; line-height:40px; font-weight:700; letter-spacing:-.8px; margin-top:6px;
+              font-variant-numeric:tabular-nums; display:flex; align-items:baseline; gap:7px}
+  .herofig .v small{font-size:14px; line-height:20px; font-weight:600; letter-spacing:0; color:var(--on-surface-variant)}
+  .herofig .s{font-size:12px; line-height:16px; color:var(--on-surface-variant); margin-top:8px}
+  .ledger{display:grid; grid-template-columns:repeat(3,1fr); gap:0}
+  .ledger > div{padding:14px 16px; border-right:1px solid var(--outline-variant)}
+  .ledger > div:last-child{border-right:0}
+  .ledger .k{font:600 11px/14px var(--font); letter-spacing:.06em; text-transform:uppercase; color:var(--on-surface-variant)}
+  .ledger .v{font:700 22px/28px var(--font); font-variant-numeric:tabular-nums; margin-top:4px; letter-spacing:-.3px}
+  .ledger .v small{font-size:12px; font-weight:600; color:var(--on-surface-variant)}
+  .ledger .src{font:500 11px/14px var(--font); color:var(--on-surface-variant); margin-top:2px}
+</style>
+</head>
+<body class="annot">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4.5M11 5.5 4.5 12l6.5 6.5"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5.5 15.5 12 9 18.5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6.5 9.5 12 15l5.5-5.5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M6.5 14.5 12 9l5.5 5.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.6"/><path d="M20.2 20.2 16 16"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-remove" viewBox="0 0 24 24"><path d="M5.5 12h13"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v10M8 10.5l4 4 4-4M4.5 19.5h15"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 19.5v-10M8 13.5l4-4 4 4M4.5 4.5h15"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.5 19.5h3.2L18.4 8.8a1.8 1.8 0 0 0-2.5-2.5L5.2 17v2.5z"/><path d="M14.6 7.6l2.5 2.5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.8 7h14.4M9.5 7V4.6h5V7M6.6 7l.9 12.5h9l.9-12.5"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8.5h3.1l1.5-2.2h6.8l1.5 2.2H20v10H4z"/><circle cx="12" cy="13.2" r="3.2"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="13" rx="2"/><path d="M4.6 16.4l4.2-3.8 3.2 2.7 3-2.4 4.4 3.9"/><circle cx="9.2" cy="9.8" r="1.3"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.8 12.5h5.4M9.8 16h5.4"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8.5 7h11M8.5 12h11M8.5 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 20.5s6.6-5.7 6.6-10.4A6.6 6.6 0 0 0 5.4 10c0 4.7 6.6 10.5 6.6 10.5z"/><circle cx="12" cy="9.8" r="2.4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M13.6 10.4l2.9-2.9a3.4 3.4 0 1 0-4.8-4.8l-1 1"/><path d="M10.4 13.6l-2.9 2.9a3.4 3.4 0 1 0 4.8 4.8l1-1"/><path d="M9.2 14.8l5.6-5.6"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19.5C5 11 11 5 19.5 4.5c.3 8.7-5.3 14.6-14.5 15z"/><path d="M5 19.5c3.4-3.4 6.3-5.6 10.2-7.4"/></symbol>
+  <symbol id="i-sprout" viewBox="0 0 24 24"><path d="M12 20.5V11"/><path d="M12 12.5C12 8.6 9.2 6 5.5 6c0 3.9 2.8 6.5 6.5 6.5z"/><path d="M12 14.5c0-3.3 2.4-5.8 5.8-5.8 0 3.3-2.5 5.8-5.8 5.8z"/></symbol>
+  <symbol id="i-co2" viewBox="0 0 24 24"><path d="M12 20.5c-4 0-7-3-7-6.8C5 8.6 9.4 4.5 18 3.5c0 9.2-3 17-6 17z"/><path d="M9.5 13.5c1.6-1.7 3.2-2.8 5.2-3.7"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5l7 2.6v5.2c0 4.6-2.9 7.6-7 9-4.1-1.4-7-4.4-7-9V6.1z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.4"/><path d="M8.4 10.5V8a3.6 3.6 0 0 1 7.2 0v2.5"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8.4" cy="15.6" r="3.9"/><path d="M11.2 12.8 19.5 4.5M16.2 7.8l2.4 2.4M13.6 10.4l2.4 2.4"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.2v4h-4"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M4.5 11a7.5 7.5 0 0 1 12.6-5.3"/><path d="M19.5 13a7.5 7.5 0 0 1-12.6 5.3"/><path d="M17.4 3.2v2.8h-2.8M6.6 20.8V18h2.8"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4.2 20.5 19.5h-17z"/><path d="M12 10v4.2M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 11v5.5M12 7.8h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.8 4.8L19 7"/></symbol>
+  <symbol id="i-checkc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M8.4 12.4l2.4 2.4 4.8-5"/></symbol>
+  <symbol id="i-xc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M9.4 9.4l5.2 5.2M14.6 9.4l-5.2 5.2"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M6.2 6.2l11.6 11.6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="18.5" r="1.4"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 12 12"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8a1.5 1.5 0 0 0 1.5 1.5h2.5"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4.5M8.6 8 12 4.5 15.4 8"/><path d="M5.5 13.5v5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-5"/></symbol>
+  <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 15.5h2.2V19H4zM9.4 11.5h2.2V19H9.4zM14.8 8h2.2v11h-2.2zM20 4.5h.2v14.5H20z"/></symbol>
+  <symbol id="i-batt" viewBox="0 0 24 24"><rect x="3" y="8.5" width="16" height="7" rx="2"/><path d="M21 11v2.5"/></symbol>
+  <symbol id="i-sat" viewBox="0 0 24 24"><path d="M12 20.5V16"/><path d="M8.6 16h6.8"/><rect x="9.4" y="9.6" width="5.2" height="5.2" rx="1" transform="rotate(45 12 12.2)"/><path d="M6.4 9.2 4.2 7M9.2 4.2 7 6.4"/><path d="M17.6 3.6a4.4 4.4 0 0 1 2.8 2.8"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7.5 18.5h9.2a3.8 3.8 0 0 0 .4-7.6 5.4 5.4 0 0 0-10.2-1.4A3.9 3.9 0 0 0 7.5 18.5z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 3.6v2.1M12 18.3v2.1M3.6 12h2.1M18.3 12h2.1M6.1 6.1l1.5 1.5M16.4 16.4l1.5 1.5M17.9 6.1l-1.5 1.5M7.6 16.4l-1.5 1.5"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3.5 9.5c2.2-2.4 4.4-2.4 6.6 0s4.4 2.4 6.6 0 2.6-1.8 3.8-1"/><path d="M3.5 15.5c2.2-2.4 4.4-2.4 6.6 0s4.4 2.4 6.6 0 2.6-1.8 3.8-1"/></symbol>
+  <symbol id="i-ruler" viewBox="0 0 24 24"><rect x="2.8" y="8.6" width="18.4" height="6.8" rx="1.6"/><path d="M7 8.6v3M11 8.6v4M15 8.6v3M19 8.6v4"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 19.5h16"/><path d="M6.5 16V11M11 16V6.5M15.5 16v-6M20 16v-3"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4.5 10.5 12 4.5l7.5 6v9h-5.4v-5.2H9.9v5.2H4.5z"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="17" height="12.5" rx="2.4"/><path d="M3.5 10.5h17"/><circle cx="16.4" cy="15" r="1.1"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12.5" rx="2.4"/><path d="M3 10.5h18M6.5 14.8h4"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.8v8.4M14.4 9.6a2.6 2.6 0 0 0-4.6 1.3c0 2.6 4.6 1.4 4.6 3.9a2.6 2.6 0 0 1-4.6 1.4"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.6" r="3.8"/><path d="M5.2 20c.6-4 3.3-6 6.8-6s6.2 2 6.8 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5h9.2A3.3 3.3 0 0 1 17.5 7.8v11.7H8.3A3.3 3.3 0 0 1 5 16.2z"/><path d="M5 16.2a3.3 3.3 0 0 1 3.3-3.3h9.2"/></symbol>
+  <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 9.5 6.1 4.5h11.8L20 9.5"/><path d="M5.4 9.5v10h13.2v-10"/><path d="M9.6 19.5v-5.2h4.8v5.2"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9.4" cy="9" r="3.3"/><path d="M3.6 19.4c.5-3.4 2.8-5.2 5.8-5.2s5.3 1.8 5.8 5.2"/><path d="M16 6.2a3.2 3.2 0 0 1 0 6.2M17.6 14.6c2.1.6 3.2 2.3 3.5 4.8"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2.2"/><path d="M4 10h16M8.6 6V4.2M15.4 6V4.2"/><path d="M8.4 13.6h2.2M8.4 16.8h2.2M13.4 13.6h2.2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.4V12l3.4 2.2"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.6 10.4a5.4 5.4 0 0 1 10.8 0c0 4 1.4 5.4 1.4 5.4H5.2s1.4-1.4 1.4-5.4z"/><path d="M10.2 18.6a2 2 0 0 0 3.6 0"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6.5h16M7 12h10M10 17.5h4"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M3.8 12h16.4M12 3.8c2.4 2.4 3.4 5.2 3.4 8.2s-1 5.8-3.4 8.2c-2.4-2.4-3.4-5.2-3.4-8.2s1-5.8 3.4-8.2z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M9.8 9.6a2.3 2.3 0 0 1 4.5.7c0 1.6-2.3 1.8-2.3 3.4"/><path d="M12 16.8h.01"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.8 12S6.4 6.2 12 6.2 21.2 12 21.2 12 17.6 17.8 12 17.8 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14.5 7.5V5.4a1.4 1.4 0 0 0-1.4-1.4H5.9a1.4 1.4 0 0 0-1.4 1.4v13.2A1.4 1.4 0 0 0 5.9 20h7.2a1.4 1.4 0 0 0 1.4-1.4v-2.1"/><path d="M9.5 12h10M16.5 8.8 19.7 12l-3.2 3.2"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><path d="M13.5 13.5h3v3h-3zM19.5 13.5v3M16.5 19.5h3.5M13.5 19.5h.01"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5M4.8 12h14.4"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6.5 20.5V4.2M6.5 5.2h11l-2.2 4 2.2 4h-11"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.2"/><path d="M4.2 7.2 12 13l7.8-5.8"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.6" y="3" width="10.8" height="18" rx="2.6"/><path d="M10.4 17.8h3.2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5 18.5 12 8 18.5z"/></symbol>
+  <symbol id="i-up-arrow" viewBox="0 0 24 24"><path d="M12 19V5.5M6.5 11 12 5.5 17.5 11"/></symbol>
+  <symbol id="i-down-arrow" viewBox="0 0 24 24"><path d="M12 5v13.5M6.5 13 12 18.5 17.5 13"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 3.5a2.6 2.6 0 0 1 2.6 2.6v5.2a2.6 2.6 0 0 1-5.2 0V6.1A2.6 2.6 0 0 1 12 3.5z"/><path d="M5.8 11.4a6.2 6.2 0 0 0 12.4 0M12 17.6v2.9M8.6 20.5h6.8"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/></symbol>
+</defs></svg>
+
+<div class="wrap">
+
+<div class="dochead">
+  <h1>BahariMRV · app-wide design wireframes</h1>
+  <p>Five documents that tie the whole Android app to one design system. The three planting screens were
+     redesigned first and shipped as code; the four documents below cover the remaining surfaces as
+     hi-fi HTML wireframes. Nothing here is implemented yet — this is the target to build against.</p>
+  <div class="tags">
+    <span class="tag hi">Wireframe · not shipped</span>
+    <span class="tag">Mode: Operate</span>
+    <span class="tag">Platform: Android · Material 3</span>
+    <span class="tag">Tokens: Theme.kt + DESIGN.md</span>
+    <span class="tag">360 dp logical width</span>
+    <span class="tag">2026-12-30</span>
+  </div>
+</div>
+
+<div class="toolbar">
+  <span class="lbl">Review</span>
+  <button class="btn" id="tAnnot" aria-pressed="true">Annotations</button>
+  <button class="btn" id="tTheme" aria-pressed="false">Dark scheme</button>
+  <span class="spacer"></span>
+  <span class="warn">Sample values — not live project, satellite, or financial data.</span>
+</div>
+
+<!-- ── WHERE THE APP STANDS ─────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Where the app stands</h2>
+  <p class="lede">The planting redesign shipped three new primitives — <code>GroupSheet</code>,
+     <code>Disclosure</code>, <code>SheetDefRow</code>, <code>FigureCell</code>, <code>StatusDot</code> —
+     and nothing else adopted them. The other twelve screen groups still hand-roll containers or call the
+     legacy kit (<code>BahariCard</code>, <code>BahariIconBackground</code>, <code>BahariGradientCard</code>).
+     The numbers below are exact call-site counts from the current <code>ui/</code> tree.</p>
+
+  <table>
+    <thead><tr><th>Screen group</th><th class="n">Legacy kit</th><th class="n">Raw Card / Surface</th>
+      <th class="n">elevation</th><th class="n">BorderStroke</th><th class="n">New primitives</th></tr></thead>
+    <tbody>
+      <tr><td>planting</td><td class="n">3</td><td class="n">1</td><td class="n zero">0</td><td class="n">3</td><td class="n hi">37</td></tr>
+      <tr><td>projects</td><td class="n hi">17</td><td class="n zero">0</td><td class="n zero">0</td><td class="n zero">0</td><td class="n zero">0</td></tr>
+      <tr><td>profile</td><td class="n zero">0</td><td class="n hi">16</td><td class="n">3</td><td class="n hi">11</td><td class="n zero">0</td></tr>
+      <tr><td>auth</td><td class="n zero">0</td><td class="n">7</td><td class="n">2</td><td class="n">6</td><td class="n zero">0</td></tr>
+      <tr><td>satellite</td><td class="n">7</td><td class="n">3</td><td class="n zero">0</td><td class="n zero">0</td><td class="n zero">0</td></tr>
+      <tr><td>monitor</td><td class="n">4</td><td class="n">2</td><td class="n zero">0</td><td class="n zero">0</td><td class="n zero">0</td></tr>
+      <tr><td>moduleentry</td><td class="n">4</td><td class="n">2</td><td class="n zero">0</td><td class="n zero">0</td><td class="n zero">0</td></tr>
+      <tr><td>onboarding</td><td class="n zero">0</td><td class="n">4</td><td class="n zero">0</td><td class="n">5</td><td class="n zero">0</td></tr>
+      <tr><td>wallet</td><td class="n zero">0</td><td class="n">3</td><td class="n zero">0</td><td class="n zero">0</td><td class="n zero">0</td></tr>
+      <tr><td>verification</td><td class="n zero">0</td><td class="n">3</td><td class="n zero">0</td><td class="n zero">0</td><td class="n zero">0</td></tr>
+      <tr><td>home</td><td class="n zero">0</td><td class="n">3</td><td class="n zero">0</td><td class="n zero">0</td><td class="n zero">0</td></tr>
+      <tr><td>credits</td><td class="n zero">0</td><td class="n">1</td><td class="n zero">0</td><td class="n">1</td><td class="n zero">0</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ── THE SET ──────────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">The set</h2>
+  <p class="lede">Five files. One stylesheet. The same icon sprite inlined into each so they open directly
+     from <code>file://</code> without a build step. The planting document is the pattern-setter; the four
+     new documents cover the rest of the app.</p>
+
+  <div class="cards">
+    <a class="card" href="planting-activity-redesign.html">
+      <div class="cn">Already implemented</div>
+      <h4>Planting activity</h4>
+      <p>List, detail report, and new-activity form. Redesigned first and shipped as Kotlin — these wireframes
+         are the reference the code was built against.</p>
+      <ul><li>PlantingListScreen</li><li>PlantingDetailScreen</li><li>PlantingActivityScreen</li></ul>
+    </a>
+    <a class="card" href="field-operations.html">
+      <div class="cn">Wireframe · not shipped</div>
+      <h4>Field operations</h4>
+      <p>Home, module entry, projects list, project detail, add/edit project, add/edit plot, add activity.</p>
+      <ul><li>HomeScreen</li><li>ModuleEntryScreen</li><li>ProjectsScreen, ProjectDetailScreen</li>
+          <li>EditProjectScreen, AddPlotScreen, EditPlotScreen</li><li>AddActivityScreen</li></ul>
+    </a>
+    <a class="card" href="monitoring.html">
+      <div class="cn">Wireframe · not shipped</div>
+      <h4>Monitoring</h4>
+      <p>Monitor dashboard, satellite view, and monitor management. The two screens that carry NDVI history
+         and the one that assigns monitor <em>people</em> to a plot.</p>
+      <ul><li>MonitorScreen</li><li>SatelliteMonitoringScreen</li><li>MonitorManagementScreen</li></ul>
+    </a>
+    <a class="card" href="value-and-trust.html">
+      <div class="cn">Wireframe · not shipped</div>
+      <h4>Value &amp; trust</h4>
+      <p>Credits, wallet, and public proof verification. The surfaces that carry money or evidence — navy
+         is reserved for these.</p>
+      <ul><li>CreditsScreen</li><li>WalletScreen</li><li>VerificationScreen + proof cards</li></ul>
+    </a>
+    <a class="card" href="account.html">
+      <div class="cn">Wireframe · not shipped</div>
+      <h4>Account</h4>
+      <p>Auth, onboarding, and profile. The flows a user sees before the shell and the one they see when
+         they're done.</p>
+      <ul><li>AuthScreen</li><li>OnboardingScreen</li><li>ProfileScreen + AppSettingsSection</li></ul>
+    </a>
+  </div>
+</section>
+
+<!-- ── DESIGN POSITION ─────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Design position</h2>
+  <p class="lede">The current app is not over-decorated; it is over-<em>containerised</em>. Every fact gets
+     a card, a tinted icon tile, or a gradient panel, so nothing outranks anything else and a verifier scrolls
+     for a while before learning whether a plot is worth their time. The redesign keeps <b>The Field Evidence
+     Ledger</b> and the Honest State Rule exactly as pinned in <code>DESIGN.md</code>, and spends the saved
+     attention on the evidence.</p>
+  <div class="principles">
+    <div class="principle"><b>One primitive set, adopted everywhere</b><span><code>GroupSheet</code>,
+         <code>Disclosure</code>, <code>SheetDefRow</code>, <code>StatusDot</code>, <code>FigureCell</code>,
+         <code>NavyLedgerCard</code> — these six replace <code>BahariCard</code>,
+         <code>BahariIconBackground</code>, <code>BahariGradientCard</code>, and every hand-rolled
+         <code>Surface + RoundedCornerShape</code>.</span></div>
+    <div class="principle"><b>Screens, not surfaces</b><span>A screen is a sequence of hierarchical sheets,
+         not a grid of equal-weight cards. One <code>GroupSheet</code> with hairline rows replaces a stack
+         of three tinted panels.</span></div>
+    <div class="principle"><b>Colour is state, never decoration</b><span><code>primary-container</code>,
+         <code>secondary-container</code>, <code>tertiary-container</code>, <code>navy</code>,
+         <code>violet</code> stop being decoration. A tinted surface then genuinely means something.
+         The five gradient brushes in <code>BahariGradients</code> retire; four of them already have no
+         call site.</span></div>
+    <div class="principle"><b>Navy is trust real estate</b><span>Navy is reserved for the one panel per
+         screen that carries the highest-trust fact: an on-chain anchor, a payout total, a signed record.
+         Nothing else competes with it.</span></div>
+    <div class="principle"><b>Numbers are the product</b><span>Tabular figures, units inside the layout,
+         and an explicit source for every value: <i>baseline</i>, <i>monitoring record</i>, <i>derived</i>,
+         <i>estimate</i>. Every estimate says so.</span></div>
+    <div class="principle"><b>Same four states on every screen</b><span>Loading · empty · offline · error.
+         Each state has canonical copy, a single icon, and no invented decoration. Nothing else.</span></div>
+  </div>
+</section>
+
+<!-- ── ROUTE MAP ───────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Route map</h2>
+  <p class="lede">Twenty-one routes and nine catalogued tabs, but no role sees all nine: the bar is
+     filtered per role and a role's <em>first</em> tab is its <code>startDestination</code>. Auth and
+     onboarding gate the shell from outside. The tour's end screen matches that start rather than
+     pushing a manager's dashboard onto a buyer.</p>
+
+  <table>
+    <thead><tr><th>Route</th><th>Screen file</th><th>Tab</th><th>Gate</th><th>Covers</th></tr></thead>
+    <tbody>
+      <tr><td><code>home</code></td><td>HomeScreen.kt</td><td>Home</td><td>shell</td><td>field-operations</td></tr>
+      <tr><td><code>module-entry</code></td><td>ModuleEntryScreen.kt</td><td>—</td><td>shell</td><td>field-operations</td></tr>
+      <tr><td><code>projects</code></td><td>ProjectsScreen.kt</td><td>Projects</td><td>shell · manager, admin</td><td>field-operations</td></tr>
+      <tr><td><code>projectDetail/{id}</code></td><td>ProjectDetailScreen.kt</td><td>—</td><td>shell</td><td>field-operations</td></tr>
+      <tr><td><code>editProject/{id}</code></td><td>EditProjectScreen.kt</td><td>—</td><td>shell</td><td>field-operations</td></tr>
+      <tr><td><code>addPlot/{id}</code></td><td>AddPlotScreen.kt</td><td>—</td><td>shell</td><td>field-operations</td></tr>
+      <tr><td><code>editPlot/{id}/{id}</code></td><td>EditPlotScreen.kt</td><td>—</td><td>shell</td><td>field-operations</td></tr>
+      <tr><td><code>addActivity/{id}</code></td><td>AddActivityScreen.kt</td><td>—</td><td>shell</td><td>field-operations</td></tr>
+      <tr><td><code>monitor</code></td><td>MonitorScreen.kt</td><td>Monitor</td><td>shell · capture needs an assigned plot</td><td>monitoring</td></tr>
+      <tr><td><code>submissionHistory</code></td><td>SubmissionHistoryScreen.kt</td><td>History</td><td>shell · monitor</td><td>monitoring</td></tr>
+      <tr><td><code>satellite/{id}</code></td><td>SatelliteMonitoringScreen.kt</td><td>—</td><td>shell</td><td>monitoring</td></tr>
+      <tr><td><code>manageMonitors/{id}/{id}</code></td><td>MonitorManagementScreen.kt</td><td>—</td><td>shell</td><td>monitoring</td></tr>
+      <tr><td><code>planting</code></td><td>PlantingListScreen.kt</td><td>—</td><td>shell</td><td>planting (shipped)</td></tr>
+      <tr><td><code>planting/create</code></td><td>PlantingActivityScreen.kt</td><td>—</td><td>shell</td><td>planting (shipped)</td></tr>
+      <tr><td><code>planting/detail/{id}</code></td><td>PlantingDetailScreen.kt</td><td>—</td><td>shell</td><td>planting (shipped)</td></tr>
+      <tr><td><code>credits</code></td><td>CreditsScreen.kt</td><td>Credits</td><td>shell · manager, admin (seller desk)</td><td>value-and-trust</td></tr>
+      <tr><td><code>marketplace</code></td><td>MarketplaceScreen.kt</td><td>Marketplace</td><td>shell · buyer tab, reachable by any role with custody</td><td>value-and-trust</td></tr>
+      <tr><td><code>wallet</code></td><td>WalletScreen.kt</td><td>Wallet</td><td>shell</td><td>value-and-trust</td></tr>
+      <tr><td><code>verifierQueue</code></td><td>VerifierQueueScreen.kt</td><td>Review</td><td>shell · verifier</td><td>value-and-trust</td></tr>
+      <tr><td><code>verification?activityId={id}</code></td><td>VerificationScreen.kt</td><td>—</td><td>shell / deep link</td><td>value-and-trust</td></tr>
+      <tr><td><code>profile</code></td><td>ProfileScreen.kt</td><td>Profile</td><td>shell · every role</td><td>account</td></tr>
+      <tr><td><em>auth</em></td><td>AuthScreen.kt</td><td>—</td><td>!authenticated</td><td>account</td></tr>
+      <tr><td><em>onboarding</em></td><td>OnboardingScreen.kt</td><td>—</td><td>authenticated · !finished</td><td>account</td></tr>
+    </tbody>
+  </table>
+
+  <p class="prose" style="margin-top:18px; font-size:13px; color:var(--doc-mut)">The shell's bottom bar
+     shows only when the current route is <em>not</em> <code>planting/create</code> — the form hides the bar
+     so the keyboard has room. The same override applies to the wide-layout rail, and both take the
+     role-filtered list rather than the full catalogue.</p>
+</section>
+
+<!-- ── ROLE-FILTERED NAVIGATION ────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Role-filtered navigation <span class="tag" style="margin-left:8px">Captured from shipped code</span></h2>
+  <p class="lede">The server authorises every one of these actions, so a wrong tab was never a security
+     hole — it was a screen that could only fail. The bar now mirrors the gates in
+     <code>backend/internal</code> instead of showing all five surfaces to all six roles. Each strip below
+     is what that role actually gets on sign-in; the leftmost tab is its start destination, and a tab that
+     <em>is</em> the start destination is drawn with no back arrow, because it has nothing behind it.</p>
+
+  <div class="stage states">
+    <div>
+      <div class="framecap"><h3>Project manager</h3>
+        <p><code>project_manager</code> · starts on <code>home</code>. The seller desk: creates projects,
+           captures, registers batches.</p></div>
+      <div class="phone mini"><div class="screen" style="padding:0">
+        <div class="navwrap">
+          <button class="navitem" aria-current="page"><span class="pill-ic"><svg class="i"><use href="#i-home"/></svg></span><span class="nl">Home</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-chart"/></svg></span><span class="nl">Projects</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-co2"/></svg></span><span class="nl">Credits</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-wallet"/></svg></span><span class="nl">Wallet</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-user"/></svg></span><span class="nl">Profile</span></button>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Platform administrator</h3>
+        <p><code>platform_administrator</code> · starts on <code>home</code>. Same working set as a manager,
+           because <code>project.go</code> and <code>monitoring.go</code> accept both.</p></div>
+      <div class="phone mini"><div class="screen" style="padding:0">
+        <div class="navwrap">
+          <button class="navitem" aria-current="page"><span class="pill-ic"><svg class="i"><use href="#i-home"/></svg></span><span class="nl">Home</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-chart"/></svg></span><span class="nl">Projects</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-co2"/></svg></span><span class="nl">Credits</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-wallet"/></svg></span><span class="nl">Wallet</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-user"/></svg></span><span class="nl">Profile</span></button>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Field monitor</h3>
+        <p><code>field_monitor</code> · starts on <code>home</code>. Capture and its own submission history.
+           No credits tab: a monitor never sells, and the server refuses the write.</p></div>
+      <div class="phone mini"><div class="screen" style="padding:0">
+        <div class="navwrap">
+          <button class="navitem" aria-current="page"><span class="pill-ic"><svg class="i"><use href="#i-home"/></svg></span><span class="nl">Home</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-plus"/></svg></span><span class="nl">Monitor</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-book"/></svg></span><span class="nl">History</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-user"/></svg></span><span class="nl">Profile</span></button>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Independent verifier</h3>
+        <p><code>independent_verifier</code> · starts on <code>verifierQueue</code>. A verifier has no
+           dashboard, no field module and no money surface — the queue is the whole job.</p></div>
+      <div class="phone mini"><div class="screen" style="padding:0">
+        <div class="navwrap">
+          <button class="navitem" aria-current="page"><span class="pill-ic"><svg class="i"><use href="#i-check"/></svg></span><span class="nl">Review</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-user"/></svg></span><span class="nl">Profile</span></button>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Carbon buyer</h3>
+        <p><code>carbon_buyer</code> · starts on <code>marketplace</code>. Buys, holds, retires. No capture,
+           no projects, no seller desk.</p></div>
+      <div class="phone mini"><div class="screen" style="padding:0">
+        <div class="navwrap">
+          <button class="navitem" aria-current="page"><span class="pill-ic"><svg class="i"><use href="#i-store"/></svg></span><span class="nl">Marketplace</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-user"/></svg></span><span class="nl">Profile</span></button>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Finance operator</h3>
+        <p><code>finance_operator</code> · starts on <code>wallet</code>. Funds and payouts only; cannot
+           create, capture, sell or verify. Self-registration never issues this role.</p></div>
+      <div class="phone mini"><div class="screen" style="padding:0">
+        <div class="navwrap">
+          <button class="navitem" aria-current="page"><span class="pill-ic"><svg class="i"><use href="#i-wallet"/></svg></span><span class="nl">Wallet</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-user"/></svg></span><span class="nl">Profile</span></button>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Unhydrated session</h3>
+        <p><code>role == ""</code> or an unrecognised code · starts on <code>home</code> with two tabs and
+           <em>no</em> capability. The old default of <code>field_monitor</code> handed a stranger the capture
+           form before the server had said who they were.</p></div>
+      <div class="phone mini"><div class="screen" style="padding:0">
+        <div class="navwrap">
+          <button class="navitem" aria-current="page"><span class="pill-ic"><svg class="i"><use href="#i-home"/></svg></span><span class="nl">Home</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-user"/></svg></span><span class="nl">Profile</span></button>
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+  <ol class="notes">
+    <li><b>One source for the rule.</b> <code>UserRole.kt</code> maps the six server codes and derives
+        <code>RoleCapabilities</code>; <code>RoleNavigation.kt</code> turns a role into its ordered tabs.
+        Screens ask <code>session.capabilities.canCreateProjects</code> rather than re-reading a role string,
+        so a gate cannot be spelled three different ways.</li>
+    <li><b>Codes the server never issues are Unknown, not Manager.</b> <code>"admin"</code> and
+        <code>"officer"</code> both fall to <code>UserRole.Unknown</code> — matching nothing is safer than
+        guessing from a prefix.</li>
+    <li><b>Retirement has no capability flag on purpose.</b> <code>AssertCustodyOwner</code> gates it on the
+        tonnes held, not the role, so the Marketplace stays reachable from the seller desk for any account
+        with custody.</li>
+    <li><b>Creating a project is manager + administrator.</b> <code>project.go</code> refuses every other
+        role, and SPEC §4 keeps that; the form is hidden rather than left to fail.</li>
+    <li><b>The bar can outlive the truth by one launch.</b> The role is read from cached session metadata, so
+        <code>AuthViewModel</code> fires one best-effort <code>refreshSession()</code> per process and
+        <code>GET /auth/me</code> corrects it. The shell draws from the cache first and the tabs swap if the
+        server disagrees — it never blocks on the call, and an offline launch keeps the tabs it had. A token
+        that <code>/auth/me</code> rejects after the silent refresh has been retried signs the session out;
+        that is the one way this re-read can end a session, and it needs a device to confirm.</li>
+  </ol>
+</section>
+
+
+<!-- ── TOKENS ──────────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Tokens</h2>
+  <p class="lede">Colour roles come from <code>Theme.kt</code>'s <code>lightColorScheme</code> /
+     <code>darkColorScheme</code>. The extended palette adds <code>cyan</code>, <code>violet</code>,
+     <code>navy</code>, <code>offlineYellow</code>, <code>paper</code>, <code>wire</code>,
+     <code>skeleton</code> — six of those eighteen slots have no call site outside Theme.kt.</p>
+
+  <div class="tokens">
+    <div class="tok"><div class="sw" style="background:#047857"></div><div class="nm">primary</div>
+      <div class="hx">#047857</div><div class="rl">Emerald. Affirmative actions, active nav, verified state.</div></div>
+    <div class="tok"><div class="sw" style="background:#D1FAE5"></div><div class="nm">primary-container</div>
+      <div class="hx">#D1FAE5</div><div class="rl">Selected nav indicator; verified-state surfaces only.</div></div>
+    <div class="tok"><div class="sw" style="background:#2563EB"></div><div class="nm">secondary</div>
+      <div class="hx">#2563EB</div><div class="rl">Informational links and secondary actions.</div></div>
+    <div class="tok"><div class="sw" style="background:#B45309"></div><div class="nm">tertiary</div>
+      <div class="hx">#B45309</div><div class="rl">Warning / pending state.</div></div>
+    <div class="tok"><div class="sw" style="background:#DC2626"></div><div class="nm">error</div>
+      <div class="hx">#DC2626</div><div class="rl">Failed state and destructive actions.</div></div>
+    <div class="tok"><div class="sw" style="background:#F2F6F3"></div><div class="nm">background</div>
+      <div class="hx">#F2F6F3</div><div class="rl">Page background behind sheets.</div></div>
+    <div class="tok"><div class="sw" style="background:#ffffff; border:1px solid #e2eae5"></div><div class="nm">surface</div>
+      <div class="hx">#FFFFFF</div><div class="rl">Sheets, cards, panels.</div></div>
+    <div class="tok"><div class="sw" style="background:#E4EBE6"></div><div class="nm">surface-variant</div>
+      <div class="hx">#E4EBE6</div><div class="rl">Disabled surfaces, search fields.</div></div>
+    <div class="tok"><div class="sw" style="background:#4A5A52"></div><div class="nm">on-surface-variant</div>
+      <div class="hx">#4A5A52</div><div class="rl">Secondary text, captions, muted values.</div></div>
+    <div class="tok"><div class="sw" style="background:#CBD8D0"></div><div class="nm">outline</div>
+      <div class="hx">#CBD8D0</div><div class="rl">Switch tracks, input borders (focused).</div></div>
+    <div class="tok"><div class="sw" style="background:#E2EAE5"></div><div class="nm">outline-variant</div>
+      <div class="hx">#E2EAE5</div><div class="rl">Hairline separators, sheet borders.</div></div>
+    <div class="tok"><div class="sw" style="background:#12263B"></div><div class="nm">navyCard</div>
+      <div class="hx">#12263B</div><div class="rl">Reserved for trust panels: anchors, payouts, signed records.</div></div>
+    <div class="tok"><div class="sw" style="background:#FFD166"></div><div class="nm">offlineYellow</div>
+      <div class="hx">#FFD166</div><div class="rl">Offline banner background.</div></div>
+    <div class="tok"><div class="sw" style="background:#6EE7B7"></div><div class="nm">inverse-primary (mint)</div>
+      <div class="hx">#6EE7B7</div><div class="rl">Dark-scheme primary; snackbar action text.</div></div>
+  </div>
+
+  <h3 class="sec" style="margin-top:32px">Type roles</h3>
+  <table>
+    <thead><tr><th>Role</th><th>Size / line</th><th>Weight</th><th>Used for</th></tr></thead>
+    <tbody>
+      <tr><td><code>displaySmall</code></td><td>24 / 32</td><td>700</td><td>Hero figures, ledger values</td></tr>
+      <tr><td><code>headlineMedium</code></td><td>20 / 28</td><td>600</td><td>Section headings</td></tr>
+      <tr><td><code>headlineSmall</code></td><td>18 / 24</td><td>600</td><td>Sheet headings</td></tr>
+      <tr><td><code>titleMedium</code></td><td>14 / 20</td><td>500</td><td>Row labels, field labels</td></tr>
+      <tr><td><code>bodyMedium</code></td><td>14 / 20</td><td>400</td><td>Body text, field values</td></tr>
+      <tr><td><code>bodySmall</code></td><td>12 / 16</td><td>400</td><td>Captions, meta, helper text</td></tr>
+      <tr><td><code>labelSmall</code></td><td>11 / 16</td><td>700</td><td>Group headings, status pills, nav labels</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="sec" style="margin-top:32px">Radii &amp; spacing</h3>
+  <table>
+    <thead><tr><th>Token</th><th>Theme.kt</th><th>DESIGN.md</th><th>Use</th></tr></thead>
+    <tbody>
+      <tr><td><code>extraSmall</code></td><td>8 dp</td><td>8 dp</td><td>Pills, chips, buttons</td></tr>
+      <tr><td><code>small</code></td><td>12 dp</td><td>12 dp</td><td>Cards, sheet rows</td></tr>
+      <tr><td><code>medium</code></td><td>16 dp</td><td>16 dp</td><td>Dialogs</td></tr>
+      <tr><td><code>large</code></td><td>20 dp</td><td>—</td><td>Bottom sheets</td></tr>
+      <tr><td><code>extraLarge</code></td><td>24 dp</td><td>—</td><td>Phone frame</td></tr>
+      <tr><td class="hi"><code>proof panel</code></td><td>20 dp (large)</td><td>18 dp</td><td><b>Drift</b> — Theme.kt has no 18 dp slot</td></tr>
+    </tbody>
+  </table>
+  <p class="prose" style="margin-top:14px; font-size:13px; color:var(--doc-mut)">Spacing scale:
+     4 / 8 / 16 / 24 / 32 dp. Controls 8 dp, cards 12 dp, large proof/wallet panels 18 dp (DESIGN.md) —
+     the Theme.kt shape tokens do not expose an 18 dp radius; proof panels currently use <code>large</code>
+     (20 dp). Flagged as a drift, not a blocker.</p>
+</section>
+
+<!-- ── COMPONENT CATALOGUE ─────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Component catalogue</h2>
+  <p class="lede">Live samples. Each cell shows the component in its natural context (light scheme) with
+     the rule that governs it and the screens that use it. The same primitives render in dark scheme on
+     every page — toggle the toolbar to verify.</p>
+
+  <div class="cat">
+
+    <!-- StatusDot -->
+    <div class="cell">
+      <div class="demo">
+        <div class="screen" style="padding:14px">
+          <div style="display:flex; gap:10px; align-items:center">
+            <span class="st ok">Verified</span>
+            <span class="st warn">Pending</span>
+            <span class="st err">Failed</span>
+            <span class="st">Unverified</span>
+          </div>
+        </div>
+      </div>
+      <div class="cap">
+        <b>StatusDot</b>
+        <p>7 dp dot + word. <code>POSITIVE → primary</code>, <code>WARNING → tertiary</code>,
+           <code>ERROR → error</code>, <code>NEUTRAL → outline</code>. One encoding per status — never
+           pair with a tinted icon tile.</p>
+        <span class="u">Used on · every screen</span>
+      </div>
+    </div>
+
+    <!-- GroupSheet + rows -->
+    <div class="cell">
+      <div class="demo">
+        <div class="screen" style="padding:14px">
+          <div class="sheet">
+            <div class="row"><div class="l1"><span class="code">PLT-GZ-07</span><span class="st ok">Active</span></div>
+              <div class="nm">Inner creek, north</div><div class="mt">18.4 ha <em>·</em> last monitored 12 Mar</div></div>
+            <div class="row"><div class="grid2"><div><span class="code">Team size</span></div>
+              <div class="tr"><span class="amt in num">+420<small>KES</small></span></div></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="cap">
+        <b>GroupSheet + SheetDefRow</b>
+        <p>Hairline-separated rows inside one bordered sheet. Replaces stacked <code>BahariCard</code>s.
+           <code>sheetRow</code> modifier: 14/11 padding, inset hairline. <code>grid2</code> for label/value
+           pairs; <code>amt</code> for right-aligned amounts with stacked unit.</p>
+        <span class="u">Used on · planting (shipped) · every other screen (target)</span>
+      </div>
+    </div>
+
+    <!-- Disclosure -->
+    <div class="cell">
+      <div class="demo">
+        <div class="screen" style="padding:14px">
+          <details class="disc" open>
+            <summary><span class="dh">Technical details<span class="dsub">IDs, methodology, commitment</span></span>
+              <span class="dval">v2.1</span><svg class="i s18 chev"><use href="#i-down"/></svg></summary>
+            <div class="inner">
+              <div class="defs"><div class="def"><span class="k">Activity ID</span><span class="v mono">plt-9f2a</span></div></div>
+            </div>
+          </details>
+        </div>
+      </div>
+      <div class="cap">
+        <b>Disclosure</b>
+        <p>56 dp min header, animated chevron 180 ms, expand/shrink vertically. <code>bordered=false</code>
+           for nested use. Carries identifiers that recede from the main scan path.</p>
+        <span class="u">Used on · planting detail · project detail · verification</span>
+      </div>
+    </div>
+
+    <!-- FigureCell / Ledger -->
+    <div class="cell">
+      <div class="demo">
+        <div class="screen" style="padding:0">
+          <div class="herofig"><div class="k">Verified credits</div>
+            <div class="v num">1,284 <small>tCO₂e</small></div>
+            <div class="s">Source: registry sync · updated 12 Dec 2026</div></div>
+          <div class="ledger"><div><div class="k">Planted</div><div class="v num">1,200</div><div class="src">baseline</div></div>
+            <div><div class="k">Alive</div><div class="v num">1,043</div><div class="src">monitoring</div></div>
+            <div><div class="k">Survival</div><div class="v num">86.9<small>%</small></div><div class="src">derived</div></div></div>
+        </div>
+      </div>
+      <div class="cap">
+        <b>FigureCell / Ledger</b>
+        <p>Tabular figures, units inline, explicit source for every value. <code>tabular-nums</code>
+           font-feature on every numeric display. Sources: <i>baseline</i>, <i>monitoring</i>,
+           <i>derived</i>, <i>estimate</i>.</p>
+        <span class="u">Used on · every screen with numbers</span>
+      </div>
+    </div>
+
+    <!-- NavyLedgerCard -->
+    <div class="cell">
+      <div class="demo">
+        <div class="screen" style="padding:14px">
+          <div class="proof">
+            <div class="pt"><svg class="i s18"><use href="#i-link"/></svg>On-chain anchor</div>
+            <div class="pv"><span class="pstat">Anchored</span></div>
+            <div class="pf"><span>Ledger</span><b>IOTA testnet</b></div>
+            <div class="hash">0x9f2a4c88e1…77b1e0</div>
+            <button class="plink">View on IOTA<svg class="i s16"><use href="#i-ext"/></svg></button>
+            <p class="fnote">The anchor proves this record existed at this hash. It is not an independent verification of the counts.</p>
+          </div>
+        </div>
+      </div>
+      <div class="cap">
+        <b>NavyLedgerCard</b>
+        <p>The one navy panel per screen. Reserved for trust surfaces: on-chain anchor, payout total,
+           signed record. Never used for decoration.</p>
+        <span class="u">Used on · planting detail · verification · wallet (target)</span>
+      </div>
+    </div>
+
+    <!-- Chips / Tabs / Segbar -->
+    <div class="cell">
+      <div class="demo">
+        <div class="screen" style="padding:14px">
+          <div class="chiprow">
+            <button class="chip" aria-pressed="true">All <span class="cnt">12</span></button>
+            <button class="chip">Open <span class="cnt">4</span></button>
+            <button class="chip">Due <span class="cnt">1</span></button>
+            <button class="chip">Complete <span class="cnt">7</span></button>
+          </div>
+          <div class="tabs" style="margin-top:14px">
+            <button class="tab" aria-selected="true">Plots</button>
+            <button class="tab">Activities</button>
+            <button class="tab">Team</button>
+          </div>
+          <div class="segbar" style="margin-top:14px"><button aria-pressed="true">List</button><button>Map</button></div>
+        </div>
+      </div>
+      <div class="cap">
+        <b>Chips · Tabs · Segbar</b>
+        <p>Chips for filter/metadata (count badge). Tabs for primary section switch. Segbar for binary
+           view toggle. All three use <code>labelSmall</code> weight 600.</p>
+        <span class="u">Used on · planting list · monitor · projects (target)</span>
+      </div>
+    </div>
+
+    <!-- Switch -->
+    <div class="cell">
+      <div class="demo">
+        <div class="screen" style="padding:14px">
+          <button class="linkrow"><span class="lt">Notification preferences<span class="ls">Email · weekly digest</span></span>
+            <span class="switch" role="switch" aria-checked="true"></span></button>
+          <button class="linkrow"><span class="lt">Offline sync<span class="ls">Auto-upload when online</span></span>
+            <span class="switch" role="switch" aria-checked="false"></span></button>
+        </div>
+      </div>
+      <div class="cap">
+        <b>Switch</b>
+        <p>M3 spec: 52×32, 2 dp border, 16→24 dp thumb on toggle. <code>linkrow</code> wraps label + switch
+           for settings rows.</p>
+        <span class="u">Used on · profile · project detail · add activity</span>
+      </div>
+    </div>
+
+    <!-- Meter + progress -->
+    <div class="cell">
+      <div class="demo">
+        <div class="screen" style="padding:14px">
+          <div class="meterrow"><span class="mv">78%</span><span class="meter warn" style="flex:1"><i style="width:78%"></i></span><span class="mv">coverage</span></div>
+          <div class="prog" style="margin-top:12px"><i style="width:42%"></i></div>
+          <div class="prog ok" style="margin-top:12px"><i style="width:100%"></i></div>
+        </div>
+      </div>
+      <div class="cap">
+        <b>Meter · Progress</b>
+        <p><code>meter</code> = labelled progress (value + label + bar). <code>prog</code> = unlabeled bar.
+           Track colour <code>outline-variant</code>; fill <code>primary</code> / <code>tertiary</code> /
+           <code>error</code>.</p>
+        <span class="u">Used on · satellite · monitor · verification</span>
+      </div>
+    </div>
+
+    <!-- Timeline -->
+    <div class="cell">
+      <div class="demo">
+        <div class="screen" style="padding:14px">
+          <ul class="tl">
+            <li class="done"><div class="th"><span class="tt">Planting captured</span><span class="td">5 Jan</span></div>
+              <div class="tx">A. Otieno · device-signed</div></li>
+            <li class="indep"><div class="th"><span class="tt">Independent verification</span><span class="td">18 Mar</span></div>
+              <div class="tx">Auditor body pending</div><div class="ref">0x9f2a…77b1</div></li>
+            <li class="pend"><div class="th"><span class="tt">Retirement</span><span class="td">—</span></div>
+              <div class="tx">Not started</div></li>
+          </ul>
+        </div>
+      </div>
+      <div class="cap">
+        <b>Proof Timeline</b>
+        <p>Vertical evidence sequence. <code>done</code> / <code>pend</code> / <code>fail</code> /
+           <code>indep</code> states. Actor · time · status · chain reference. No invented decoration.</p>
+        <span class="u">Used on · planting detail · verification</span>
+      </div>
+    </div>
+
+    <!-- Map -->
+    <div class="cell">
+      <div class="demo">
+        <div class="screen" style="padding:14px">
+          <div class="map"><span class="poly"></span><span class="acc"></span><span class="pin"></span>
+            <span class="legend"><svg class="i s16"><use href="#i-pin"/></svg>PLT-GZ-07</span>
+            <span class="tagm">Basemap · offline tiles</span></div>
+        </div>
+      </div>
+      <div class="cap">
+        <b>Map placeholder</b>
+        <p>184 dp tall, grid background, polygon + accuracy circle + pin. Legend chip top-left, tile-source
+           tag bottom-right. Real maps use <code>BoundaryCaptureMap</code> (Compose + MapLibre).</p>
+        <span class="u">Used on · add/edit plot · project detail · satellite</span>
+      </div>
+    </div>
+
+    <!-- Bars chart -->
+    <div class="cell">
+      <div class="demo">
+        <div class="screen" style="padding:0">
+          <div class="sheet"><div class="bars">
+            <div class="b"><i style="height:34%"></i><span class="x">J</span></div>
+            <div class="b"><i style="height:52%"></i><span class="x">F</span></div>
+            <div class="b pend"><i style="height:66%"></i><span class="x">M</span></div>
+            <div class="b dim"><i style="height:20%"></i><span class="x">A</span></div>
+          </div><div class="cap">Sample values — not live registry data.</div></div>
+        </div>
+      </div>
+      <div class="cap">
+        <b>Bars chart</b>
+        <p>96 dp tall, flex-end aligned, month labels. <code>pend</code> = striped pending bar;
+           <code>dim</code> = forecast. Caption carries the honesty disclaimer.</p>
+        <span class="u">Used on · credits · monitor · satellite</span>
+      </div>
+    </div>
+
+    <!-- Banner / Snackbar -->
+    <div class="cell">
+      <div class="demo">
+        <div class="screen" style="padding:14px">
+          <div class="banner warn"><svg class="i"><use href="#i-cloud"/></svg>
+            <span class="bt">Offline — 2 records queued for upload</span>
+            <button class="bx"><svg class="i s18"><use href="#i-close"/></svg></button></div>
+          <div class="snackbar" style="margin-top:14px">Record queued for upload<button>Undo</button></div>
+        </div>
+      </div>
+      <div class="cap">
+        <b>OfflineBanner · Snackbar</b>
+        <p>Offline banner: global, renders once at <code>AppRoot.kt:241</code>. Snackbar: transient,
+           bottom-anchored, action button. Both use <code>offlineYellow</code> / <code>inversePrimary</code>.</p>
+        <span class="u">Used on · every screen (banner) · every screen (snackbar)</span>
+      </div>
+    </div>
+
+    <!-- Dialog / Bottom sheet -->
+    <div class="cell">
+      <div class="demo">
+        <div class="screen" style="width:320px; position:relative; height:280px; overflow:hidden">
+          <div class="scrim" style="position:static; background:none; padding:16px">
+            <div class="dlg"><h5>Delete this plot?</h5>
+              <p>Boundary data stays on the device until you sign out. Records already anchored cannot be removed.</p>
+              <div class="acts"><button class="tbtn">Cancel</button><button class="tbtn" style="color:var(--error)">Delete</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="screen" style="width:320px; position:relative; height:200px; overflow:hidden">
+          <div class="sheet-bot"><div class="grab"></div><h5>Add photo</h5><p class="sub">Camera, or choose from gallery</p>
+            <button class="linkrow"><span class="lt">Take photo</span><svg class="i s18 chev"><use href="#i-cam"/></svg></button>
+            <button class="linkrow"><span class="lt">Choose from gallery</span><svg class="i s18 chev"><use href="#i-img"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <div class="cap">
+        <b>Dialog · Bottom sheet</b>
+        <p>Dialog: 28 dp radius, scrim, actions right-aligned. Bottom sheet: 28 dp top radius, grab handle,
+           link rows. Both use <code>surface</code> background, no tint.</p>
+        <span class="u">Used on · every screen that mutates state</span>
+      </div>
+    </div>
+
+    <!-- Navbar -->
+    <div class="cell">
+      <div class="demo">
+        <div class="screen" style="padding:0">
+          <div class="navwrap">
+            <button class="navitem" aria-current="page"><span class="pill-ic"><svg class="i"><use href="#i-home"/></svg></span><span class="nl">Home</span></button>
+            <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-plus"/></svg></span><span class="nl">Monitor</span></button>
+            <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-co2"/></svg></span><span class="nl">Credits</span></button>
+            <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-wallet"/></svg></span><span class="nl">Wallet</span></button>
+            <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-user"/></svg></span><span class="nl">Profile</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="cap">
+        <b>Bottom navigation</b>
+        <p>Role-filtered, never a fixed five: <code>destinationsFor(role)</code> renders the subset
+           <code>tabsFor(role)</code> names, in that order. Hidden on <code>planting/create</code>.
+           Selected indicator: <code>primaryContainer</code> pill behind icon. Icon + <code>labelSmall</code>
+           SemiBold. The rail takes the same list.</p>
+        <span class="u">Used on · every authenticated screen (except planting/create) · see Role-filtered navigation</span>
+      </div>
+    </div>
+
+    <!-- Steps -->
+    <div class="cell">
+      <div class="demo">
+        <div class="screen" style="padding:14px">
+          <div class="steps"><span class="n">2/5</span><span class="s done"></span><span class="s now"></span>
+            <span class="s"></span><span class="s"></span><span class="s"></span></div>
+        </div>
+      </div>
+      <div class="cap">
+        <b>Steps</b>
+        <p>Onboarding progress. <code>done</code> = solid primary; <code>now</code> = half-filled;
+           upcoming = <code>outline-variant</code>. Counter <code>labelSmall</code> tabular.</p>
+        <span class="u">Used on · onboarding</span>
+      </div>
+    </div>
+
+    <!-- QR box -->
+    <div class="cell">
+      <div class="demo">
+        <div class="screen" style="padding:14px">
+          <div class="qrflex"><div class="qrbox"><svg class="i"><use href="#i-qr"/></svg></div>
+            <div><div class="code">bmrv:1</div><p class="prose" style="margin:6px 0 0; font-size:12px; color:var(--on-surface-variant)">
+              Verification link encodes the record ID and content hash only. No location, no personal data.</p>
+            </div></div>
+        </div>
+      </div>
+      <div class="cap">
+        <b>QR box</b>
+        <p>White quiet-zone panel, 132×132, glyph placeholder. Real QR rendered by
+           <code>QrBitmap.kt</code> (Compose <code>Canvas</code>). Caption carries the honesty disclaimer.</p>
+        <span class="u">Used on · verification · wallet (target)</span>
+      </div>
+    </div>
+
+    <!-- Image placeholder -->
+    <div class="cell">
+      <div class="demo">
+        <div class="screen" style="padding:14px">
+          <div class="imgph"><svg class="i"><use href="#i-img"/></svg></div>
+        </div>
+      </div>
+      <div class="cap">
+        <b>Image placeholder</b>
+        <p>4:3 aspect, gradient background, centred icon. <code>.sq</code> modifier for square. Real images
+           come from MediaStore / camera launcher.</p>
+        <span class="u">Used on · planting detail · add/edit plot · verification</span>
+      </div>
+    </div>
+
+    <!-- Buttons -->
+    <div class="cell">
+      <div class="demo">
+        <div class="screen" style="padding:14px">
+          <div style="display:flex; gap:8px; flex-wrap:wrap">
+            <button class="btn-filled"><svg class="i s18"><use href="#i-check"/></svg>Create planting activity</button>
+            <button class="btn-out">Cancel</button>
+            <button class="tbtn">Text button</button>
+          </div>
+        </div>
+      </div>
+      <div class="cap">
+        <b>Buttons</b>
+        <p><code>btn-filled</code> = primary action (emerald). <code>btn-out</code> = secondary (outlined).
+           <code>tbtn</code> = text button (dialog actions, links). 8 dp radius, 48 dp min height.</p>
+        <span class="u">Used on · every screen</span>
+      </div>
+    </div>
+
+    <!-- Avatar -->
+    <div class="cell">
+      <div class="demo">
+        <div class="screen" style="padding:14px">
+          <div class="sheet"><div class="row"><div class="l1 mid">
+            <span class="avatar">AO</span><span class="code" style="margin-left:12px">A. Otieno</span>
+            <span class="st">Field officer</span></div></div></div>
+        </div>
+      </div>
+      <div class="cap">
+        <b>Avatar</b>
+        <p>44 dp circle, initials, <code>surface-4</code> background. <code>.lg</code> = 64 dp for profile
+           header. Paired with name + role in a sheet row.</p>
+        <span class="u">Used on · planting detail · profile · team rows</span>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ── HONEST STATE RULE ───────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Honest State Rule</h2>
+  <p class="lede">From <code>DESIGN.md</code>: colour never converts pending / unverified / estimated into
+     verified-looking. The table below is the canonical encoding — every screen in this set follows it.</p>
+
+  <table>
+    <thead><tr><th>State</th><th>Dot</th><th>Word</th><th>Surface</th><th>Never</th></tr></thead>
+    <tbody>
+      <tr><td>Verified / anchored</td><td><span class="st ok">●</span></td><td>Verified</td>
+          <td><code>primary</code> text, <code>primary-container</code> surface</td>
+          <td>Never pair with a tinted icon tile</td></tr>
+      <tr><td>Pending / in progress</td><td><span class="st warn">●</span></td><td>Pending</td>
+          <td><code>tertiary</code> text, <code>tertiary-container</code> surface</td>
+          <td>Never show as verified</td></tr>
+      <tr><td>Failed / rejected</td><td><span class="st err">●</span></td><td>Failed</td>
+          <td><code>error</code> text, <code>error-container</code> surface</td>
+          <td>Never auto-retry without user action</td></tr>
+      <tr><td>Unverified / no data</td><td><span class="st">●</span></td><td>Unverified</td>
+          <td><code>outline</code> dot, <code>surface</code> background</td>
+          <td>Never invent a value</td></tr>
+      <tr><td>Estimated</td><td><span class="st warn">●</span></td><td>Estimate</td>
+          <td><code>tertiary</code> text, explicit <i>estimate</i> source label</td>
+          <td>Never present as baseline or monitoring</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ── STATE COVERAGE ──────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">State coverage</h2>
+  <p class="lede">Every screen in this set shows four canonical states. The copy below is the target —
+     each screen document repeats it verbatim where the state applies.</p>
+
+  <table>
+    <thead><tr><th>State</th><th>Icon</th><th>Heading</th><th>Body</th></tr></thead>
+    <tbody>
+      <tr><td>Loading</td><td><svg class="i s18"><use href="#i-refresh"/></svg></td>
+          <td>Loading…</td><td>Restoring secure session… / Fetching records…</td></tr>
+      <tr><td>Empty</td><td><svg class="i s18"><use href="#i-list"/></svg></td>
+          <td>No records yet</td><td>Add a project, plot, or activity to get started.</td></tr>
+      <tr><td>Offline</td><td><svg class="i s18"><use href="#i-cloud"/></svg></td>
+          <td>Offline</td><td>N records queued for upload. Data is safe on this device.</td></tr>
+      <tr><td>Error</td><td><svg class="i s18"><use href="#i-alert"/></svg></td>
+          <td>Couldn't load</td><td>Check your connection and try again. If the problem persists, contact support.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ── CHANGE LOG SPINE ────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">App-wide change log</h2>
+  <p class="lede">Moves that apply to every screen. Each screen document repeats the relevant rows in its
+     own change log with screen-specific detail.</p>
+
+  <table>
+    <thead><tr><th>Was</th><th>Now</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td class="was">Stacked <code>BahariCard</code>s, one per fact</td>
+          <td class="now">One <code>GroupSheet</code> with hairline rows</td>
+          <td>Groups, not cards. One encoding per status.</td></tr>
+      <tr><td class="was">Tinted icon tiles for every status</td>
+          <td class="now"><code>StatusDot</code> + word only</td>
+          <td>Colour is state, never decoration.</td></tr>
+      <tr><td class="was">Gradient hero panels (<code>BahariGradients.hero</code>)</td>
+          <td class="now">Flat <code>surface</code> with hairline border</td>
+          <td>Four of five gradient brushes already have no call site.</td></tr>
+      <tr><td class="was">Hand-rolled <code>Surface + RoundedCornerShape</code> per screen</td>
+          <td class="now"><code>GroupSheet</code> primitive, shared</td>
+          <td>One primitive set, adopted everywhere.</td></tr>
+      <tr><td class="was">Identifiers scattered across rows</td>
+          <td class="now"><code>Disclosure</code> with <code>bordered=false</code></td>
+          <td>Identifiers recede from the main scan path.</td></tr>
+      <tr><td class="was">Navy used for decoration (ID cards, splash)</td>
+          <td class="now">Navy reserved for trust panels only</td>
+          <td>Navy is trust real estate.</td></tr>
+      <tr><td class="was">Numbers without sources</td>
+          <td class="now">Every number carries <i>baseline</i> / <i>monitoring</i> / <i>derived</i> / <i>estimate</i></td>
+          <td>Numbers are the product.</td></tr>
+      <tr><td class="was">Invented empty states per screen</td>
+          <td class="now">Four canonical states, same copy everywhere</td>
+          <td>Same four states on every screen.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ── FINDINGS ────────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Findings</h2>
+  <p class="lede">Drift, gaps, and deferred work surfaced while building this set. Each item is verifiable
+     against the current code.</p>
+
+  <div class="findings">
+    <div class="find hi"><h5>Extended palette: 6 of 18 slots unused</h5>
+      <p><code>cyan</code>, <code>onCyan</code>, <code>slate</code>, <code>onSlate</code>,
+         <code>navyCard</code>, <code>skeletonDark</code> have no call site outside <code>Theme.kt</code>.
+         Of the remaining 12, eight are used only by the legacy <code>BahariComponents</code> kit.
+         <b>Recommendation</b>: retire the unused six; migrate the legacy-only eight to the M3 scheme
+         as screens adopt the new primitives.</p></div>
+
+    <div class="find hi"><h5>Gradient brushes: 4 of 5 unused</h5>
+      <p><code>BahariGradients.blueIdCard</code>, <code>walletCard</code>, <code>splash</code>,
+         <code>emerald</code> have no call site. Only <code>hero</code> is used (once, in
+         <code>ModuleEntryScreen</code>). <b>Recommendation</b>: delete the four dead brushes; replace
+         the <code>hero</code> use with a flat surface.</p></div>
+
+    <div class="find"><h5>Shape-token drift: proof panels</h5>
+      <p><code>DESIGN.md</code> specifies 18 dp for large proof/wallet panels. <code>Theme.kt</code>
+         exposes 8 / 12 / 16 / 20 / 24 dp — no 18 dp slot. Proof panels currently use <code>large</code>
+         (20 dp). <b>Recommendation</b>: add a <code>proof</code> shape token at 18 dp, or accept 20 dp
+         and update DESIGN.md.</p></div>
+
+    <div class="find"><h5><code>OfflineBanner</code> restyle deferred</h5>
+      <p>The banner renders globally once at <code>AppRoot.kt:241</code> using the legacy
+         <code>offlineYellow</code> extended colour. The wireframe system specifies the same colour, so
+         the visual is consistent — but the banner still uses a hand-rolled <code>Surface</code> rather
+         than the new <code>banner</code> primitive. <b>Recommendation</b>: migrate when the shell is
+         touched next.</p></div>
+
+    <div class="find"><h5><code>ProjectActivityDto.createdAt</code> gap</h5>
+      <p>The DTO does not expose a creation timestamp; the list screen derives a period from
+         <code>startDate</code> / <code>endDate</code>. The detail screen shows the same derived period.
+         <b>Recommendation</b>: add <code>createdAt</code> to the DTO and render it in the disclosure.</p></div>
+
+    <div class="find"><h5>Material 3 <code>suffixText</code> absent</h5>
+      <p><code>compose-bom:2024.12.01</code>'s resolved <code>material3</code> jar has no
+         <code>suffixText</code> parameter on <code>OutlinedTextField</code>. The planting form uses the
+         <code>suffix</code> composable slot instead. <b>Note</b>: documented for future migrations.</p></div>
+
+    <div class="find"><h5>QR is real, not a glyph</h5>
+      <p>The wireframe uses a glyph placeholder (<code>#i-qr</code>). The app renders real QR codes via
+         <code>QrBitmap.kt</code> (Compose <code>Canvas</code>, 29×29 modules, no location or personal
+         data in the payload). <b>Note</b>: the placeholder is honest wireframe vocabulary; the real
+         component is production-ready.</p></div>
+
+    <div class="find"><h5>Role legibility on the shell</h5>
+      <p>Four tour roles (Manager, Monitor, Verifier, Buyer) land on different first screens, but the
+         bottom bar looks identical for all of them. <b>Recommendation</b>: surface the active role in
+         the profile header or as a subtle bar label — not as a tinted tab.</p></div>
+  </div>
+</section>
+
+<!-- ── FOOTER ──────────────────────────────────────────────────────────── -->
+<footer>
+  <div class="sources">
+    <div><b>Sources</b></div>
+    <div><code>android/app/src/main/java/ke/co/baharilink/baharimrv/ui/AppRoot.kt</code> — routes, shell, role landing</div>
+    <div><code>ui/theme/Theme.kt</code> — colour scheme, extended palette, gradients, shapes</div>
+    <div><code>ui/theme/Type.kt</code> — type roles</div>
+    <div><code>DESIGN.md</code> — The Field Evidence Ledger, Honest State Rule, radii, spacing</div>
+    <div><code>ui/components/Common.kt</code> — new primitives (GroupSheet, Disclosure, SheetDefRow, StatusDot, FigureCell, NavyLedgerCard)</div>
+    <div><code>ui/components/BahariComponents.kt</code> — legacy kit (BahariCard, BahariIconBackground, BahariGradientCard, BahariStatusPill, BahariChip, BahariDashedBox)</div>
+    <div><code>ui/verification/QrBitmap.kt</code> — real QR renderer</div>
+    <div><code>ui/planting/PlantingListScreen.kt</code>, <code>PlantingDetailScreen.kt</code>, <code>PlantingActivityScreen.kt</code> — shipped redesign</div>
+    <div>Rendered in Firefox 162 headless at 360 dp logical width — not by Jetpack Compose.</div>
+  </div>
+</footer>
+
+</div>
+
+<script>
+const annot = document.getElementById('tAnnot'), theme = document.getElementById('tTheme');
+annot.addEventListener('click', () => {
+  const on = annot.getAttribute('aria-pressed') === 'true';
+  annot.setAttribute('aria-pressed', String(!on));
+  document.body.classList.toggle('annot', !on);
+});
+theme.addEventListener('click', () => {
+  const on = theme.getAttribute('aria-pressed') === 'true';
+  theme.setAttribute('aria-pressed', String(!on));
+  theme.textContent = on ? 'Dark scheme' : 'Light scheme';
+  document.querySelectorAll('.screen').forEach(s => s.setAttribute('data-scheme', on ? 'light' : 'dark'));
+});
+</script>
+</body>
+</html>

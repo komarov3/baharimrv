@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BahariMRV — monitoring · field capture, satellite, monitor assignment</title>
+<link rel="stylesheet" href="system.css">
+</head>
+<body class="annot">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4.5M11 5.5 4.5 12l6.5 6.5"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5.5 15.5 12 9 18.5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6.5 9.5 12 15l5.5-5.5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M6.5 14.5 12 9l5.5 5.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.6"/><path d="M20.2 20.2 16 16"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-remove" viewBox="0 0 24 24"><path d="M5.5 12h13"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v10M8 10.5l4 4 4-4M4.5 19.5h15"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 19.5v-10M8 13.5l4-4 4 4M4.5 4.5h15"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.5 19.5h3.2L18.4 8.8a1.8 1.8 0 0 0-2.5-2.5L5.2 17v2.5z"/><path d="M14.6 7.6l2.5 2.5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.8 7h14.4M9.5 7V4.6h5V7M6.6 7l.9 12.5h9l.9-12.5"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8.5h3.1l1.5-2.2h6.8l1.5 2.2H20v10H4z"/><circle cx="12" cy="13.2" r="3.2"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="13" rx="2"/><path d="M4.6 16.4l4.2-3.8 3.2 2.7 3-2.4 4.4 3.9"/><circle cx="9.2" cy="9.8" r="1.3"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.8 12.5h5.4M9.8 16h5.4"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8.5 7h11M8.5 12h11M8.5 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 20.5s6.6-5.7 6.6-10.4A6.6 6.6 0 0 0 5.4 10c0 4.7 6.6 10.5 6.6 10.5z"/><circle cx="12" cy="9.8" r="2.4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M13.6 10.4l2.9-2.9a3.4 3.4 0 1 0-4.8-4.8l-1 1"/><path d="M10.4 13.6l-2.9 2.9a3.4 3.4 0 1 0 4.8 4.8l1-1"/><path d="M9.2 14.8l5.6-5.6"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19.5C5 11 11 5 19.5 4.5c.3 8.7-5.3 14.6-14.5 15z"/><path d="M5 19.5c3.4-3.4 6.3-5.6 10.2-7.4"/></symbol>
+  <symbol id="i-sprout" viewBox="0 0 24 24"><path d="M12 20.5V11"/><path d="M12 12.5C12 8.6 9.2 6 5.5 6c0 3.9 2.8 6.5 6.5 6.5z"/><path d="M12 14.5c0-3.3 2.4-5.8 5.8-5.8 0 3.3-2.5 5.8-5.8 5.8z"/></symbol>
+  <symbol id="i-co2" viewBox="0 0 24 24"><path d="M12 20.5c-4 0-7-3-7-6.8C5 8.6 9.4 4.5 18 3.5c0 9.2-3 17-6 17z"/><path d="M9.5 13.5c1.6-1.7 3.2-2.8 5.2-3.7"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5l7 2.6v5.2c0 4.6-2.9 7.6-7 9-4.1-1.4-7-4.4-7-9V6.1z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.4"/><path d="M8.4 10.5V8a3.6 3.6 0 0 1 7.2 0v2.5"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8.4" cy="15.6" r="3.9"/><path d="M11.2 12.8 19.5 4.5M16.2 7.8l2.4 2.4M13.6 10.4l2.4 2.4"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.2v4h-4"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M4.5 11a7.5 7.5 0 0 1 12.6-5.3"/><path d="M19.5 13a7.5 7.5 0 0 1-12.6 5.3"/><path d="M17.4 3.2v2.8h-2.8M6.6 20.8V18h2.8"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4.2 20.5 19.5h-17z"/><path d="M12 10v4.2M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 11v5.5M12 7.8h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.8 4.8L19 7"/></symbol>
+  <symbol id="i-checkc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M8.4 12.4l2.4 2.4 4.8-5"/></symbol>
+  <symbol id="i-xc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M9.4 9.4l5.2 5.2M14.6 9.4l-5.2 5.2"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M6.2 6.2l11.6 11.6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="18.5" r="1.4"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 12 12"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8a1.5 1.5 0 0 0 1.5 1.5h2.5"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4.5M8.6 8 12 4.5 15.4 8"/><path d="M5.5 13.5v5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-5"/></symbol>
+  <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 15.5h2.2V19H4zM9.4 11.5h2.2V19H9.4zM14.8 8h2.2v11h-2.2zM20 4.5h.2v14.5H20z"/></symbol>
+  <symbol id="i-batt" viewBox="0 0 24 24"><rect x="3" y="8.5" width="16" height="7" rx="2"/><path d="M21 11v2.5"/></symbol>
+  <symbol id="i-sat" viewBox="0 0 24 24"><path d="M12 20.5V16"/><path d="M8.6 16h6.8"/><rect x="9.4" y="9.6" width="5.2" height="5.2" rx="1" transform="rotate(45 12 12.2)"/><path d="M6.4 9.2 4.2 7M9.2 4.2 7 6.4"/><path d="M17.6 3.6a4.4 4.4 0 0 1 2.8 2.8"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7.5 18.5h9.2a3.8 3.8 0 0 0 .4-7.6 5.4 5.4 0 0 0-10.2-1.4A3.9 3.9 0 0 0 7.5 18.5z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 3.6v2.1M12 18.3v2.1M3.6 12h2.1M18.3 12h2.1M6.1 6.1l1.5 1.5M16.4 16.4l1.5 1.5M17.9 6.1l-1.5 1.5M7.6 16.4l-1.5 1.5"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3.5 9.5c2.2-2.4 4.4-2.4 6.6 0s4.4 2.4 6.6 0 2.6-1.8 3.8-1"/><path d="M3.5 15.5c2.2-2.4 4.4-2.4 6.6 0s4.4 2.4 6.6 0 2.6-1.8 3.8-1"/></symbol>
+  <symbol id="i-ruler" viewBox="0 0 24 24"><rect x="2.8" y="8.6" width="18.4" height="6.8" rx="1.6"/><path d="M7 8.6v3M11 8.6v4M15 8.6v3M19 8.6v4"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 19.5h16"/><path d="M6.5 16V11M11 16V6.5M15.5 16v-6M20 16v-3"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4.5 10.5 12 4.5l7.5 6v9h-5.4v-5.2H9.9v5.2H4.5z"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="17" height="12.5" rx="2.4"/><path d="M3.5 10.5h17"/><circle cx="16.4" cy="15" r="1.1"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12.5" rx="2.4"/><path d="M3 10.5h18M6.5 14.8h4"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.8v8.4M14.4 9.6a2.6 2.6 0 0 0-4.6 1.3c0 2.6 4.6 1.4 4.6 3.9a2.6 2.6 0 0 1-4.6 1.4"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.6" r="3.8"/><path d="M5.2 20c.6-4 3.3-6 6.8-6s6.2 2 6.8 6"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9.4" cy="9" r="3.3"/><path d="M3.6 19.4c.5-3.4 2.8-5.2 5.8-5.2s5.3 1.8 5.8 5.2"/><path d="M16 6.2a3.2 3.2 0 0 1 0 6.2M17.6 14.6c2.1.6 3.2 2.3 3.5 4.8"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2.2"/><path d="M4 10h16M8.6 6V4.2M15.4 6V4.2"/><path d="M8.4 13.6h2.2M8.4 16.8h2.2M13.4 13.6h2.2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.4V12l3.4 2.2"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.6 10.4a5.4 5.4 0 0 1 10.8 0c0 4 1.4 5.4 1.4 5.4H5.2s1.4-1.4 1.4-5.4z"/><path d="M10.2 18.6a2 2 0 0 0 3.6 0"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6.5h16M7 12h10M10 17.5h4"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M3.8 12h16.4M12 3.8c2.4 2.4 3.4 5.2 3.4 8.2s-1 5.8-3.4 8.2c-2.4-2.4-3.4-5.2-3.4-8.2s1-5.8 3.4-8.2z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M9.8 9.6a2.3 2.3 0 0 1 4.5.7c0 1.6-2.3 1.8-2.3 3.4"/><path d="M12 16.8h.01"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.8 12S6.4 6.2 12 6.2 21.2 12 21.2 12 17.6 17.8 12 17.8 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14.5 7.5V5.4a1.4 1.4 0 0 0-1.4-1.4H5.9a1.4 1.4 0 0 0-1.4 1.4v13.2A1.4 1.4 0 0 0 5.9 20h7.2a1.4 1.4 0 0 0 1.4-1.4v-2.1"/><path d="M9.5 12h10M16.5 8.8 19.7 12l-3.2 3.2"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><path d="M13.5 13.5h3v3h-3zM19.5 13.5v3M16.5 19.5h3.5M13.5 19.5h.01"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5M4.8 12h14.4"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6.5 20.5V4.2M6.5 5.2h11l-2.2 4 2.2 4h-11"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.2"/><path d="M4.2 7.2 12 13l7.8-5.8"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.6" y="3" width="10.8" height="18" rx="2.6"/><path d="M10.4 17.8h3.2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5 18.5 12 8 18.5z"/></symbol>
+  <symbol id="i-up-arrow" viewBox="0 0 24 24"><path d="M12 19V5.5M6.5 11 12 5.5 17.5 11"/></symbol>
+  <symbol id="i-down-arrow" viewBox="0 0 24 24"><path d="M12 5v13.5M6.5 13 12 18.5 17.5 13"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 3.5a2.6 2.6 0 0 1 2.6 2.6v5.2a2.6 2.6 0 0 1-5.2 0V6.1A2.6 2.6 0 0 1 12 3.5z"/><path d="M5.8 11.4a6.2 6.2 0 0 0 12.4 0M12 17.6v2.9M8.6 20.5h6.8"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/></symbol>
+</defs></svg>
+
+<div class="wrap">
+
+<div class="dochead">
+  <h1>Monitoring — field capture, satellite passes, monitor assignment</h1>
+  <p>Three screens that decide what a claim is worth: the record a monitor files with their own hands, the
+     Sentinel-2 pass that is supposed to corroborate it, and the list that assigns people to plots. All three
+     carry honest disclaimers already. The problem is ordering — on Monitor the attestation checkbox sits
+     under fourteen stacked cards, and on Satellite the one figure that matters (<code>changeAbs</code>) is
+     the fourth row in a card of six. This wireframe puts the measurement first and the qualifier next to it.</p>
+  <div class="tags">
+    <span class="tag hi">Wireframe · not shipped</span>
+    <span class="tag">Mode: Operate</span>
+    <span class="tag">Platform: Android · Material 3</span>
+    <span class="tag">Tokens: Theme.kt + DESIGN.md</span>
+    <span class="tag">360 dp logical width</span>
+    <span class="tag">2026-12-30</span>
+  </div>
+</div>
+
+<div class="toolbar">
+  <span class="lbl">Review</span>
+  <button class="btn" id="tAnnot" aria-pressed="true">Annotations</button>
+  <button class="btn" id="tTheme" aria-pressed="false">Dark scheme</button>
+  <span class="spacer"></span>
+  <span class="warn">Sample values — not live project, satellite, or financial data.</span>
+</div>
+
+<!-- ── POV ──────────────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Design position</h2>
+  <p class="lede">The Monitor screen is a form that has been buried under its own status. Sixteen stacked
+     containers, of which the four that actually change what gets signed — coordinates, counts, evidence,
+     attestation — are the ones a field officer touches. The redesign keeps every string, every tone rule and
+     every disclaimer, and reorders them so the record is built top-to-bottom and the sync state reads as a
+     ledger underneath.</p>
+  <div class="principles">
+    <div class="principle"><b>Capture reads as one form, not fifteen cards</b><span>Counts, observations and
+      media sit in hairline groups on a single surface. <code>LedgerCard</code> per section becomes
+      <code>.sect</code> + <code>.sheet</code>, the same shape the planting form already uses.</span></div>
+    <div class="principle"><b>Coordinate provenance is a dot, not a badge</b><span><code>GPS ±8 m</code> is
+      green because a device fix was read. <code>Manual coords · unverified</code> is amber because it was
+      typed. The word <i>unverified</i> is never allowed to render in the positive tone — the Honest State
+      Rule applied to the field.</span></div>
+    <div class="principle"><b>Attestation is the last thing, and it is unmistakable</b><span>The checkbox and
+      the save button form one block at the bottom of the flow, with the local commitment fingerprint bound
+      to them. Nothing else on the screen competes with it.</span></div>
+    <div class="principle"><b>NDVI is a signal, and it says so beside the number</b><span>The change figure
+      gets the hero treatment and the <i>"Below 60% of the project plots were measured…"</i> notice is
+      anchored to it, not stacked below the acquisitions list.</span></div>
+    <div class="principle"><b>One timeline for all evidence</b><span>Sync states render through the Proof
+      Timeline vocabulary used on the planting report and the verification screen, so
+      <code>ANCHORING</code> looks like <code>ANCHORING</code> everywhere in the app.</span></div>
+    <div class="principle"><b>Nothing is invented, nothing is hidden</b><span>Fields the API returns but the
+      screen drops — <code>MonitorDto.role</code>, <code>changePct</code>, <code>resultHash</code>,
+      <code>windowStart/End</code> — are either shown or listed in the findings. Silent omission is the one
+      failure mode this set is not allowed to add.</span></div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     FIELD MONITORING
+     ══════════════════════════════════════════════════════════════════════ -->
+<section>
+  <h2 class="sec">Field monitoring</h2>
+
+  <div class="stage">
+    <div>
+      <div class="framecap">
+        <div class="n">Monitor · capture</div>
+        <h3>Field monitoring</h3>
+        <p>Replaces <code>ui/monitor/MonitorScreen.kt</code> — <code>ContextHeader</code> + <code>FlowRow</code>
+           of chips + 5 <code>LedgerCard</code>s + <code>BahariDashedBox</code> + <code>Notice</code>s +
+           <code>ExpandableSection</code>.</p>
+      </div>
+      <div class="phone">
+        <div class="screen">
+          <div class="sysbar"><span>07:12</span><span class="r"><svg class="i s16"><use href="#i-signal"/></svg><svg class="i s16"><use href="#i-batt"/></svg></span></div>
+          <div class="appbar">
+            <div class="ttl"><div class="t">Field monitoring</div>
+              <div class="s">Plot plt-9f2a · MRV capture <span class="mk" title="1">1</span></div></div>
+            <button class="ib" aria-label="Submission history (4)"><svg class="i"><use href="#i-list"/></svg></button>
+          </div>
+
+          <div class="scroll">
+            <div class="head">
+              <div class="l2">
+                <span class="st ok">GPS ±8 m</span>
+                <span class="st warn">3 queued</span>
+                <span class="mk" title="2">2</span>
+              </div>
+              <div class="l2"><span class="pill">Plot plt-9f2a</span><span class="pill">v1.4</span>
+                <span class="meta">2 photo <em>·</em> 1 voice</span></div>
+            </div>
+
+            <div class="body">
+
+              <!-- survival count -->
+              <div class="sect">
+                <h4>Survival count <span class="mk" title="3">3</span></h4>
+                <div class="dates">
+                  <div class="field" style="margin:0"><label for="mAlive">Alive</label>
+                    <div class="inp"><input id="mAlive" inputmode="numeric" value="182"></div></div>
+                  <div class="field" style="margin:0"><label for="mPlanted">Planted</label>
+                    <div class="inp"><input id="mPlanted" inputmode="numeric" value="200"></div></div>
+                </div>
+                <div class="dates" style="margin-top:14px">
+                  <div class="field" style="margin:0"><label for="mH">Avg height (m)</label>
+                    <div class="inp"><input id="mH" inputmode="decimal" value="0.9"></div></div>
+                  <div class="field" style="margin:0"><label for="mSp">Species</label>
+                    <div class="inp"><input id="mSp" value="Rhizophora mucronata"></div></div>
+                </div>
+                <p class="hint">Survival is reported as the two counts you entered. The app never divides them
+                   into a percentage — <code>aliveCount</code> and <code>plantedCount</code> are the server
+                   fields.</p>
+              </div>
+
+              <!-- observations -->
+              <div class="sect">
+                <h4>Field observations (optional) <span class="mk" title="4">4</span></h4>
+                <div class="field" style="margin:0">
+                  <div class="inp" style="align-items:flex-start; padding:12px 14px; min-height:104px">
+                    <textarea style="flex:1;min-width:0;border:0;background:none;outline:none;resize:none;font:400 15px/22px var(--font);color:var(--on-surface)">Tidal window 06:20–07:05. Browning on the 2024 planting block, worst along the eastern channel. Crab grazing visible on ~15% of sampled leaves.</textarea>
+                  </div>
+                </div>
+                <p class="caption" style="margin-top:8px">218/4000 characters · included in the signed/synced
+                   payload</p>
+              </div>
+
+              <!-- media -->
+              <div class="sect">
+                <h4>Evidence <span class="mk" title="5">5</span></h4>
+                <button class="addphoto">
+                  <svg class="i s20" style="flex:none"><use href="#i-cam"/></svg>
+                  <span class="ap"><span class="at">Photos · 2 attached</span>
+                    <span class="as">Camera photos keep field coords · gallery photos keep their own time and no claimed GPS</span></span>
+                  <svg class="i s18 chev" style="flex:none"><use href="#i-add"/></svg>
+                </button>
+                <div class="sheet" style="margin-top:10px">
+                  <div class="row static">
+                    <div class="l1"><span class="code">IMG_2041.jpg</span>
+                      <span class="end"><button class="tbtn" style="color:var(--on-surface-variant); padding:8px" aria-label="Remove IMG_2041.jpg"><svg class="i s18"><use href="#i-trash"/></svg></button></span></div>
+                    <div class="mt">photo <em>·</em> hashed on save <em>·</em> coords -4.05, 39.67</div>
+                  </div>
+                  <div class="row static">
+                    <div class="l1"><span class="code">IMG_2042.jpg</span>
+                      <span class="end"><button class="tbtn" style="color:var(--on-surface-variant); padding:8px" aria-label="Remove IMG_2042.jpg"><svg class="i s18"><use href="#i-trash"/></svg></button></span></div>
+                    <div class="mt">photo <em>·</em> hashed on save <em>·</em> coords -4.05, 39.67</div>
+                  </div>
+                  <div class="row static">
+                    <div class="l1"><span class="code">Voice observation</span><span class="st ok">UPLOADED</span></div>
+                    <div class="mt">voice <em>·</em> hashed on save <em>·</em> coords inherited from record or none</div>
+                    <div style="margin-top:10px"><button class="tbtn" style="padding-left:0">Transcribe</button></div>
+                  </div>
+                </div>
+                <button class="btn-out" style="margin-top:10px"><svg class="i s18"><use href="#i-mic"/></svg>Record another voice observation</button>
+                <p class="caption" style="margin-top:10px">2 photo · 1 voice attached. Media is SHA-256 hashed
+                   before the record is saved locally.</p>
+              </div>
+
+              <!-- context -->
+              <div class="sect">
+                <h4>Plot, activity &amp; location <span class="mk" title="6">6</span></h4>
+                <button class="linkrow">
+                  <span class="lt">Context set for this record
+                    <span class="ls">Kraka Mangrove <em>·</em> plt-9f2a <em>·</em> mangrove_restoration <em>·</em> v1.4</span></span>
+                  <span class="st ok">Set</span>
+                  <svg class="i s18 chev"><use href="#i-edit"/></svg>
+                </button>
+              </div>
+
+              <!-- attestation + save -->
+              <div class="sect" style="border-bottom:0">
+                <label class="prow long" style="padding:14px 0">
+                  <span class="pth" style="width:22px; height:22px; border-radius:6px; background:var(--primary);
+                    border-color:var(--primary); color:var(--on-primary)"><svg class="i s16"><use href="#i-check"/></svg></span>
+                  <span class="pm"><span class="a">I attest that this monitoring record reflects my field observation.</span>
+                    <span class="b">Local commitment fingerprint syncs with your record</span></span>
+                  <span class="mk" title="7">7</span>
+                </label>
+                <button class="btn-filled">Save monitoring record</button>
+                <button class="btn-out" style="margin-top:8px"><svg class="i s18"><use href="#i-sync"/></svg>Sync 3 records &amp; 2 uploads</button>
+              </div>
+
+            </div>
+          </div>
+
+          <div class="navwrap">
+            <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-home"/></svg></span><span class="nl">Home</span></button>
+            <button class="navitem" aria-current="page"><span class="pill-ic"><svg class="i"><use href="#i-chart"/></svg></span><span class="nl">Monitor</span></button>
+            <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-co2"/></svg></span><span class="nl">Credits</span></button>
+            <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-wallet"/></svg></span><span class="nl">Wallet</span></button>
+            <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-user"/></svg></span><span class="nl">Profile</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="parts">
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>The header becomes the app bar</b><span><code>MonitorScreen</code>
+          has no top bar at all — it opens on a <code>ContextHeader</code> whose subtitle is the template
+          <code>"Plot ${state.plotId.ifBlank { "not set" }} · MRV capture"</code>. Because the screen is a
+          bottom-nav destination there is no back arrow to draw, so the title slot is free. The plot ID moves
+          into the subtitle where it already lives, and the header summary chip leaves the title row (note 2).</span></div></li>
+        <li><span class="ni">2</span><div><b>Four chips become one status line + one metadata line</b><span>Today
+          a <code>FlowRow</code> renders up to three <code>BahariChip</code>s plus a <code>StatusChip</code> from
+          <code>SyncHeaderSummary</code>, all at the same weight. The coordinate source and the queue count are
+          states, so they render as dot + word through the shared tone rule; the plot ID and methodology version
+          are metadata, so they render as pills. <code>coordinateSourceLabel()</code> output is verbatim:
+          <code>gps → "GPS ±8 m"</code>, <code>network → "Network location ±45 m · not satellite GPS"</code>,
+          <code>manual → "Manual coords · unverified"</code>, <code>NONE → "No GPS fix yet"</code>.</span></div></li>
+        <li><span class="ni">3</span><div><b>Counts are the first thing, because they are the claim</b><span>The
+          <code>MicroLabel("Survival count")</code> card is currently item 4 of 16, below the offline notice.
+          It moves to the top and becomes a two-row grid of the four real entity fields
+          (<code>aliveCount</code>, <code>plantedCount</code>, <code>averageHeightMeters</code>,
+          <code>species</code>). No derived survival percentage is shown anywhere — the wireframe states that
+          explicitly so a reviewer does not look for one.</span></div></li>
+        <li><span class="ni">4</span><div><b>The character counter keeps its sentence</b><span><code>"N/4000
+          characters · included in the signed/synced payload"</code> is one of the few places in the app that
+          tells a user where their words go. It stays as the caption under the field, driven by
+          <code>MonitoringRepository.MAX_OBSERVATIONS_LENGTH</code> rather than a literal.</span></div></li>
+        <li><span class="ni">5</span><div><b>Media rows drop the icon tiles</b><span>Each evidence item is a
+          <code>LedgerCard</code> with a <code>BahariIconBackground(GREEN|VIOLET)</code> tile. The tile carries
+          no information the filename does not. Evidence becomes hairline rows inside one sheet, keeping the
+          exact sub-line <code>"${evidence.kind.name.lowercase()} · hashed on save · $coords"</code> and the
+          per-file remove button whose content description is <code>"Remove ${evidence.originalFileName}"</code>.
+          The media summary keeps the app's literal singular: <i>"2 photo · 1 voice attached."</i> — see the
+          findings.</span></div></li>
+        <li><span class="ni">6</span><div><b>Context becomes one row that opens the sheet</b><span>The
+          <code>LedgerCard</code> for <code>"Plot, activity &amp; location"</code> already computes
+          <code>contextSet</code> and renders <code>"Set"</code> / <code>"Required"</code>. It becomes a single
+          <code>.linkrow</code> whose subtitle is the four selected values, so an officer can see what they are
+          about to sign without opening anything.</span></div></li>
+        <li><span class="ni">7</span><div><b>Attestation and save are one block</b><span>The checkbox row, the
+          commitment-fingerprint line and the 52 dp save button are items 12–14 today, separated by two
+          <code>Notice</code> slots that usually render nothing. They collapse into a single footer block:
+          the sentence, the fingerprint, the action. The disabled condition is unchanged
+          (<code>!state.saving &amp;&amp; !state.recording</code>), and validation still surfaces through
+          <code>readableMessage()</code> — e.g. <i>"Confirm the monitor attestation before saving"</i>.</span></div></li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- ── submission history ─────────────────────────────────────────────── -->
+  <div class="stage" style="margin-top:56px">
+    <div>
+      <div class="framecap">
+        <div class="n">Monitor · queue</div>
+        <h3>Submission history</h3>
+        <p><code>ExpandableSection("Submission history (N)")</code> + <code>QueuedRecordRow</code> — the same
+           records, promoted out of a collapsed section.</p>
+      </div>
+      <div class="phone">
+        <div class="screen">
+          <div class="sysbar"><span>07:26</span><span class="r"><svg class="i s16"><use href="#i-signal"/></svg><svg class="i s16"><use href="#i-batt"/></svg></span></div>
+          <div class="appbar">
+            <button class="ib" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+            <div class="ttl"><div class="t">Submission history</div><div class="s">4 records on this device</div></div>
+            <button class="ib" aria-label="Sync now"><svg class="i"><use href="#i-sync"/></svg></button>
+          </div>
+
+          <div class="scroll">
+            <div class="body" style="padding-top:14px">
+
+              <div class="metarow stack">
+                <span class="cnt"><b>1</b> queued <em>·</em> <b>1</b> uploading <em>·</em> <b>1</b> conflict <em>·</em> <b>1</b> anchored</span>
+                <button class="tbtn">Sync 3 records &amp; 2 uploads</button>
+              </div>
+
+              <div class="sheet">
+                <div class="row static">
+                  <div class="l1"><span class="code">plt-9f2a • Rhizophora mucronata</span>
+                    <span class="st warn">ON DEVICE</span></div>
+                  <div class="mt">182/200 alive • 0.9 m avg • GPS ±8 m <span class="mk" title="1">1</span></div>
+                  <div class="chiprow" style="margin-top:10px">
+                    <button class="chip" style="min-height:32px; padding:0 10px; font-size:12px">Inside plot boundary</button>
+                  </div>
+                  <p class="prose" style="margin-top:10px">Notes: Tidal window 06:20–07:05. Browning on the 2024
+                     planting block, worst along the eastern channel.</p>
+                  <p class="caption" style="margin-top:8px">3 evidence • photo: UPLOADED, photo: PENDING, voice: UPLOADED</p>
+                  <div class="acts left" style="margin-top:12px">
+                    <button class="btn-out" style="width:auto; min-height:40px; padding:0 14px; font-size:13px">Retry</button>
+                    <button class="btn-out" style="width:auto; min-height:40px; padding:0 14px; font-size:13px; color:var(--error)">Discard local draft</button>
+                  </div>
+                  <details class="disc" style="margin-top:12px">
+                    <summary><span class="dh">Record IDs &amp; commitment</span>
+                      <svg class="i s18 chev"><use href="#i-down"/></svg></summary>
+                    <div class="inner"><div class="defs">
+                      <div class="def"><span class="k">Client ID</span><span class="v mono">c-7f2a91c4-0b8e</span></div>
+                      <div class="def"><span class="k">Server ID</span><span class="v mut">Not assigned</span></div>
+                      <div class="def"><span class="k">Commitment</span><span class="v mono">4f8ac1c9d2e7b03a15cc…</span></div>
+                    </div></div>
+                  </details>
+                </div>
+              </div>
+
+              <div class="sect" style="margin-top:16px">
+                <h4>Conflict <span class="mk" title="2">2</span></h4>
+                <div class="sheet">
+                  <div class="row static">
+                    <div class="l1"><span class="code">plt-4c17 • Avicennia marina</span>
+                      <span class="st err">SYNC CONFLICT</span></div>
+                    <div class="mt">96/120 alive • 1.4 m avg • Manual coords · unverified</div>
+                    <div class="notice err" style="margin-top:12px">
+                      <div class="nh"><svg class="i"><use href="#i-alert"/></svg>Sync conflict</div>
+                      <p>Server already has a different record with this clientId. Resubmit corrections as a
+                         new record (new clientId). <i>The two-word heading is the addition — today the whole
+                         fallback string renders as the notice body with no heading.</i></p>
+                      <p>Resubmitting as a new draft gives it a fresh clientId and copies media bytes. The
+                         original conflict is kept until you discard it.</p>
+                      <div class="acts"><button class="tbtn">Discard local copy</button>
+                        <button class="btn-filled" style="width:auto; min-height:40px; padding:0 16px; font-size:14px; border-radius:10px">Resubmit as new draft</button></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sect" style="margin-top:16px; border-bottom:0">
+                <h4>Settled <span class="mk" title="3">3</span></h4>
+                <div class="sheet">
+                  <div class="row static">
+                    <div class="l1"><span class="code">plt-9f2a • Rhizophora mucronata</span>
+                      <span class="st ok">ANCHORED</span></div>
+                    <div class="mt">174/200 alive • 0.8 m avg • GPS ±11 m</div>
+                    <div class="mt">2 evidence • photo: UPLOADED, photo: UPLOADED</div>
+                  </div>
+                  <div class="row static">
+                    <div class="l1"><span class="code">plt-2d88 • Corms</span>
+                      <span class="st warn">UPLOADING</span></div>
+                    <div class="mt">64/70 alive • 0.6 m avg • Network location ±45 m · not satellite GPS</div>
+                    <div class="notice info" style="margin-top:10px">
+                      <p>Upload in progress — local draft cannot be discarded while uploading.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="parts">
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>History is a queue, so it gets a queue header</b><span>The counts
+          already exist as five separate flows (<code>pendingCount</code>, <code>conflictCount</code>,
+          <code>failedCount</code>, <code>pendingEvidenceCount</code>, <code>failedEvidenceCount</code>) and
+          are only ever shown through <code>SyncHeaderSummary</code>'s first-match-wins string. The header row
+          shows them all, and the sync button keeps its exact label logic:
+          <code>"Sync 3 records &amp; 2 uploads"</code> when both kinds are pending,
+          <code>"Sync 3 queued records"</code>, <code>"Upload 2 pending media files"</code>,
+          <code>"No queued records"</code>.</span></div></li>
+        <li><span class="ni">2</span><div><b>Conflict copy is kept in full</b><span>Both sentences — the fallback
+          and the explainer — are already written and are unusually good. They move from a raw
+          <code>Text(it, color = error)</code> under the row into one inline notice with the two actions that
+          resolve it. Action sets stay exactly as coded: <code>ON_DEVICE</code> → Retry + Discard local draft;
+          <code>SYNC_FAILED</code> → Retry + Copy as new draft + Discard; <code>SYNC_CONFLICT</code> → Resubmit
+          as new draft + Discard local copy; <code>UPLOADING</code> → none.</span></div></li>
+        <li><span class="ni">3</span><div><b>Rows are grouped by what you can do about them</b><span>Records come
+          from <code>repository.records</code> ordered <code>createdAtEpochMs DESC</code>. The wireframe keeps
+          that order inside each group and groups by actionability, because a monitor on a boat needs to know
+          which three items need a finger, not which four exist. <code>ANCHORED</code> rows lose their buttons
+          because the code gives them none.</span></div></li>
+      </ol>
+      <div class="wrap-note">The <code>"0 evidence • "</code> rendering for server-imported rows, and the
+        <code>plotCoordinateFlagChipLabel()</code> chip that only appears when the plot is in the cached plot
+        list, are both reproduced as-is — see the findings.</div>
+    </div>
+  </div>
+
+  <!-- ── plot & location sheet ──────────────────────────────────────────── -->
+  <div class="stage states" style="margin-top:56px">
+    <div>
+      <div class="framecap"><h3>Plot &amp; location sheet</h3>
+        <p><code>ModalBottomSheet</code> · reference data from the on-device cache</p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:1010px">
+        <div class="appbar"><div class="ttl"><div class="t">Field monitoring</div><div class="s">Plot plt-9f2a · MRV capture</div></div></div>
+        <div class="body" style="opacity:.3; padding-top:14px">
+          <div class="sk" style="height:74px"></div><div class="sk" style="height:74px; margin-top:12px"></div>
+        </div>
+        <div class="scrim">
+          <div class="sheet-bot">
+            <div class="grab"></div>
+            <div class="between"><div><h5>Plot &amp; location</h5>
+              <p class="sub">Identifiers and coordinates carried by this record</p></div>
+              <button class="tbtn">Done</button></div>
+            <div class="field"><label for="sPr">Project</label>
+              <div class="inp"><select id="sPr"><option>Kraka Mangrove</option></select>
+                <svg class="i s20 chev"><use href="#i-down"/></svg></div>
+              <p class="caption" style="margin-top:6px">active</p></div>
+            <div class="field"><label for="sPl">Plot</label>
+              <div class="inp"><select id="sPl"><option>plt-9f2a · measured</option></select>
+                <svg class="i s20 chev"><use href="#i-down"/></svg></div>
+              <p class="caption" style="margin-top:6px">measured · 12.4 ha</p></div>
+            <div class="field"><label for="sAc">Activity</label>
+              <div class="inp"><select id="sAc"><option>mangrove_restoration · monitoring</option></select>
+                <svg class="i s20 chev"><use href="#i-down"/></svg></div>
+              <p class="caption" style="margin-top:6px">act-7c41e90b2d…</p></div>
+            <div class="field"><label for="sMe">Methodology</label>
+              <div class="inp"><select id="sMe"><option>VCS Mangrove · v1.4</option></select>
+                <svg class="i s20 chev"><use href="#i-down"/></svg></div></div>
+            <button class="btn-out"><svg class="i s18"><use href="#i-pin"/></svg>Use device location</button>
+            <div class="dates" style="margin-top:14px">
+              <div class="field" style="margin:0"><label for="sLat">Latitude</label>
+                <div class="inp"><input id="sLat" inputmode="decimal" value="-4.0500"></div></div>
+              <div class="field" style="margin:0"><label for="sLon">Longitude</label>
+                <div class="inp"><input id="sLon" inputmode="decimal" value="39.6700"></div></div>
+            </div>
+            <div class="field" style="margin-top:14px"><label for="sAcc">Location accuracy (m)</label>
+              <div class="inp"><input id="sAcc" inputmode="decimal" value="8"></div></div>
+            <p class="prose" style="margin-top:4px">Non-blocking check · saving is never blocked and coordinates
+               are never adjusted. Plot geometry comes from the on-device cache.</p>
+            <p class="quote" style="margin-top:12px">Manual coordinates are allowed but marked unverified.
+               Network provider fixes are labelled network, never satellite GPS.</p>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Photo source dialog</h3>
+        <p><code>AlertDialog</code> · the only place the app explains coord provenance for gallery picks</p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:520px">
+        <div class="appbar"><div class="ttl"><div class="t">Field monitoring</div><div class="s">Plot plt-9f2a · MRV capture</div></div></div>
+        <div class="body" style="opacity:.3; padding-top:14px">
+          <div class="sk" style="height:74px"></div><div class="sk" style="height:74px; margin-top:12px"></div>
+        </div>
+        <div class="scrim">
+          <div class="dlg">
+            <h5>Add photo evidence</h5>
+            <p>Camera photos keep field coords · gallery photos keep their own time and no claimed GPS</p>
+            <div style="margin-top:18px; display:grid; gap:8px">
+              <button class="btn-out" style="justify-content:flex-start; gap:12px"><svg class="i s18"><use href="#i-cam"/></svg>Take photo with camera</button>
+              <button class="btn-out" style="justify-content:flex-start; gap:12px"><svg class="i s18"><use href="#i-img"/></svg>Choose from gallery / files</button>
+            </div>
+            <div class="acts"><button class="tbtn">Cancel</button></div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Discard local draft</h3>
+        <p>destructive, local-only · the wording already gets this right</p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:520px">
+        <div class="appbar"><div class="ttl"><div class="t">Submission history</div><div class="s">4 records on this device</div></div></div>
+        <div class="body" style="opacity:.3; padding-top:14px">
+          <div class="sk" style="height:74px"></div><div class="sk" style="height:74px; margin-top:12px"></div>
+        </div>
+        <div class="scrim">
+          <div class="dlg">
+            <h5>Discard local draft?</h5>
+            <p>This deletes only the unsynced local draft on this device and its local media files. Any copy
+               already on the server is not affected. This cannot be undone.</p>
+            <div class="acts"><button class="tbtn">Keep draft</button>
+              <button class="tbtn" style="color:var(--error)">Discard local draft</button></div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- ── monitor states ─────────────────────────────────────────────────── -->
+  <div class="stage states" style="margin-top:44px">
+    <div>
+      <div class="framecap"><h3>Reference data unavailable</h3>
+        <p><code>state.offlineNotice</code> · distinct set joined with a space</p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:560px">
+        <div class="appbar"><div class="ttl"><div class="t">Field monitoring</div><div class="s">Plot not set · MRV capture</div></div></div>
+        <div class="banner warn"><svg class="i"><use href="#i-cloud"/></svg>
+          <span class="bt">Offline — showing cached field reference data</span></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="sect"><h4>Plot, activity &amp; location</h4>
+            <button class="linkrow"><span class="lt">Required before saving
+              <span class="ls">Projects could not be refreshed (No server connection. Check connectivity and try again; local field records are preserved.)</span></span>
+              <span class="st warn">Required</span><svg class="i s18 chev"><use href="#i-right"/></svg></button></div>
+          <div class="sect" style="border-bottom:0"><h4>Context</h4>
+            <div class="defs">
+              <div class="def"><span class="k">Projects</span><span class="v mut">No projects loaded — check connection or cache</span></div>
+              <div class="def"><span class="k">Plots</span><span class="v mut">Plots could not be loaded: No server connection. Check connectivity and try again; local field records are preserved.</span></div>
+            </div>
+            <button class="btn-out" style="margin-top:12px">Reload reference data</button></div>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Recording</h3>
+        <p><code>state.recording</code> · save is disabled while a capture is open</p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:560px">
+        <div class="appbar"><div class="ttl"><div class="t">Field monitoring</div><div class="s">Plot plt-9f2a · MRV capture</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="sect"><h4>Evidence</h4>
+            <div class="imgph sq" style="aspect-ratio:16/7; color:var(--error)"><svg class="i"><use href="#i-mic"/></svg></div>
+            <button class="btn-filled" style="margin-top:12px"><svg class="i s18"><use href="#i-stop"/></svg>Stop and attach voice note</button>
+            <p class="caption" style="margin-top:10px">Microphone permission is needed to record a voice observation.</p>
+          </div>
+          <div class="sect" style="border-bottom:0"><h4>Actions</h4>
+            <button class="btn-filled" disabled><span class="spin"></span>Saving on device…</button>
+            <button class="btn-out" disabled>Sync 3 queued records</button></div>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Empty queue</h3>
+        <p>no records on this device · distinct from a failed load</p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:560px">
+        <div class="appbar"><div class="ttl"><div class="t">Submission history</div><div class="s">0 records on this device</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="metarow"><span class="cnt">Nothing is waiting to leave this device.</span></div>
+          <div class="sheet">
+            <div class="row static" style="text-align:center; padding:36px 16px">
+              <div style="display:grid; justify-items:center; gap:8px; width:100%">
+                <svg class="i s24" style="color:var(--on-surface-variant)"><use href="#i-list"/></svg>
+                <span class="code">No field records on this device.</span>
+                <span class="mt">Records appear here the moment you save one, before any network exists.</span>
+              </div>
+            </div>
+          </div>
+          <p class="prose" style="margin-top:16px">Sync outcomes stay verbatim: <i>"Nothing queued to sync"</i>,
+             <i>"Sync complete"</i>, <i>"Some items still pending — retry queued"</i>,
+             <i>"Some items could not sync — review failed records"</i>.</p>
+        </div></div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     SATELLITE
+     ══════════════════════════════════════════════════════════════════════ -->
+<section>
+  <h2 class="sec">Satellite monitoring</h2>
+
+  <div class="stage">
+    <div>
+      <div class="framecap">
+        <div class="n">Satellite · primary</div>
+        <h3>Satellite monitoring</h3>
+        <p>Replaces <code>ui/satellite/SatelliteMonitoringScreen.kt</code> — <code>ImageryCard</code> +
+           <code>LastPassCard</code> + <code>ChangeCard</code> + <code>AcquisitionRow</code>s +
+           <code>RefreshAction</code>.</p>
+      </div>
+      <div class="phone">
+        <div class="screen">
+          <div class="sysbar"><span>11:04</span><span class="r"><svg class="i s16"><use href="#i-signal"/></svg><svg class="i s16"><use href="#i-batt"/></svg></span></div>
+          <div class="appbar">
+            <button class="ib" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+            <div class="ttl"><div class="t">Satellite monitoring</div>
+              <div class="s">Kraka Mangrove <em>·</em> Sentinel-2</div></div>
+            <button class="ib" aria-label="Check for new imagery"><svg class="i"><use href="#i-refresh"/></svg></button>
+          </div>
+
+          <div class="scroll">
+            <div class="body" style="padding-top:14px">
+
+              <div class="map" style="height:230px">
+                <span class="poly"></span>
+                <span class="pin" style="left:34%; top:40%"></span>
+                <span class="pin" style="left:52%; top:56%"></span>
+                <span class="pin" style="left:63%; top:38%"></span>
+                <span class="acc"></span>
+                <span class="stamp">Acquired 14 Dec 2026 • 09:12</span>
+                <span class="pill" style="position:absolute; right:8px; top:8px; background:var(--surface)">live</span>
+                <span class="tagm">© OpenStreetMap contributors</span>
+              </div>
+              <p class="caption" style="margin-top:8px">Plot pins carry the NDVI band label only —
+                 <i>NDVI dense vegetation</i>, <i>NDVI moderate vegetation</i>, <i>NDVI low vegetation</i>,
+                 <i>NDVI very low cover</i>, <i>NDVI bare surface</i>, or <i>NDVI unavailable for this plot</i>. <span class="mk" title="6">6</span>
+              </p>
+
+              <div class="sect">
+                <h4>NDVI change <span class="mk" title="1">1</span></h4>
+                <div class="sheet">
+                  <div class="herofig">
+                    <div class="k">Change · current minus baseline</div>
+                    <div class="v num">+0.014 <small>mean 0.412</small></div>
+                    <div class="s">Baseline mean 0.398 <em>·</em> 45% over 12 plots</div>
+                  </div>
+                  <div class="row static">
+                    <div class="grid2">
+                      <div><span class="code">Partial coverage</span>
+                        <div class="mt">Below 60% of the project plots were measured in this scene. Treat the
+                           headline figure as indicative; a clearer pass will sharpen it.</div></div>
+                      <div class="tr"><span class="amt pend">45%</span>
+                        <span class="date">12 plots</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sect">
+                <h4>NDVI band <span class="mk" title="2">2</span></h4>
+                <div class="sheet"><div class="stops">
+                  <div class="sp"><i style="background:#2A7D1E"></i>Dense vegetation <b>0.60 – 1.00</b></div>
+                  <div class="sp"><i style="background:#6FBE44"></i>Moderate vegetation <b>0.45 – 0.60</b></div>
+                  <div class="sp"><i style="background:#B8DB7A"></i>Low vegetation <b>0.30 – 0.45</b></div>
+                  <div class="sp"><i style="background:#E8E28A"></i>Very low cover <b>0.10 – 0.30</b></div>
+                  <div class="sp"><i style="background:#B7A57A"></i>Bare surface <b>−1.00 – 0.10</b></div>
+                </div></div>
+              </div>
+
+              <div class="sect">
+                <h4>Latest acquisition <span class="mk" title="3">3</span></h4>
+                <div class="sheet">
+                  <div class="row static">
+                    <div class="l1"><span class="code">S2A_T37MBS_20261214</span><span class="st">partial</span></div>
+                    <div class="mt">3 h ago <em>·</em> Cloud 18%</div>
+                    <div class="mt">14 Dec 2026 • 09:12 <em>·</em> live</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sect">
+                <h4>Acquisitions · 3 <span class="mk" title="4">4</span></h4>
+                <div class="sheet">
+                  <div class="row static">
+                    <div class="l1"><span class="code">S2A_T37MBS_20261214</span><span class="st">partial</span></div>
+                    <div class="mt">Cloud 18% <em>·</em> live <em>·</em> 14 Dec 2026 • 09:12</div>
+                  </div>
+                  <div class="row static">
+                    <div class="l1"><span class="code">S2B_T37MBS_20261102</span><span class="st ok">complete</span></div>
+                    <div class="mt">Cloud 4% <em>·</em> live <em>·</em> 02 Nov 2026 • 08:50</div>
+                    <div class="mt">Baseline comparison window</div>
+                  </div>
+                  <div class="row static">
+                    <div class="l1"><span class="code">S2A_T37MBS_20260918</span><span class="st">cloudy</span></div>
+                    <div class="mt">Cloud 71% <em>·</em> live <em>·</em> 18 Sep 2026 • 09:04</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sect" style="border-bottom:0">
+                <button class="btn-out"><svg class="i s18"><use href="#i-refresh"/></svg>Check for new imagery
+                  <span class="mk" title="5">5</span></button>
+                <p class="caption" style="margin-top:10px">Six imagery requests per project per hour; the
+                   overlay cache is reused for 15 minutes. A refresh job is polled 3 s apart to a 90 s deadline.</p>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="parts">
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>The change figure leads, and the caveat is welded to it</b><span>
+          <code>ChangeCard</code> renders four equal <code>KeyValue</code> rows — Mean NDVI, Baseline mean,
+          Change, Coverage — so the only comparative number in the app is the third of four. It becomes the
+          hero figure with the other three as its subtitle, and the <i>"Below 60% of the project plots were
+          measured in this scene…"</i> notice moves into the same sheet, directly under the number it
+          qualifies. Sign handling stays exactly as coded: <code>if (changeAbs &gt;= 0) "+" else ""</code>,
+          formatted <code>"%.3f"</code>.</span></div></li>
+        <li><span class="ni">2</span><div><b>The legend is a table, not five swatches on glass</b><span>
+          <code>LegendStrip</code> draws 10 dp chips over the map on a <code>Color(0xCCFFFFFF)</code> panel. The
+          server's own stops (<code>#B7A57A … #2A7D1E</code> with their <code>min</code>/<code>max</code>) are
+          the information, so they move into a bordered list under the map where the ranges are readable.</span></div></li>
+        <li><span class="ni">3</span><div><b>Quality chips are shown as the server writes them</b><span>
+          <code>complete</code>, <code>partial</code>, <code>cloudy</code>, <code>synthetic</code> and
+          <code>unavailable</code> are all absent from <code>stateTone</code>'s lists, so all five render NEUTRAL
+          today — a <code>complete</code> pass looks identical to an <code>unavailable</code> one. The wireframe
+          keeps the raw strings and renders them as plain dots, which is honest about the fact that the app
+          currently has no opinion; the missing mapping is a finding, not a colour.</span></div></li>
+        <li><span class="ni">4</span><div><b>Acquisitions stay non-interactive</b><span>Rows have no
+          <code>onClick</code> in the source, so they are rendered as static hairline rows rather than fake
+          affordances. Only <code>passType == "baseline"</code> produces text, and it is kept verbatim:
+          <i>"Baseline comparison window"</i>. Rows still pass through <code>canShowLegacyPass()</code>, which
+          drops anything that is neither <code>live</code> nor (in sandbox) <code>sandbox</code>.</span></div></li>
+        <li><span class="ni">5</span><div><b>Refresh keeps its own state vocabulary</b><span>The button label
+          swaps to <i>"Checking for new imagery…"</i> with a spinner while <code>refreshing</code> or the job
+          <code>isInFlight</code>, and a tap during an in-flight job reads <i>"The imagery refresh is still
+          running. Tap again to keep checking its progress."</i> — a retry instruction, not a failure.</span></div></li>
+        <li><span class="ni">6</span><div><b>Fields the screen drops are listed, not hidden</b><span>
+          <code>changePct</code>, <code>periodStart/End</code>, <code>currentSceneId</code>,
+          <code>resultHash</code>, <code>computedAt</code>, <code>anchor</code>, <code>provider</code>,
+          <code>processingVersion</code>, <code>summaryId</code>, <code>cacheExpiresAt</code>,
+          <code>tileBaseUrl</code>, <code>layer</code>, <code>mission</code>, <code>zoomRange</code> and
+          <code>statusDetail</code> are fetched and never displayed. <code>resultHash</code> and
+          <code>anchor</code> belong on a proof surface; the rest are debug.</span></div></li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- ── satellite states ───────────────────────────────────────────────── -->
+  <div class="stage states" style="margin-top:56px">
+    <div>
+      <div class="framecap"><h3>Sandbox adapter</h3>
+        <p><code>isSandbox</code> · map suppressed, figures synthetic</p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:660px">
+        <div class="appbar"><button class="ib" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Satellite monitoring</div><div class="s">Mikoko Park <em>·</em> Sentinel-2</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="cert">
+            <div class="ck">Sandbox mode <span class="pill" style="border-color:var(--navy-line); color:#dff2fb; margin-left:6px">sandbox</span></div>
+            <div class="ct">Live Sentinel-2 imagery is not configured. The figures below are synthetic; they
+              corroborate the pipeline but do not represent a real scene over this project.</div>
+            <div class="cdefs">
+              <span class="k">Mean NDVI</span><span class="v">0.377</span>
+              <span class="k">Baseline mean</span><span class="v">0.356</span>
+              <span class="k">Change</span><span class="v">+0.021</span>
+              <span class="k">Coverage</span><span class="v">100% over 4 plots</span>
+            </div>
+            <p class="cfoot">No tile request is made and no scene is matched while the adapter reports
+               <code style="color:#cfe4f2">sandbox</code>.</p>
+          </div>
+          <div class="sect" style="border-bottom:0"><h4>Acquisitions</h4>
+            <div class="sheet"><div class="row static"><div class="l1"><span class="code">SYN_2026_11</span>
+              <span class="st">synthetic</span></div><div class="mt">Cloud 0% <em>·</em> sandbox</div></div></div>
+          </div>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>No summary computed</h3>
+        <p><code>SatelliteSummary.Missing</code> · 404 + <code>satellite_summary_missing</code></p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:660px">
+        <div class="appbar"><button class="ib" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Satellite monitoring</div><div class="s">Kraka Mangrove <em>·</em> Sentinel-2</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="sheet">
+            <div class="row static" style="text-align:center; padding:34px 18px">
+              <div style="display:grid; justify-items:center; gap:10px; width:100%">
+                <svg class="i s24" style="color:var(--on-surface-variant)"><use href="#i-sat"/></svg>
+                <span class="code">No imagery summary yet</span>
+                <span class="mt" style="max-width:32ch">No Sentinel-2 summary has been computed for this project.
+                  Use “Check for new imagery” below to request one.</span>
+                <button class="btn-filled" style="width:auto; min-height:44px; padding:0 18px; margin-top:6px">Check for new imagery</button>
+              </div>
+            </div>
+          </div>
+          <div class="sect" style="border-bottom:0"><h4>Acquisitions</h4>
+            <div class="sheet"><div class="row static" style="text-align:center; padding:26px 18px">
+              <div style="display:grid; justify-items:center; gap:8px; width:100%">
+                <span class="code">No acquisitions yet</span>
+                <span class="mt" style="max-width:32ch">Once a Sentinel-2 scene is matched to this project, each
+                  pass is listed here with its cloud cover and adapter mode.</span></div></div></div>
+          </div>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Rate limited</h3>
+        <p>429 + <code>satellite_refresh_rate_limited</code></p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:660px">
+        <div class="appbar"><button class="ib" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Satellite monitoring</div><div class="s">Kraka Mangrove <em>·</em> Sentinel-2</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="sect"><h4>Imagery</h4>
+            <div class="notice err">
+              <div class="nh"><svg class="i"><use href="#i-alert"/></svg>Too many imagery requests</div>
+              <p>Too many imagery requests. Wait before trying again; the project refresh limit resets over the
+                 next hour.</p>
+            </div>
+          </div>
+          <div class="sect"><h4>NDVI change</h4>
+            <div class="sheet"><div class="row static" style="text-align:center; padding:22px 16px">
+              <div style="display:grid; justify-items:center; gap:8px; width:100%">
+                <span class="code">Couldn’t load current data</span>
+                <span class="mt">Satellite data could not be loaded (HTTP 429). Try again.</span>
+                <button class="btn-out" style="width:auto; min-height:40px; padding:0 16px; margin-top:6px">Retry</button>
+              </div></div></div>
+          </div>
+          <div class="sect" style="border-bottom:0"><h4>Refresh</h4>
+            <button class="btn-out" disabled><svg class="i s18"><use href="#i-refresh"/></svg>Checking for new imagery…</button>
+            <p class="hint err" style="margin-top:8px">The imagery refresh could not be completed. Try again.</p>
+          </div>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Loading</h3>
+        <p>five parallel requests, three separate labels</p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:660px">
+        <div class="appbar"><button class="ib" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Satellite monitoring</div><div class="s">Kraka Mangrove <em>·</em> Sentinel-2</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:14px">
+          <div class="sk" style="height:230px; border-radius:12px"></div>
+          <div class="sect"><h4>NDVI change</h4>
+            <div class="stack">
+              <div class="sk line" style="width:38%"></div>
+              <div class="sk line" style="width:64%"></div>
+              <div class="sk line" style="width:52%"></div>
+            </div>
+            <p class="caption" style="margin-top:12px">Loading NDVI change…</p></div>
+          <div class="sect"><h4>Latest acquisition</h4>
+            <div class="sk" style="height:74px"></div>
+            <p class="caption" style="margin-top:12px">Loading satellite passes…</p></div>
+          <div class="sect" style="border-bottom:0">
+            <p class="caption">Loading satellite imagery…</p></div>
+        </div></div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     MANAGE MONITORS
+     ══════════════════════════════════════════════════════════════════════ -->
+<section>
+  <h2 class="sec">Monitor assignment</h2>
+
+  <div class="stage">
+    <div>
+      <div class="framecap">
+        <div class="n">Manage monitors</div>
+        <h3>Manage monitors</h3>
+        <p>Replaces <code>ui/projects/MonitorManagementScreen.kt</code> — an inline back row, then one
+           <code>BahariCard</code> per monitor with two full-width buttons each.</p>
+      </div>
+      <div class="phone">
+        <div class="screen">
+          <div class="sysbar"><span>16:38</span><span class="r"><svg class="i s16"><use href="#i-signal"/></svg><svg class="i s16"><use href="#i-batt"/></svg></span></div>
+          <div class="appbar">
+            <button class="ib" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+            <div class="ttl"><div class="t">Manage monitors</div>
+              <div class="s">Kraka Mangrove <em>·</em> plt-9f2a</div></div>
+            <button class="ib" aria-label="Reload monitors"><svg class="i"><use href="#i-refresh"/></svg></button>
+          </div>
+
+          <div class="scroll">
+            <div class="body" style="padding-top:14px">
+
+              <div class="metarow">
+                <span class="cnt"><b>3</b> monitors <em>·</em> <b>1</b> assigned to this plot</span>
+                <button class="tbtn">Reload</button>
+              </div>
+
+              <div class="sheet">
+                <div class="row static">
+                  <div class="l1"><span class="code">Achieng Odera</span><span class="st ok">active</span></div>
+                  <div class="mt">achieng.odera@mirasi.co.ke <em>·</em> field_monitor
+                    <span class="mk" title="3">3</span></div>
+                  <div class="mt">Assigned to this plot</div>
+                  <div class="acts left" style="margin-top:12px">
+                    <button class="btn-out" style="width:auto; min-height:40px; padding:0 16px; font-size:13px; color:var(--error)">Unassign
+                      <span class="mk" title="1">1</span></button>
+                  </div>
+                </div>
+                <div class="row static">
+                  <div class="l1"><span class="code">Juma Mwangi</span><span class="st">identity_pending</span></div>
+                  <div class="mt">juma.mwangi@mirasi.co.ke <em>·</em> field_monitor</div>
+                  <div class="notice info" style="margin-top:12px">
+                    <div class="nh"><svg class="i"><use href="#i-info"/></svg>Identity not confirmed
+                      <span class="mk" title="4">4</span></div>
+                    <p>The monitor cannot be verified as the author of a record until identity completes.
+                       Assignment is still allowed.</p>
+                  </div>
+                  <div class="acts left" style="margin-top:12px">
+                    <button class="btn-out" style="width:auto; min-height:40px; padding:0 16px; font-size:13px">Assign</button>
+                  </div>
+                </div>
+                <div class="row static">
+                  <div class="l1"><span class="code">Fatia Hamisi</span><span class="st">identity_failed</span></div>
+                  <div class="mt">fatia.hamisi@mirasi.co.ke <em>·</em> field_monitor</div>
+                  <div class="acts left" style="margin-top:12px">
+                    <button class="btn-out" style="width:auto; min-height:40px; padding:0 16px; font-size:13px">Assign</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sect" style="border-bottom:0">
+                <h4>Assignment <span class="mk" title="2">2</span></h4>
+                <div class="defs">
+                  <div class="def"><span class="k">Plot</span><span class="v">plt-9f2a</span></div>
+                  <div class="def"><span class="k">Assigned monitor</span><span class="v">Achieng Odera</span></div>
+                  <div class="def"><span class="k">Request</span><span class="v mono">PATCH api/v1/projects/…/plots/plt-9f2a</span></div>
+                  <div class="def"><span class="k">Clearing</span><span class="v mono">assignedMonitorId = ""</span></div>
+                </div>
+                <p class="prose" style="margin-top:12px">One monitor per plot. Assigning a second monitor
+                   replaces the first; the screen does not warn about that today.</p>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="parts">
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>One button per card, not two</b><span>Today every monitor card
+          renders <i>both</i> <code>Button("Assign")</code> and <code>OutlinedButton("Unassign")</code>, both
+          always enabled, both calling the same <code>assign(projectId, plotId, monitorId?)</code>. The row
+          shows the action that is actually available given the single assignment slot, so the state and the
+          control agree.</span></div></li>
+        <li><span class="ni">2</span><div><b>The request is shown because the screen has no other feedback</b><span>
+          Assignment results appear only as a primary-coloured line (<i>"Assignment updated"</i> /
+          <i>"Assignment failed"</i>) and the list is not reloaded afterwards. A small definition block states
+          what the action changes, so the user is not relying on a message that <code>load()</code> clears.</span></div></li>
+        <li><span class="ni">3</span><div><b>The role is finally printed</b><span><code>MonitorDto.role</code> is
+          fetched and never rendered. It goes into the metadata line, because assigning a plot to someone whose
+          role is not <code>field_monitor</code> is otherwise invisible.</span></div></li>
+        <li><span class="ni">4</span><div><b>Identity states get words, not just colours</b><span>
+          <code>identity_pending</code> and <code>identity_failed</code> are not in <code>stateTone</code>'s
+          lists, so both render NEUTRAL — indistinguishable from each other and from an unstyled string. The raw
+          server value stays in the chip; a sentence explains the consequence. No tone is invented.</span></div></li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="stage states" style="margin-top:44px">
+    <div>
+      <div class="framecap"><h3>Unavailable</h3>
+        <p><code>LoadState.Error</code> renders <code>EmptyState</code> — no retry exists today</p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:440px">
+        <div class="appbar"><button class="ib" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Manage monitors</div><div class="s">Kraka Mangrove <em>·</em> plt-9f2a</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:22px">
+          <div class="sheet"><div class="row static" style="text-align:center; padding:32px 18px">
+            <div style="display:grid; justify-items:center; gap:10px; width:100%">
+              <svg class="i s24" style="color:var(--error)"><use href="#i-alert"/></svg>
+              <span class="code">Unavailable</span>
+              <span class="mt" style="max-width:32ch">No server connection. Check connectivity and try again;
+                local field records are preserved.</span>
+              <button class="btn-out" style="width:auto; min-height:44px; padding:0 18px; margin-top:6px">Retry</button>
+            </div></div></div>
+          <p class="caption" style="margin-top:12px">The Retry button is the addition — the current screen offers
+             no way back out of this state.</p>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>No monitors</h3>
+        <p><code>EmptyState("No monitors", …)</code> · action slot unused</p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:440px">
+        <div class="appbar"><button class="ib" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Manage monitors</div><div class="s">Kraka Mangrove <em>·</em> plt-4c17</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:22px">
+          <div class="sheet"><div class="row static" style="text-align:center; padding:32px 18px">
+            <div style="display:grid; justify-items:center; gap:10px; width:100%">
+              <svg class="i s24" style="color:var(--on-surface-variant)"><use href="#i-users"/></svg>
+              <span class="code">No monitors</span>
+              <span class="mt" style="max-width:32ch">No active field monitors are available.</span>
+            </div></div></div>
+          <p class="prose" style="margin-top:14px">An empty list and a failed list currently differ only in the
+             heading. The distinction is kept, and the empty state stays a dead end — inviting a monitor is a
+             different screen.</p>
+        </div></div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Loading</h3>
+        <p><code>LoadingState("Loading monitors…")</code> · 40 dp spinner</p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:440px">
+        <div class="appbar"><button class="ib" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Manage monitors</div><div class="s">Kraka Mangrove <em>·</em> plt-9f2a</div></div></div>
+        <div class="scroll"><div class="body" style="padding-top:22px">
+          <div class="stack">
+            <div class="sk" style="height:96px"></div>
+            <div class="sk" style="height:96px"></div>
+            <div class="sk" style="height:96px"></div>
+          </div>
+          <p class="caption" style="margin-top:14px; text-align:center">Loading monitors…</p>
+        </div></div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── CHANGE LOG ───────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Change log</h2>
+  <p class="lede">Every row is a presentational change against the current Kotlin. No field is renamed, no
+     string is rewritten, and no server value is reformatted beyond digit grouping. The <b>Map attribution</b>
+     row is the exception: it records an obligation the redesign must not disturb rather than a change it makes.</p>
+
+  <table>
+    <thead><tr><th style="width:22%">Surface</th><th style="width:39%">Today</th><th>Redesign</th></tr></thead>
+    <tbody>
+      <tr><td><b>Screen chrome</b><br><code>MonitorScreen</code></td>
+        <td class="was">A bare <code>LazyColumn</code> with no top bar, opening on a <code>ContextHeader</code> whose title repeats the destination name</td>
+        <td class="now">Standard app bar carrying the same title and subtitle, plus a queue affordance; the shell keeps the bottom navigation</td></tr>
+      <tr><td><b>Status chips</b><br><code>FlowRow</code> + <code>SyncHeaderSummary</code></td>
+        <td class="was">Up to four chips of equal weight: coordinate source, plot ID, methodology version, header summary</td>
+        <td class="now">Two dot-and-word states on the first line, two metadata pills on the second, so tone is reserved for things that can be wrong</td></tr>
+      <tr><td><b>Section containers</b></td>
+        <td class="was">Six <code>LedgerCard</code>s, a <code>BahariDashedBox</code>, two <code>Notice</code>s and an <code>ExpandableSection</code> stacked as siblings</td>
+        <td class="now">Five labelled groups on one surface; containers only appear where a real list exists</td></tr>
+      <tr><td><b>Counts</b><br><code>"Survival count"</code></td>
+        <td class="was">Item 4 of 16, below the offline notice, with four raw <code>OutlinedTextField</code>s</td>
+        <td class="now">First block on the screen, two fields per row, with an explicit note that no survival percentage is computed locally</td></tr>
+      <tr><td><b>Evidence rows</b></td>
+        <td class="was">One <code>LedgerCard</code> per file with a GREEN/VIOLET <code>BahariIconBackground</code> tile</td>
+        <td class="now">Hairline rows in one sheet; the tile is dropped, the <code>kind · hashed on save · coords</code> line is kept verbatim</td></tr>
+      <tr><td><b>Attestation</b></td>
+        <td class="was">A <code>Row</code> + <code>Checkbox</code> separated from the save button by two notice slots that usually render nothing</td>
+        <td class="now">One footer block: sentence, commitment fingerprint, save, sync</td></tr>
+      <tr><td><b>Submission history</b></td>
+        <td class="was">Collapsed <code>ExpandableSection</code> at the bottom of a capture form</td>
+        <td class="now">Its own screen with a queue header; rows grouped by actionability, action sets unchanged</td></tr>
+      <tr><td><b>NDVI change</b><br><code>ChangeCard</code></td>
+        <td class="was">Four equal <code>KeyValue</code> rows; the partial-coverage notice is a separate sibling</td>
+        <td class="now">Hero figure with the other three as its subtitle; the notice sits inside the same sheet</td></tr>
+      <tr><td><b>Legend</b><br><code>LegendStrip</code></td>
+        <td class="was">Five 10 dp swatches on a translucent panel over the map, labels only</td>
+        <td class="now">Bordered list with each stop's <code>min</code>–<code>max</code> range and its server
+          colour. <code>LegendStrip</code> is pinned <code>Alignment.BottomStart</code> inside the 280 dp map box
+          (<code>SatelliteMonitoringScreen.kt:301-304</code>), so lifting it out leaves bare tiles in that corner:
+          the map box keeps its height and the screen grows by the list. The swatch colours are unchanged — they
+          come from <code>Color.parseColor(stop.color)</code>, the server's own hex values</td></tr>
+      <tr><td><b>Map attribution</b><br><code>satellite_osm_attribution</code></td>
+        <td class="was">Pinned <code>Alignment.BottomEnd</code> over the tiles at
+          <code>SatelliteMonitoringScreen.kt:305-310</code> in a hard-coded <code>Color(0xFF1F2B3A)</code> — the
+          string's only call site in the app</td>
+        <td class="now">Unchanged, and still pinned over the tiles. It is a licence obligation, not chrome: it
+          must not move into the scrolling legend list, must not be dropped when the legend moves, and must keep
+          its contrast against bare tiles now that nothing else sits on the map</td></tr>
+      <tr><td><b>Overlay colours</b></td>
+        <td class="was">Four hard-coded colours over the map — <code>0xCC000000</code> acquired stamp,
+          <code>0xCCFFFFFF</code> legend panel, and <code>0xFF1F2B3A</code> for both the attribution text and the
+          legend labels — none of which respond to the scheme</td>
+        <td class="now">The legend becomes a token-driven list and starts adapting to dark. The acquired stamp and
+          the attribution stay fixed over the tiles, because MAPNIK tiles never change tone with the app</td></tr>
+      <tr><td><b>Monitor cards</b><br><code>MonitorManagementScreen</code></td>
+        <td class="was">Two always-enabled buttons on every card; <code>role</code> fetched and never rendered</td>
+        <td class="now">One action per card reflecting the single assignment slot; role printed in the metadata line</td></tr>
+      <tr><td><b>Figures</b></td>
+        <td class="was">Raw DTO strings concatenated with units; <code>"%.3f"</code> for NDVI, no digit grouping anywhere</td>
+        <td class="now"><code>tabular-nums</code> throughout; thousands grouping as presentation only; NDVI keeps <code>%.3f</code></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ── FINDINGS ─────────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Findings to resolve before build</h2>
+  <div class="findings">
+    <div class="find hi"><h5>MonitorManagementScreen is unreachable</h5>
+      <p><code>Routes.MANAGE_MONITORS = "manageMonitors/{projectId}/{plotId}"</code> is declared and
+        <code>ProjectDetailScreen</code> navigates to it, but there is no <code>composable</code> registration in
+        the NavHost — the screen is imported in <code>AppRoot.kt</code> and never composed. The navigate call
+        also substitutes <code>plotId = ""</code>, which would produce a malformed
+        <code>PATCH …/plots/</code> even if it were wired. No frame in this section can be validated on device
+        until both are fixed.</p></div>
+    <div class="find hi"><h5>Monitor names likely render blank against the live API</h5>
+      <p>The Go backend serialises <code>models.User.DisplayName</code> as JSON <code>name</code>; Android's
+        <code>MonitorDto.displayName</code> has no <code>@SerializedName</code> and Gson uses the default naming
+        policy. Every card title would therefore be empty. This is a field-mapping bug the wireframe cannot
+        design around — the frames show names to make the layout reviewable, and that is an assumption, not an
+        observation.</p></div>
+    <div class="find hi"><h5>Every satellite quality chip is NEUTRAL</h5>
+      <p><code>quality</code> can be <code>complete</code>, <code>partial</code>, <code>cloudy</code>,
+        <code>synthetic</code> or <code>unavailable</code>; none appear in <code>stateTone</code>'s lists, so all
+        five render identically — including <code>synthetic</code>, the one a reader most needs to see. The same
+        class of defect exists on the monitor identity states. Both need a mapping, not a colour.</p></div>
+    <div class="find hi"><h5>The media summary is always singular</h5>
+      <p><code>"$photoCount photo · $voiceCount voice attached…"</code> renders <i>“2 photo · 1 voice attached”</i>
+        and <i>“1 photo · 0 voice attached”</i>. The wireframe reproduces it exactly rather than quietly fixing
+        it; the same pattern recurs in <code>"Submission history (N)"</code> and in the header summary's
+        <code>"$conflictCount conflicts"</code>.</p></div>
+    <div class="find"><h5>An evidence line ends in a dangling bullet</h5>
+      <p>Server-imported rows have no local evidence, so the join produces <code>"0 evidence • "</code> — a
+        trailing separator with nothing after it. Guard the join, or drop the line.</p></div>
+    <div class="find"><h5>Coordinate flags disappear on a cache miss</h5>
+      <p>The plot-containment chip renders only when <code>plots.firstOrNull { it.id == record.plotId } != null</code>.
+        After a cache miss the row silently loses the strongest safety signal on the screen — the app knows the
+        record is <i>“~12 m outside surveyed plot boundary”</i> and shows nothing. Render the unknown case as
+        <i>“Plot containment unknown (no boundary or pin)”</i> instead of hiding it.</p></div>
+    <div class="find"><h5>Two different attestation sentences exist</h5>
+      <p>The UI checkbox reads <i>“I attest that this monitoring record reflects my field observation.”</i> while
+        <code>SyncMapping.ATTESTATION_STATEMENT</code> sends <i>“I recorded these observations at the plot and
+        attest they describe what I measured.”</i> with the record. A user should not sign a shorter sentence than
+        the one that is stored and hashed.</p></div>
+    <div class="find"><h5>Unassigning has no confirmation and no refresh</h5>
+      <p><i>“Unassign”</i> fires the same PATCH as assign with an empty string, is always enabled, and the list is
+        never reloaded afterwards; the only feedback is a message line that <code>load()</code> clears. Compare
+        the Monitor screen, which guards a far less destructive action with a full dialog.</p></div>
+    <div class="find"><h5>A validation message names the wrong field</h5>
+      <p><code>MonitoringRepository.validate()</code> can surface <i>“Average height must be 4000 characters or
+        fewer”</i> — the length guard for observations is worded against <code>averageHeight</code>. It is
+        unreachable in the wireframe because the field is a number, which is exactly why it survives review.</p></div>
+    <div class="find"><h5>Nothing here has been rendered by Compose</h5>
+      <p>These frames were built from <code>MonitorScreen.kt</code>, <code>SatelliteMonitoringScreen.kt</code>,
+        <code>MonitorManagementScreen.kt</code>, <code>MonitorViewModel.kt</code>,
+        <code>CoordinateSource.kt</code>, <code>PlotCoordinateFlag.kt</code>, <code>SyncHeaderSummary.kt</code>,
+        <code>MonitoringSyncLogic.kt</code> and <code>strings.xml</code>, and rendered in a browser at 360 dp
+        logical width. There is no emulator or device in this workspace, so osmdroid tile behaviour, the real pin
+        drawable, marker info windows, TalkBack labels and font scaling are unverified.</p></div>
+  </div>
+</section>
+
+<footer>
+  <b>Sources read for this wireframe:</b>
+  <code>android/app/src/main/java/ke/co/baharilink/baharimrv/ui/monitor/{MonitorScreen,MonitorViewModel}.kt</code> ·
+  <code>ui/satellite/{SatelliteMonitoringScreen,SatelliteMonitoringViewModel,NdviTileOverlay,NdviTileProvider}.kt</code> ·
+  <code>ui/components/BoundaryCaptureMap.kt</code> ·
+  <code>ui/projects/MonitorManagementScreen.kt</code> ·
+  <code>domain/{CoordinateSource,PlotCoordinateFlag,SyncHeaderSummary,MonitoringSyncLogic}.kt</code> ·
+  <code>domain/SyncMapping.kt</code> ·
+  <code>data/local/{SyncState,EvidenceKind}.kt</code> ·
+  <code>data/repository/{MonitoringRepository,ProjectRepository}.kt</code> ·
+  <code>data/remote/Api.kt</code> (<code>MonitorDto</code>, <code>SatelliteOverlayDto</code>, <code>NdviChangeDto</code>, <code>PassDto</code>) ·
+  <code>ui/components/{Common,BahariComponents}.kt</code> · <code>ui/theme/{Theme,Type}.kt</code> ·
+  <code>ui/AppRoot.kt</code> · <code>app/src/main/res/values/strings.xml</code> ·
+  <code>DESIGN.md</code> · <code>PRODUCT.md</code><br>
+  <b>Status:</b> design artifact only — no application code was modified. Every field, chip, tone rule and
+  disclaimer shown here exists in the sources above and is quoted rather than paraphrased. The additions are a
+  retry affordance on the monitor-assignment error state, an explicit role line for <code>MonitorDto.role</code>,
+  legend ranges taken from the server's own stops, and the statement that no survival percentage is computed
+  locally. Monitor names, scene IDs and NDVI figures are sample values, not live project or satellite data.
+  Rendered in a browser at 360 dp logical width — not by Jetpack Compose.
+</footer>
+
+
+</div>
+
+<script>
+const annot = document.getElementById('tAnnot'), theme = document.getElementById('tTheme');
+annot.addEventListener('click', () => {
+  const on = annot.getAttribute('aria-pressed') === 'true';
+  annot.setAttribute('aria-pressed', String(!on));
+  document.body.classList.toggle('annot', !on);
+});
+theme.addEventListener('click', () => {
+  const on = theme.getAttribute('aria-pressed') === 'true';
+  theme.setAttribute('aria-pressed', String(!on));
+  theme.textContent = on ? 'Dark scheme' : 'Light scheme';
+  document.querySelectorAll('.screen').forEach(s => {
+    if (on) s.removeAttribute('data-scheme'); else s.setAttribute('data-scheme', 'dark');
+  });
+});
+</script>
+</body>
+</html>

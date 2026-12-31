@@ -1,0 +1,2062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BahariMRV — value &amp; trust · credits, wallet, verification</title>
+<link rel="stylesheet" href="system.css">
+</head>
+<body class="annot">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4.5M11 5.5 4.5 12l6.5 6.5"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5.5 15.5 12 9 18.5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6.5 9.5 12 15l5.5-5.5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M6.5 14.5 12 9l5.5 5.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.6"/><path d="M20.2 20.2 16 16"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-remove" viewBox="0 0 24 24"><path d="M5.5 12h13"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v10M8 10.5l4 4 4-4M4.5 19.5h15"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 19.5v-10M8 13.5l4-4 4 4M4.5 4.5h15"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.5 19.5h3.2L18.4 8.8a1.8 1.8 0 0 0-2.5-2.5L5.2 17v2.5z"/><path d="M14.6 7.6l2.5 2.5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.8 7h14.4M9.5 7V4.6h5V7M6.6 7l.9 12.5h9l.9-12.5"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8.5h3.1l1.5-2.2h6.8l1.5 2.2H20v10H4z"/><circle cx="12" cy="13.2" r="3.2"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="13" rx="2"/><path d="M4.6 16.4l4.2-3.8 3.2 2.7 3-2.4 4.4 3.9"/><circle cx="9.2" cy="9.8" r="1.3"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.8 12.5h5.4M9.8 16h5.4"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8.5 7h11M8.5 12h11M8.5 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 20.5s6.6-5.7 6.6-10.4A6.6 6.6 0 0 0 5.4 10c0 4.7 6.6 10.5 6.6 10.5z"/><circle cx="12" cy="9.8" r="2.4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M13.6 10.4l2.9-2.9a3.4 3.4 0 1 0-4.8-4.8l-1 1"/><path d="M10.4 13.6l-2.9 2.9a3.4 3.4 0 1 0 4.8 4.8l1-1"/><path d="M9.2 14.8l5.6-5.6"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19.5C5 11 11 5 19.5 4.5c.3 8.7-5.3 14.6-14.5 15z"/><path d="M5 19.5c3.4-3.4 6.3-5.6 10.2-7.4"/></symbol>
+  <symbol id="i-sprout" viewBox="0 0 24 24"><path d="M12 20.5V11"/><path d="M12 12.5C12 8.6 9.2 6 5.5 6c0 3.9 2.8 6.5 6.5 6.5z"/><path d="M12 14.5c0-3.3 2.4-5.8 5.8-5.8 0 3.3-2.5 5.8-5.8 5.8z"/></symbol>
+  <symbol id="i-co2" viewBox="0 0 24 24"><path d="M12 20.5c-4 0-7-3-7-6.8C5 8.6 9.4 4.5 18 3.5c0 9.2-3 17-6 17z"/><path d="M9.5 13.5c1.6-1.7 3.2-2.8 5.2-3.7"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5l7 2.6v5.2c0 4.6-2.9 7.6-7 9-4.1-1.4-7-4.4-7-9V6.1z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.4"/><path d="M8.4 10.5V8a3.6 3.6 0 0 1 7.2 0v2.5"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8.4" cy="15.6" r="3.9"/><path d="M11.2 12.8 19.5 4.5M16.2 7.8l2.4 2.4M13.6 10.4l2.4 2.4"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.2v4h-4"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M4.5 11a7.5 7.5 0 0 1 12.6-5.3"/><path d="M19.5 13a7.5 7.5 0 0 1-12.6 5.3"/><path d="M17.4 3.2v2.8h-2.8M6.6 20.8V18h2.8"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4.2 20.5 19.5h-17z"/><path d="M12 10v4.2M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 11v5.5M12 7.8h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.8 4.8L19 7"/></symbol>
+  <symbol id="i-checkc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M8.4 12.4l2.4 2.4 4.8-5"/></symbol>
+  <symbol id="i-xc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M9.4 9.4l5.2 5.2M14.6 9.4l-5.2 5.2"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M6.2 6.2l11.6 11.6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="18.5" r="1.4"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 12 12"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8a1.5 1.5 0 0 0 1.5 1.5h2.5"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4.5M8.6 8 12 4.5 15.4 8"/><path d="M5.5 13.5v5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-5"/></symbol>
+  <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 15.5h2.2V19H4zM9.4 11.5h2.2V19H9.4zM14.8 8h2.2v11h-2.2zM20 4.5h.2v14.5H20z"/></symbol>
+  <symbol id="i-batt" viewBox="0 0 24 24"><rect x="3" y="8.5" width="16" height="7" rx="2"/><path d="M21 11v2.5"/></symbol>
+  <symbol id="i-sat" viewBox="0 0 24 24"><path d="M12 20.5V16"/><path d="M8.6 16h6.8"/><rect x="9.4" y="9.6" width="5.2" height="5.2" rx="1" transform="rotate(45 12 12.2)"/><path d="M6.4 9.2 4.2 7M9.2 4.2 7 6.4"/><path d="M17.6 3.6a4.4 4.4 0 0 1 2.8 2.8"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7.5 18.5h9.2a3.8 3.8 0 0 0 .4-7.6 5.4 5.4 0 0 0-10.2-1.4A3.9 3.9 0 0 0 7.5 18.5z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 3.6v2.1M12 18.3v2.1M3.6 12h2.1M18.3 12h2.1M6.1 6.1l1.5 1.5M16.4 16.4l1.5 1.5M17.9 6.1l-1.5 1.5M7.6 16.4l-1.5 1.5"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3.5 9.5c2.2-2.4 4.4-2.4 6.6 0s4.4 2.4 6.6 0 2.6-1.8 3.8-1"/><path d="M3.5 15.5c2.2-2.4 4.4-2.4 6.6 0s4.4 2.4 6.6 0 2.6-1.8 3.8-1"/></symbol>
+  <symbol id="i-ruler" viewBox="0 0 24 24"><rect x="2.8" y="8.6" width="18.4" height="6.8" rx="1.6"/><path d="M7 8.6v3M11 8.6v4M15 8.6v3M19 8.6v4"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 19.5h16"/><path d="M6.5 16V11M11 16V6.5M15.5 16v-6M20 16v-3"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4.5 10.5 12 4.5l7.5 6v9h-5.4v-5.2H9.9v5.2H4.5z"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="17" height="12.5" rx="2.4"/><path d="M3.5 10.5h17"/><circle cx="16.4" cy="15" r="1.1"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12.5" rx="2.4"/><path d="M3 10.5h18M6.5 14.8h4"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.8v8.4M14.4 9.6a2.6 2.6 0 0 0-4.6 1.3c0 2.6 4.6 1.4 4.6 3.9a2.6 2.6 0 0 1-4.6 1.4"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.6" r="3.8"/><path d="M5.2 20c.6-4 3.3-6 6.8-6s6.2 2 6.8 6"/></symbol>
+  <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 9.5 6.1 4.5h11.8L20 9.5"/><path d="M5.4 9.5v10h13.2v-10"/><path d="M9.6 19.5v-5.2h4.8v5.2"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9.4" cy="9" r="3.3"/><path d="M3.6 19.4c.5-3.4 2.8-5.2 5.8-5.2s5.3 1.8 5.8 5.2"/><path d="M16 6.2a3.2 3.2 0 0 1 0 6.2M17.6 14.6c2.1.6 3.2 2.3 3.5 4.8"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2.2"/><path d="M4 10h16M8.6 6V4.2M15.4 6V4.2"/><path d="M8.4 13.6h2.2M8.4 16.8h2.2M13.4 13.6h2.2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.4V12l3.4 2.2"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.6 10.4a5.4 5.4 0 0 1 10.8 0c0 4 1.4 5.4 1.4 5.4H5.2s1.4-1.4 1.4-5.4z"/><path d="M10.2 18.6a2 2 0 0 0 3.6 0"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6.5h16M7 12h10M10 17.5h4"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M3.8 12h16.4M12 3.8c2.4 2.4 3.4 5.2 3.4 8.2s-1 5.8-3.4 8.2c-2.4-2.4-3.4-5.2-3.4-8.2s1-5.8 3.4-8.2z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M9.8 9.6a2.3 2.3 0 0 1 4.5.7c0 1.6-2.3 1.8-2.3 3.4"/><path d="M12 16.8h.01"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.8 12S6.4 6.2 12 6.2 21.2 12 21.2 12 17.6 17.8 12 17.8 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14.5 7.5V5.4a1.4 1.4 0 0 0-1.4-1.4H5.9a1.4 1.4 0 0 0-1.4 1.4v13.2A1.4 1.4 0 0 0 5.9 20h7.2a1.4 1.4 0 0 0 1.4-1.4v-2.1"/><path d="M9.5 12h10M16.5 8.8 19.7 12l-3.2 3.2"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><path d="M13.5 13.5h3v3h-3zM19.5 13.5v3M16.5 19.5h3.5M13.5 19.5h.01"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5M4.8 12h14.4"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6.5 20.5V4.2M6.5 5.2h11l-2.2 4 2.2 4h-11"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.2"/><path d="M4.2 7.2 12 13l7.8-5.8"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.6" y="3" width="10.8" height="18" rx="2.6"/><path d="M10.4 17.8h3.2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5 18.5 12 8 18.5z"/></symbol>
+  <symbol id="i-up-arrow" viewBox="0 0 24 24"><path d="M12 19V5.5M6.5 11 12 5.5 17.5 11"/></symbol>
+  <symbol id="i-down-arrow" viewBox="0 0 24 24"><path d="M12 5v13.5M6.5 13 12 18.5 17.5 13"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 3.5a2.6 2.6 0 0 1 2.6 2.6v5.2a2.6 2.6 0 0 1-5.2 0V6.1A2.6 2.6 0 0 1 12 3.5z"/><path d="M5.8 11.4a6.2 6.2 0 0 0 12.4 0M12 17.6v2.9M8.6 20.5h6.8"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/></symbol>
+</defs></svg>
+
+<div class="wrap">
+
+<div class="dochead">
+  <h1>Value &amp; trust — credits, marketplace, wallet, verification</h1>
+  <p>Four screens where the product claim is actually made: a buyer spends money, a manager withdraws it,
+     a verifier decides whether the record behind it holds, and the seller desk registers what any of them
+     can buy. All three currently render server values
+     inside generic cards, so the honesty copy competes with decoration. This wireframe keeps every field,
+     every status tone, and every disclaimer verbatim — and puts the money and the proof first.</p>
+  <div class="tags">
+    <span class="tag hi">Wireframe · not shipped</span>
+    <span class="tag">Mode: Operate</span>
+    <span class="tag">Platform: Android · Material 3</span>
+    <span class="tag">Tokens: Theme.kt + DESIGN.md</span>
+    <span class="tag">360 dp logical width</span>
+    <span class="tag">2026-12-30</span>
+  </div>
+</div>
+
+<div class="toolbar">
+  <span class="lbl">Review</span>
+  <button class="btn" id="tAnnot" aria-pressed="true">Annotations</button>
+  <button class="btn" id="tTheme" aria-pressed="false">Dark scheme</button>
+  <span class="spacer"></span>
+  <span class="warn">Sample values — not live project, satellite, or financial data.</span>
+</div>
+
+<!-- ── POV ──────────────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Design position</h2>
+  <p class="lede">These screens already say the right things. <i>"Nothing is added up on this device."</i>
+     <i>"A pending anchor is shown as pending, never as confirmed."</i> <i>"Treat this file as unverified."</i>
+     The problem is that those sentences sit inside the same card chrome as everything else, so a buyer
+     cannot tell what the app is warning them about. The redesign gives each screen exactly one navy panel —
+     the fact that carries trust — and demotes the rest to hairline rows.</p>
+  <div class="principles">
+    <div class="principle"><b>One navy panel per screen</b><span>Wallet: the balance. Credits: the retirement
+      certificate. Verification: the proof. Navy stops being decoration and starts meaning
+      <i>this is the claim</i>.</span></div>
+    <div class="principle"><b>Server values, presented — not processed</b><span>Every figure keeps the exact
+      string the API returned. Digit grouping is presentation only and is labelled as such; no local
+      arithmetic, ever — matching <i>"Nothing is added up on this device."</i></span></div>
+    <div class="principle"><b>Money reads as a ledger, not a dashboard</b><span>Revenue streams become one
+      three-column figure block with sources; the audit trail becomes one sheet of hairline rows. No
+      per-entry cards, no colour-coded tiles.</span></div>
+    <div class="principle"><b>Irreversible actions get a gate, not a colour</b><span>Purchase, retirement,
+      transfer and withdrawal all require a step-up password. The gate is stated in one line above the
+      field — never implied by an emerald button.</span></div>
+    <div class="principle"><b>Verification is a timeline, not a form</b><span>The pipeline stages map onto the
+      Proof Timeline component already used on the planting report, so a verifier reads the same shape of
+      evidence in both places.</span></div>
+    <div class="principle"><b>Unverified is a first-class state</b><span>Unsigned attestations, low-accuracy
+      GPS, hash mismatches and sandbox adapters each get their own line in plain words. None of them are
+      allowed to render as a green tick.</span></div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     WALLET
+     ══════════════════════════════════════════════════════════════════════ -->
+<section>
+  <h2 class="sec">Wallet</h2>
+
+  <div class="stage">
+    <div>
+      <div class="framecap">
+        <div class="n">Wallet · primary</div>
+        <h3>Project wallet</h3>
+        <p>Replaces <code>ui/wallet/WalletScreen.kt</code> — <code>ContextHeader</code> + <code>LedgerCard</code>
+           + hero card + <code>RevenueStreamsCard</code> + <code>AllocationRow</code>s + <code>EntryCard</code>s.</p>
+      </div>
+      <div class="phone">
+        <div class="screen">
+          <div class="sysbar"><span>09:41</span><span class="r"><svg class="i s16"><use href="#i-signal"/></svg><svg class="i s16"><use href="#i-batt"/></svg></span></div>
+          <div class="appbar">
+            <button class="ib" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+            <div class="ttl"><div class="t">Project wallet</div><div class="s">Kraka Mangrove · plt-9f2a</div></div>
+            <button class="ib" aria-label="Reload wallet"><svg class="i"><use href="#i-refresh"/></svg></button>
+          </div>
+          <div class="banner warn"><svg class="i"><use href="#i-cloud"/></svg>
+            <span class="bt">Offline — field records stay on this device; server data may be out of date.</span>
+            <button class="bx" aria-label="Dismiss"><svg class="i s18"><use href="#i-close"/></svg></button></div>
+
+          <div class="scroll">
+            <div class="body" style="padding-top:16px">
+
+              <!-- navy balance panel -->
+              <div class="proof">
+                <div class="pt"><svg class="i s18"><use href="#i-wallet"/></svg>Available balance <span class="mk" title="1">1</span></div>
+                <div class="pv">1,284.50 KES</div>
+                <div class="pf"><span>Ledger</span><b>IOTA testnet</b></div>
+                <div class="pf"><span>Last import</span><b>12 Dec 2026 • 09:04</b></div>
+                <p class="fnote">Figures are imported from the BahariLink server. This screen never derives a balance locally.</p>
+                <button class="plink"><svg class="i s16"><use href="#i-refresh"/></svg>Refresh history</button>
+              </div>
+
+              <div class="sect">
+                <h4>Revenue streams <span class="mk" title="2">2</span></h4>
+                <div class="sheet">
+                  <div class="ledger">
+                    <div><div class="k">Tourism</div><div class="v num">310<small>.00</small></div><div class="src">KES · server</div></div>
+                    <div><div class="k">Carbon sales</div><div class="v num">1,640<small>.00</small></div><div class="src">KES · server</div></div>
+                    <div><div class="k">Community</div><div class="v num">1,284<small>.50</small></div><div class="src">60% share</div></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sect">
+                <h4>Revenue rule <span class="mk" title="3">3</span></h4>
+                <div class="sheet">
+                  <div class="row static">
+                    <div class="l1"><span class="code">Standard mangrove split</span><span class="st ok">Active</span></div>
+                    <div class="mt" style="margin-top:12px">
+                      <span style="display:flex; gap:2px; height:6px; border-radius:3px; overflow:hidden">
+                        <i style="flex:60; background:var(--primary)"></i>
+                        <i style="flex:25; background:var(--secondary)"></i>
+                        <i style="flex:15; background:var(--surface-4)"></i>
+                      </span>
+                    </div>
+                    <div class="mt">Community · project · platform</div>
+                  </div>
+                  <div class="row static"><div class="grid2">
+                    <div><span class="code">Community (60%)</span></div>
+                    <div class="tr"><span class="amt in num">1,284.50 KES</span></div></div></div>
+                  <div class="row static"><div class="grid2">
+                    <div><span class="code">Project (25%)</span></div>
+                    <div class="tr"><span class="amt out num">537.70 KES</span></div></div></div>
+                  <div class="row static"><div class="grid2">
+                    <div><span class="code">Platform (15%)</span></div>
+                    <div class="tr"><span class="amt out num">322.60 KES</span></div></div></div>
+                  <div class="wrap-note">Rule ID <code>rr-4c1e</code> · effective 1 Jan 2026</div>
+                </div>
+              </div>
+
+              <div class="sect">
+                <h4>Audit ledger · 4 entries <span class="mk" title="4">4</span></h4>
+                <div class="sheet">
+                  <div class="row"><div class="l1"><span class="code">Eco-tourism levy · Mwamba camp</span>
+                    <span class="amt in num">+310<small>KES</small></span></div>
+                    <div class="mt"><span class="st ok">Confirmed</span> <em>·</em> 12 Dec 2026 • 08:41 <em>·</em> tour-118</div></div>
+                  <div class="row"><div class="l1"><span class="code">Credit sale · VCM batch 2026-A</span>
+                    <span class="amt in num">+1,640<small>KES</small></span></div>
+                    <div class="mt"><span class="st warn">Pending</span> <em>·</em> 9 Dec 2026 • 16:02</div></div>
+                  <div class="row"><div class="l1"><span class="code">Community share release</span>
+                    <span class="amt out num">−420<small>KES</small></span></div>
+                    <div class="mt"><span class="st ok">Paid</span> <em>·</em> 2 Dec 2026 • 11:20 <em>·</em> M-Pesa B2C</div></div>
+                  <div class="row"><div class="l1"><span class="code">Platform fee</span>
+                    <span class="amt out num">−18.50<small>KES</small></span></div>
+                    <div class="mt"><span class="st">Unverified</span> <em>·</em> 1 Dec 2026 • 09:00</div></div>
+                </div>
+              </div>
+
+              <div class="sect">
+                <h4>Project payouts <span class="mk" title="5">5</span></h4>
+                <div class="sheet">
+                  <div class="row static">
+                    <div class="l1"><span class="code">Operating revenue available for manager withdrawal.</span>
+                      <span class="pill ok">mode: live</span></div>
+                  </div>
+                  <div class="ledger" style="border-top:1px solid var(--outline-variant)">
+                    <div><div class="k">Earned</div><div class="v num">2,484<small>.50</small></div><div class="src">KES</div></div>
+                    <div><div class="k">Held / withdrawn</div><div class="v num">1,200<small>.00</small></div><div class="src">KES</div></div>
+                    <div><div class="k">Available</div><div class="v num">1,284<small>.50</small></div><div class="src">KES</div></div>
+                  </div>
+                  <div class="linkrow"><span class="lt">Request withdrawal<span class="ls">M-Pesa B2C or Stripe Connect · password required</span></span>
+                    <svg class="i s18 chev"><use href="#i-right"/></svg></div>
+                </div>
+              </div>
+
+              <div class="sect">
+                <h4>Reconciliation <span class="mk" title="6">6</span></h4>
+                <div class="defs">
+                  <div class="def"><span class="k">Status</span><span class="v" style="color:var(--primary)">Reconciled</span></div>
+                  <div class="def"><span class="k">Checked</span><span class="v">12 Dec 2026 • 07:55 <span class="sub">· no mismatches</span></span></div>
+                </div>
+              </div>
+
+              <div class="sect">
+                <h4>Financial evidence <span class="mk" title="7">7</span></h4>
+                <details class="disc" style="margin-top:0">
+                  <summary><span class="dh">Documents<span class="dsub">Ledger exports, audit reports</span></span>
+                    <span class="dval">2</span><svg class="i s18 chev"><use href="#i-down"/></svg></summary>
+                  <div class="inner">
+                    <div class="sheet">
+                      <div class="row static"><div class="l1"><span class="code">Q4 2026 revenue reconciliation</span></div>
+                        <div class="mt">pdf <em>·</em> v3 <em>·</em> updated 12 Dec 2026 • 07:50</div>
+                        <div style="margin-top:10px"><button class="btn-out" style="min-height:36px; padding:0 14px; font-size:13px">Save</button></div></div>
+                      <div class="row static"><div class="l1"><span class="code">Community share statement</span></div>
+                        <div class="mt">pdf <em>·</em> v1 <em>·</em> updated 30 Nov 2026 • 18:12</div>
+                        <div style="margin-top:10px"><button class="btn-out" style="min-height:36px; padding:0 14px; font-size:13px">Save</button></div></div>
+                    </div>
+                  </div>
+                </details>
+              </div>
+
+              <p class="prose" style="margin-top:22px; font-size:12px">
+                Balances and revenue splits are settled by the BahariLink ledger · project managers withdraw
+                via M-Pesa B2C or Stripe Connect above</p>
+            </div>
+          </div>
+
+          <div class="navwrap">
+            <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-home"/></svg></span><span class="nl">Home</span></button>
+            <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-chart"/></svg></span><span class="nl">Projects</span></button>
+            <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-co2"/></svg></span><span class="nl">Credits</span></button>
+            <button class="navitem" aria-current="page"><span class="pill-ic"><svg class="i"><use href="#i-wallet"/></svg></span><span class="nl">Wallet</span></button>
+            <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-user"/></svg></span><span class="nl">Profile</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="parts">
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>The balance gets the navy panel</b><span>Today the balance sits in a
+          <code>LedgerCard</code> alongside a project-ID field and a refresh button, visually equal to the
+          revenue-rule card. Navy is reserved by <code>DESIGN.md</code> for financial and proof surfaces —
+          this is the financial surface. The disclaimer
+          <i>"Figures are imported from the BahariLink server. This screen never derives a balance locally."</i>
+          moves inside the panel, where it qualifies the number it belongs to. <code>formatAmount()</code>
+          output is unchanged; the only presentation change is digit grouping (see the change log).</span></div></li>
+        <li><span class="ni">2</span><div><b>Three cards become one figure block</b><span>Tourism, carbon sales
+          and community share are the same shape of fact — <code>AmountDto</code> from
+          <code>balances</code> — so they share one three-column ledger instead of three stacked cards. Each
+          column names its source. A null <code>AmountDto</code> renders <i>Unavailable</i>, never 0.</span></div></li>
+        <li><span class="ni">3</span><div><b>The split is drawn, then itemised</b><span><code>rule.allocations</code>
+          already carries <code>percent</code> and <code>amount</code>. The bar is those percentages; the rows
+          are those amounts. Nothing is computed here — the <code>60/25/15</code> join string the current
+          screen prints becomes a proportional bar, and the rule ID drops to a caption because it is triage
+          data, not scanning data.</span></div></li>
+        <li><span class="ni">4</span><div><b>Entries lose their cards and their colour dots</b><span>The current
+          <code>EntryCard</code> paints a per-kind dot (<code>tourism → secondary</code>,
+          <code>carbon → primary</code>, <code>community → violet</code>). Kind is already written as text
+          under the description, so the dot is a second encoding of the same fact. Rows become hairline
+          entries with a signed amount, a status dot, and a timestamp. Note the existing code hardcodes a
+          <code>+</code> sign on every entry — the wireframe shows the true direction and flags that as a
+          finding.</span></div></li>
+        <li><span class="ni">5</span><div><b>Payouts collapse into the wallet</b><span>
+          <code>ManagerPayoutsCard</code> is a separate card today with its own heading and its own empty
+          state. Here it is one sheet: the three <code>PayoutBalanceDto</code> figures as a ledger row, then
+          a single link row into the withdrawal sheet. The <code>mode: live</code> chip stays because it is
+          the only signal distinguishing a real payout rail from a sandbox one.</span></div></li>
+        <li><span class="ni">6</span><div><b>Reconciliation is two definition rows</b><span>It has exactly two
+          facts: status and checked time. A card with an icon, a heading and a chip for two facts is the
+          over-containerisation this redesign removes. <code>isOk</code> still means
+          <code>status == "reconciled" || "ok"</code> and nothing else.</span></div></li>
+        <li><span class="ni">7</span><div><b>Evidence recedes into a disclosure</b><span>
+          <code>ExpandableSection("Financial evidence (N)")</code> becomes <code>Disclosure</code> with the
+          same count in the trailing slot. Document rows keep <i>Save</i> wired to
+          <code>viewModel.download(doc)</code> and keep the exact success line
+          <code>"&lt;file&gt; • &lt;n&gt; bytes • saved to this device's app storage"</code>.</span></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ── WALLET STATES ───────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Wallet · states</h2>
+
+  <div class="stage states">
+    <div>
+      <div class="framecap"><h3>No project selected</h3>
+        <p><code>state.projectId.isBlank()</code> — the field is the screen</p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><button class="ib"><svg class="i"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Project wallet</div><div class="s">Enter a project ID below</div></div>
+          <button class="ib" aria-label="Reload wallet"><svg class="i"><use href="#i-refresh"/></svg></button></div>
+        <div class="body" style="padding-top:16px">
+          <div class="proof">
+            <div class="pt"><svg class="i s18"><use href="#i-wallet"/></svg>Available balance</div>
+            <div class="pv" style="font-size:18px; color:#9fc0d8">Unavailable</div>
+            <div class="pf"><span>Ledger</span><b>Ledger mode unavailable</b></div>
+            <p class="fnote">Figures are imported from the BahariLink server. This screen never derives a balance locally.</p>
+          </div>
+          <div class="sect">
+            <h4>Select a project</h4>
+            <div class="field" style="margin-bottom:12px">
+              <label for="wPid">Project ID <span class="req">*</span></label>
+              <div class="inp"><input id="wPid" placeholder="plt-9f2a"></div>
+              <p class="hint">Opens the wallet the server holds for that project. Nothing is cached between projects.</p>
+            </div>
+            <button class="btn-filled">Load wallet</button>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Loading</h3>
+        <p><code>LoadState.Loading</code> → 3 × <code>SkeletonCard()</code></p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><button class="ib"><svg class="i"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Project wallet</div><div class="s">Kraka Mangrove · plt-9f2a</div></div></div>
+        <div class="body" style="padding-top:16px">
+          <div class="sk" style="height:118px"></div>
+          <div class="sk" style="height:88px; margin-top:14px"></div>
+          <div class="sk" style="height:150px; margin-top:14px"></div>
+          <p class="prose" style="margin-top:16px; font-size:12px">Fetching wallet…</p>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Error</h3>
+        <p><code>LoadState.Error</code> → <code>ErrorState(message, viewModel::load)</code></p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><button class="ib"><svg class="i"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Project wallet</div><div class="s">Kraka Mangrove · plt-9f2a</div></div></div>
+        <div class="body" style="padding-top:16px">
+          <div class="sheet" style="padding:26px 22px; text-align:center">
+            <svg class="i" style="width:26px;height:26px;color:var(--error);margin:0 auto 12px"><use href="#i-alert"/></svg>
+            <div class="t-title-md">Couldn’t load current data</div>
+            <p class="prose" style="margin:8px auto 18px; max-width:34ch">No server connection. Check connectivity and try again; local field records are preserved.</p>
+            <button class="btn-filled" style="width:auto; display:inline-flex; padding:0 22px">Retry</button>
+          </div>
+          <p class="prose" style="margin-top:16px; font-size:12px">Queued field records stay on this device and upload when the connection returns.</p>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Withdrawal sheet</h3>
+        <p><code>state.withdrawRail</code> = <code>"mpesa"</code> | <code>"stripe"</code></p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:660px">
+        <div class="appbar"><button class="ib"><svg class="i"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Project wallet</div></div></div>
+        <div class="scrim">
+          <div class="sheet-bot" style="position:static; border-radius:28px 28px 0 0; box-shadow:none">
+            <div class="grab"></div>
+            <h5>Request withdrawal</h5>
+            <p class="sub">Operating revenue available for manager withdrawal.</p>
+            <div class="segbar"><button aria-pressed="true">M-Pesa (KES)</button><button>Stripe Connect</button></div>
+            <div class="field" style="margin-top:18px">
+              <label>Amount (whole KES) <span class="req">*</span></label>
+              <div class="inp"><input placeholder="0"></div>
+            </div>
+            <div class="field">
+              <label>Destination phone</label>
+              <div class="inp"><input placeholder="0712 345 678" inputmode="tel"></div>
+              <p class="hint">Defaults to saved M-Pesa phone</p>
+            </div>
+            <div class="field">
+              <label>Password confirmation <span class="req">*</span></label>
+              <div class="inp"><input type="password" placeholder="••••••••••••">
+                <svg class="i s20 chev"><use href="#i-eye"/></svg></div>
+              <p class="hint">Used to authorise this payout. The server issues a single-use confirmation ticket.</p>
+            </div>
+            <button class="btn-filled">Withdraw funds</button>
+            <p class="caption" style="margin-top:12px">Withdrawal submitted and is processing. Funds remain held until confirmed.</p>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Payout destination</h3>
+        <p>Stripe onboarding state, shown inside the same sheet</p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:660px">
+        <div class="appbar"><button class="ib"><svg class="i"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Project wallet</div></div></div>
+        <div class="scrim">
+          <div class="sheet-bot" style="position:static; border-radius:28px 28px 0 0; box-shadow:none">
+            <div class="grab"></div>
+            <h5>Payout destination</h5>
+            <div class="field" style="margin-top:14px">
+              <label>M-Pesa payout phone</label>
+              <div class="inp"><input value="0712 345 678" inputmode="tel"></div>
+              <p class="hint">2547… / 0712…</p>
+              <button class="btn-out" style="margin-top:10px; min-height:40px; font-size:13px">Save M-Pesa phone</button>
+            </div>
+            <hr class="hair" style="margin:6px 0 16px">
+            <div class="defs">
+              <div class="def"><span class="k">Stripe Connect account</span><span class="v mono">acct_••8f2a</span></div>
+              <div class="def"><span class="k">Payouts</span><span class="v" style="color:var(--tertiary)">onboarding incomplete</span></div>
+            </div>
+            <div class="field" style="margin-top:16px">
+              <label>Stripe account country</label>
+              <div class="inp"><input value="US" maxlength="2"></div>
+              <p class="hint">2-letter, e.g. US</p>
+            </div>
+            <button class="btn-out">Continue Stripe onboarding</button>
+            <p class="caption" style="margin-top:12px">Opens Stripe’s hosted onboarding in your browser. BahariMRV never stores card or bank details.</p>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Withdrawal history</h3>
+        <p><code>payouts.withdrawals.take(20)</code></p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><button class="ib"><svg class="i"><use href="#i-back"/></svg></button>
+          <div class="ttl"><div class="t">Project wallet</div><div class="s">Withdrawal history</div></div></div>
+        <div class="body" style="padding-top:16px">
+          <div class="sheet">
+            <div class="row static"><div class="l1"><span class="code">1,200 KES</span>
+              <span class="st ok">Paid</span></div>
+              <div class="mt">MPESA <em>·</em> 2 Dec 2026 • 11:20</div>
+              <div class="mt" style="font-family:var(--mono); font-size:11px">Receipt: MPM261202.1120P.4471</div></div>
+            <div class="row static"><div class="l1"><span class="code">300 USD</span>
+              <span class="st warn">Processing</span></div>
+              <div class="mt">STRIPE <em>·</em> 28 Nov 2026 • 09:14</div></div>
+            <div class="row static"><div class="l1"><span class="code">80 KES</span>
+              <span class="st err">Failed</span></div>
+              <div class="mt">MPESA <em>·</em> 21 Nov 2026 • 17:02</div>
+              <div class="mt" style="color:var(--error)">Withdrawal failed; held funds were released.</div></div>
+          </div>
+          <p class="prose" style="margin-top:16px; font-size:12px">Amounts are the server’s own strings —
+            <code>1,200</code> is <code>w.amount</code> rendered raw, exactly as returned.</p>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     CREDITS
+     ══════════════════════════════════════════════════════════════════════ -->
+<section>
+  <h2 class="sec">Credits · seller desk</h2>
+
+  <div class="stage">
+    <div>
+      <div class="framecap">
+        <div class="n">Credits · primary</div>
+        <h3>Blue carbon market — seller desk</h3>
+        <p>Replaces <code>ui/credits/CreditsScreen.kt</code> — <code>ListingCard</code>s carrying up to five chips
+           each, holdings cards, order <code>KeyValue</code> rows, batch cards with certificate buttons, and the
+           honesty block collapsed at the very bottom. <b>Shipped as the seller half only:</b> the listings a buyer
+           browses, the holdings, the orders and retirement all moved to the Marketplace section below, so this desk
+           keeps the project picker, its own batches and certificates, the listings on the selected project, and the
+           three actions underneath.</p>
+      </div>
+      <div class="phone">
+        <div class="screen">
+          <div class="sysbar"><span>09:41</span><span class="r"><svg class="i s16"><use href="#i-cloud"/></svg><svg class="i s16"><use href="#i-batt"/></svg></span></div>
+          <div class="appbar">
+            <div class="ttl"><div class="t">Blue carbon market</div><div class="s">Seller desk · batches, listings and certificates this account registers</div></div>
+            <button class="ib" aria-label="Reload marketplace listings"><svg class="i"><use href="#i-refresh"/></svg></button>
+          </div>
+
+          <div class="scroll">
+            <div class="body" style="padding-top:16px">
+
+              <div class="notice">
+                <div class="nh"><svg class="i"><use href="#i-alert"/></svg>Batch VCS-2024-GAZI-41 is already saved (ID b-41c9e7)
+                  <span class="mk" title="1">1</span></div>
+                <p>A batch was created, and its marketplace listing has not been created yet. Your batch is saved —
+                   use Retry listing to create only the listing, or attach a certificate below.</p>
+                <div class="acts"><button class="tbtn">Dismiss</button><button class="btn-filled" style="width:auto; min-height:40px; padding:0 16px; font-size:14px; border-radius:10px">Retry listing only</button></div>
+              </div>
+
+              <div class="sect">
+                <h4>Project credit batches <span class="mk" title="2">2</span></h4>
+                <div class="chiprow">
+                  <button class="chip" aria-pressed="true">Kraka Mangrove</button>
+                  <button class="chip">Mikoko Park</button>
+                  <button class="chip">Mtwapa Creek</button>
+                </div>
+                <details class="disc" open style="margin-top:10px">
+                  <summary><span class="dh">VCS-2024-GAZI-41<span class="dsub">registry issuance ID</span></span>
+                    <span class="dval">cert ✓</span><svg class="i s18 chev"><use href="#i-down"/></svg></summary>
+                  <div class="inner">
+                    <div class="defs">
+                      <div class="def"><span class="k">Registry · vintage</span><span class="v">VCS · 2024</span></div>
+                      <div class="def"><span class="k">Available</span><span class="v mono">1,240 / 2,000 t</span></div>
+                      <div class="def"><span class="k">Status</span><span class="v">issued</span></div>
+                      <div class="def"><span class="k">Certificate</span><span class="v mono sub">gvc-2024-41.pdf</span></div>
+                      <div class="def"><span class="k">SHA-256</span><span class="v mono">9f2a4c…d18b</span></div>
+                    </div>
+                    <div class="acts left"><button class="btn-out" style="width:auto; min-height:40px; padding:0 14px; font-size:13px">Download certificate</button>
+                      <button class="btn-out" style="width:auto; min-height:40px; padding:0 14px; font-size:13px">Replace certificate</button></div>
+                    <p class="caption" style="padding-top:6px">Replace is shown only when
+                       <code>canManageBatches</code> — platform admin or project manager. PDF / PNG / JPEG,
+                       25 MB max, enforced before upload.</p>
+                  </div>
+                </details>
+                <details class="disc" style="margin-top:8px">
+                  <summary><span class="dh">VCS-2025-MTW-07<span class="dsub">no registry certificate attached</span></span>
+                    <span class="dval">—</span><svg class="i s18 chev"><use href="#i-down"/></svg></summary>
+                  <div class="inner"><p class="prose">Batch status <code>draft</code>. Uploading a certificate here
+                    is the only way the registry document becomes reachable from the app.</p></div>
+                </details>
+              </div>
+
+              <div class="sect">
+                <h4>Listings on the selected project · 2 <span class="mk" title="3">3</span></h4>
+                <div class="sheet">
+                  <div class="row">
+                    <div class="l1"><span class="code">VCS-2024-GAZI-41</span><span class="st ok">active</span></div>
+                    <div class="mt">12.40 USD/t <em>·</em> registry_issued <em>·</em> 1,240 of 2,000 t</div>
+                    <div class="inlmeta" style="margin-top:10px"><button class="tbtn">Deactivate</button></div>
+                  </div>
+                  <div class="row">
+                    <div class="l1"><span class="code">VCS-2025-MTW-07</span><span class="st warn">draft</span></div>
+                    <div class="mt">9.80 USD/t <em>·</em> forward <em>·</em> 3,000 t</div>
+                    <div class="inlmeta" style="margin-top:10px"><button class="tbtn">Publish listing</button></div>
+                  </div>
+                </div>
+                <p class="caption"><code>projectListings</code> is read for the selected project, so drafts a seller
+                   created and never published stay visible. A buyer's inventory never shows them.</p>
+              </div>
+
+              <div class="sect">
+                <h4>Actions <span class="mk" title="4">4</span></h4>
+                <button class="linkrow"><span class="lt">Register batch / list credits<span class="ls">Register a batch and optionally create a draft or active listing</span></span><svg class="i s18 chev"><use href="#i-add"/></svg></button>
+                <button class="linkrow"><span class="lt">Transfer credits to another account<span class="ls">Custody transfer the server authorises from this account's holdings</span></span><svg class="i s18 chev"><use href="#i-right"/></svg></button>
+                <button class="linkrow"><span class="lt">Buy, hold or retire credits<span class="ls">Marketplace · retirement is authorised by the custody on this account</span></span><svg class="i s18 chev"><use href="#i-right"/></svg></button>
+              </div>
+
+              <details class="disc" style="margin-top:20px">
+                <summary><span class="dh">How a batch becomes a listing<span class="dsub">shown once, not on every sheet</span></span>
+                  <svg class="i s18 chev"><use href="#i-down"/></svg></summary>
+                <div class="inner">
+                  <p class="quote">A batch is a registry fact before it is a marketplace one. This device
+                     registers the issuance, then optionally creates a listing the server may hold as a draft.</p>
+                  <p class="prose" style="margin-top:10px">Prices, quantities and totals are shown exactly as the
+                     server returns them. Nothing is added up on this device.</p>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <div class="navwrap">
+            <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-home"/></svg></span><span class="nl">Home</span></button>
+            <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-chart"/></svg></span><span class="nl">Projects</span></button>
+            <button class="navitem" aria-current="page"><span class="pill-ic"><svg class="i"><use href="#i-co2"/></svg></span><span class="nl">Credits</span></button>
+            <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-wallet"/></svg></span><span class="nl">Wallet</span></button>
+            <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-user"/></svg></span><span class="nl">Profile</span></button>
+          </div>
+          <p class="caption" style="padding:10px 16px 2px">Five tabs because this session is a
+             <code>project_manager</code>. A monitor gets four, a verifier two, a buyer two — see
+             <i>index.html → Role-filtered navigation</i>.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="parts">
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>A partial failure gets one block, not three cards</b><span>Today
+          <code>state.error</code>, <code>state.message</code> and the pending-listing notice are three separate
+          full-width cards stacked above the listings, and the notice is the only one that explains what to do
+          next. They collapse into a single inline notice region — amber for recoverable, red for failed, green
+          for recorded — each with its own action. The verbatim copy is kept: <i>"Retry listing only"</i>,
+          <i>"Dismiss"</i>, and the batch-ID sentence.</span></div></li>
+        <li><span class="ni">2</span><div><b>Batches and certificates move into disclosures</b><span>Each batch
+          card repeats its status twice — as a chip and as <code>"Status: $status"</code>. One disclosure carries
+          issuance ID, availability, certificate state, hash and the two gated buttons. The empty certificate case
+          says so in the trailing slot instead of rendering a muted line inside the card.</span></div></li>
+        <li><span class="ni">3</span><div><b>Three text buttons become one action group</b><span>
+          <code>Register batch / list credits</code>, <code>Retire credits from a batch</code> and the transfer
+          entry were three full-width <code>OutlinedButton</code>s stacked below everything. As link rows they
+          keep 48 dp targets and gain the one-line description each sheet already has as its subtitle, which today
+          the user only sees after committing to the tap.</span></div></li>
+        <li><span class="ni">4</span><div><b>Draft listings are a state the old screen could not show</b><span>
+          <code>sellerListings</code> reads this account's own listings for the selected project, which is the only
+          way a <code>draft</code> one becomes visible anywhere in the app. The buyer inventory filters them
+          out, so the seller desk is where a forgotten draft is found.</span></div></li>
+        <li><span class="ni">5</span><div><b>The register action states its own gate</b><span>Only a
+          <code>project_manager</code> or <code>platform_administrator</code> may register a batch. The row is not
+          hidden from anyone else — its detail line becomes <i>“Needs a project manager or platform administrator
+          account”</i>, so the reason is on screen instead of arriving as a refusal after the sheet is filled.</span></div></li>
+        <li><span class="ni">6</span><div><b>Retirement left this screen on purpose</b><span>It is authorised from
+          custody, not from a role, and the tonnes a seller registers are not automatically the tonnes it retires.
+          The action is now <i>“Buy, hold or retire credits”</i> → the Marketplace, which is also how an account
+          that both sells and holds reaches its own retirement.</span></div></li>
+      </ol>
+    </div>
+  </div>
+
+
+  </div>
+
+  <div class="stage states" style="margin-top:44px">
+    <div>
+      <div class="framecap"><h3>Seller sheet · listing off</h3>
+        <p><code>createListing</code> unchecked → only the batch is registered</p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:672px">
+        <div class="appbar"><div class="ttl"><div class="t">Blue carbon market</div></div></div>
+        <div class="scrim">
+          <div class="sheet-bot">
+            <div class="grab"></div>
+            <div class="between"><div><h5>List project credits</h5>
+              <p class="sub">Register a batch and optionally create a draft or active listing</p></div>
+              <button class="tbtn">Close</button></div>
+            <div class="chiprow" style="margin-top:12px">
+              <button class="chip" aria-pressed="true">Kraka Mangrove</button>
+              <button class="chip">Mikoko Park</button>
+            </div>
+            <div class="field"><label for="sReg">Registry name</label>
+              <div class="inp"><input id="sReg" value="VCS"></div></div>
+            <div class="field"><label for="sIss">Issuance ID</label>
+              <div class="inp"><input id="sIss" class="mono" value="VCS-2026-KRA-12"></div>
+              <p class="hint err">A batch with registry issuance ID VCS-2026-KRA-12 already exists in the loaded batches.</p></div>
+            <div class="dates">
+              <div class="field" style="flex:1"><label for="sV">Vintage year</label>
+                <div class="inp bad"><input id="sV" value="1998"></div></div>
+              <div class="field" style="flex:1"><label for="sQ">Quantity (tCO2e)</label>
+                <div class="inp"><input id="sQ" value="800"></div></div>
+            </div>
+            <p class="hint">Vintage must be between 2000 and 2027.</p>
+            <label class="prow" style="padding:12px 0">
+              <span class="pth" style="width:22px; height:22px; border-radius:6px; border:2px solid var(--outline); background:var(--surface)"></span>
+              <span class="pm"><span class="a">Create a marketplace listing too</span>
+                <span class="b">When unchecked, only the credit batch is registered.</span></span></label>
+            <button class="btn-filled" style="margin-top:6px">Register batch</button>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Loading</h3><p><code>LoadState.Loading</code> → <code>LoadingState("Loading project credit batches…")</code> ·
+        each region loads on its own, so a slow certificate read never blanks the batch list</p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><div class="ttl"><div class="t">Blue carbon market</div><div class="s">Seller desk · batches, listings and certificates this account registers</div></div></div>
+        <div class="body" style="padding-top:16px">
+          <div class="sk" style="height:96px"></div><div class="sk" style="height:96px; margin-top:14px"></div>
+          <div class="sk" style="height:96px; margin-top:14px"></div>
+          <p class="prose" style="margin-top:16px; font-size:12px">Loading project credit batches…</p>
+        </div>
+      </div></div>
+    </div>
+    <div>
+      <div class="framecap"><h3>Batches · no records</h3><p><code>EmptyState("No credit batches", …)</code> for the selected project</p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><div class="ttl"><div class="t">Blue carbon market</div><div class="s">Seller desk · batches, listings and certificates this account registers</div></div></div>
+        <div class="body" style="padding-top:16px">
+          <div class="sect"><h4>Project credit batches · 0</h4>
+            <div class="chiprow"><button class="chip" aria-pressed="true">Kraka Mangrove</button><button class="chip">Mikoko Park</button></div>
+            <div class="sheet" style="padding:26px 20px; text-align:center; margin-top:12px">
+              <div class="t-title-sm">No credit batches</div>
+              <p class="prose" style="margin:7px auto 0; max-width:32ch">No credit batches are registered for the selected project yet.</p>
+            </div>
+            <button class="btn-out" style="margin-top:14px">Register batch / list credits</button>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     CARBON BUYER MARKETPLACE — captured from ui/marketplace/MarketplaceScreen.kt
+     ══════════════════════════════════════════════════════════════════════ -->
+<section>
+  <h2 class="sec">Marketplace <span class="tag" style="margin-left:8px">Captured from shipped code</span></h2>
+  <p class="lede">A carbon buyer and a project manager both say <i>credits</i>, but the server gives them
+     opposite jobs: one sells what a project issued, the other buys and retires what it can prove. The screen
+     that mixed both is now split, and this is the buyer half — <code>ui/marketplace/MarketplaceScreen.kt</code>
+     at route <code>marketplace</code>, the <code>Marketplace</code> tab and the <b>start destination of every
+     <code>carbon_buyer</code> session</b>. Buying needs KYC plus <code>RoleBuyer</code>; retiring needs custody,
+     which is why retirement rows stay enabled-looking and say what they are waiting on. The frames below are the
+     ones the Credits section used to carry, re-headed for the screen they shipped on, plus the regions that had
+     no frame at all.</p>
+
+  <div class="stage">
+    <div>
+      <div class="framecap">
+        <div class="n">Marketplace · primary</div>
+        <h3>Marketplace</h3>
+        <p><code>MarketplaceScreen.kt</code> · <code>title = "Marketplace"</code>,
+           <code>subtitle = "Registry inventory · " + sessionRoleLabel(state.roleCode)</code>. The back arrow
+           appears only when the desk was pushed from the seller desk; as the buyer's start tab the app bar is
+           drawn with <b>no arrow at all</b>, because there is nothing behind it to pop to.</p>
+      </div>
+      <div class="phone">
+        <div class="screen">
+          <div class="sysbar"><span>08:20</span><span class="r"><svg class="i s16"><use href="#i-signal"/></svg><svg class="i s16"><use href="#i-batt"/></svg></span></div>
+          <div class="appbar">
+            <div class="ttl"><div class="t">Marketplace</div><div class="s">Registry inventory · Carbon buyer</div></div>
+            <button class="ib" aria-label="Reload marketplace inventory and portfolio"><svg class="i"><use href="#i-refresh"/></svg></button>
+          </div>
+          <div class="scroll">
+            <div class="body" style="padding-top:16px">
+              <div class="sect">
+                <h4>Filter the registry inventory <span class="mk" title="1">1</span></h4>
+                <div class="search"><svg class="i s18"><use href="#i-search"/></svg><input placeholder="Search project or serial" aria-label="Search project or serial"></div>
+                <div class="chiprow" style="margin-top:10px">
+                  <button class="chip" aria-pressed="true">All projects</button>
+                  <button class="chip">Mikoko Park · Gazi</button>
+                  <button class="chip">Ras Dege mangrove</button>
+                  <button class="chip">2024</button>
+                  <button class="chip">2023</button>
+                </div>
+                <div class="grid2" style="margin-top:10px; gap:10px">
+                  <div class="field"><label for="mMin">Min price</label><div class="inp"><input id="mMin" class="num" placeholder="0"></div></div>
+                  <div class="field"><label for="mMax">Max price</label><div class="inp"><input id="mMax" class="num" placeholder="No ceiling"></div></div>
+                </div>
+                <div class="between" style="gap:10px; margin-top:12px">
+                  <button class="btn-filled" style="flex:1">Apply filters</button>
+                  <button class="tbtn" style="flex:none">Clear 2</button>
+                </div>
+              </div>
+              <div class="sect">
+                <h4>Registry inventory · 3 <span class="mk" title="2">2</span></h4>
+                <div class="sheet">
+                  <div class="row">
+                    <div class="l1"><span class="code">Mikoko Park · Gazi</span><span class="st ok">Verified</span></div>
+                    <div class="mt">2024 vintage <em>·</em> VCS <em>·</em> registry_issued <em>·</em> 1,240 t available</div>
+                    <div class="grid2" style="margin-top:9px">
+                      <span class="code" style="font-weight:500; font-size:12px; color:var(--on-surface-variant)">batch b-41c9e7</span>
+                      <div class="tr"><span class="amt num">12.40<small>USD / tCO₂e</small></span></div>
+                    </div>
+                  </div>
+                  <div class="row">
+                    <div class="l1"><span class="code">Mtwapa Creek seagrass</span><span class="st warn">Not yet issued</span></div>
+                    <div class="mt">2026 vintage <em>·</em> VCS <em>·</em> forward <em>·</em> 3,000 t expected</div>
+                    <div class="grid2" style="margin-top:9px">
+                      <span class="code" style="font-weight:500; font-size:12px; color:var(--on-surface-variant)">batch b-77d0a2</span>
+                      <div class="tr"><span class="amt num">9.80<small>USD / tCO₂e</small></span></div>
+                    </div>
+                  </div>
+                  <div class="row">
+                    <div class="l1"><span class="code">Ras Dege mangrove</span><span class="st warn">Pending review</span></div>
+                    <div class="mt">2023 vintage <em>·</em> Gold Standard <em>·</em> registry_issued <em>·</em> 480 t available</div>
+                    <div class="grid2" style="margin-top:9px">
+                      <span class="code" style="font-weight:500; font-size:12px; color:var(--on-surface-variant)">batch b-12af58</span>
+                      <div class="tr"><span class="amt num">1,650<small>KES / tCO₂e</small></span></div>
+                    </div>
+                    <div class="mt" style="margin-top:7px">Co-benefits: blue carbon <em>·</em> livelihoods <em>·</em> biodiversity</div>
+                  </div>
+                </div>
+                <p class="caption"><span class="mk" title="3">3</span> A row opens the purchase sheet; price, tonnage and product type are the server’s
+                   own strings. <span class="st ok" style="vertical-align:baseline">Verified</span> is
+                   <code>registry.status</code> only — see finding 3.</p>
+              </div>
+
+              <div class="sect">
+                <h4>Your holdings · 2 <span class="mk" title="4">4</span></h4>
+                <div class="sheet">
+                  <div class="row">
+                    <div class="l1"><span class="code">Mikoko Park · Gazi</span><span class="num" style="font-size:14px; font-weight:700">12.00 tCO2e</span></div>
+                    <div class="mt">2024 <em>·</em> VCS <em>·</em> live adapter <em>·</em> reconciled 18 Dec 2026</div>
+                    <div class="inlmeta" style="margin-top:10px">
+                      <button class="tbtn">Transfer</button><button class="tbtn">Retire</button></div>
+                  </div>
+                  <div class="row">
+                    <div class="l1"><span class="code">Mtwapa Creek seagrass</span><span class="num" style="font-size:14px; font-weight:700">4.50 tCO2e</span></div>
+                    <div class="mt">2025 <em>·</em> VCS <em>·</em> sandbox adapter <em>·</em> not reconciled</div>
+                    <div class="inlmeta" style="margin-top:10px">
+                      <button class="tbtn">Transfer</button><button class="tbtn">Retire</button></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sect">
+                <h4>Orders · 3 <span class="mk" title="5">5</span></h4>
+                <div class="sheet">
+                  <div class="row"><div class="grid2">
+                    <div><span class="code">Mikoko Park · Gazi</span>
+                      <div class="mt">2024 <em>·</em> 12 tCO2e <em>·</em> 04 Nov 2026 • 11:22</div></div>
+                    <div class="tr"><span class="amt in num">148.80<small>USD</small></span>
+                      <span class="st ok" style="justify-content:flex-end">paid</span></div>
+                  </div></div>
+                  <div class="row"><div class="grid2">
+                    <div><span class="code">Mtwapa Creek seagrass</span>
+                      <div class="mt">2026 <em>·</em> 5 tCO2e <em>·</em> 12 Dec 2026 • 09:04</div></div>
+                    <div class="tr"><span class="amt pend num">49.00<small>USD</small></span>
+                      <span class="st warn" style="justify-content:flex-end">pending_payment</span></div>
+                  </div></div>
+                  <div class="row"><div class="grid2">
+                    <div><span class="code">Ras Dege mangrove</span>
+                      <div class="mt">2023 <em>·</em> 2 tCO2e <em>·</em> 20 Nov 2026 • 16:40</div></div>
+                    <div class="tr"><span class="amt out num">32.00<small>USD</small></span>
+                      <span class="st err" style="justify-content:flex-end">payment_failed</span></div>
+                  </div></div>
+                </div>
+                <p class="caption">Order status is the raw server enum — <code>pending_payment</code>, not
+                   “Processing”. <code>OrderRow</code> prints it unchanged; only the dot carries tone.</p>
+              </div>
+              <div class="sect">
+                <h4>Forward reservations · 1 <span class="mk" title="6">6</span></h4>
+                <div class="sheet">
+                  <div class="row">
+                    <div class="l1"><span class="code">Forward reservation</span><span class="st warn">reserved</span></div>
+                    <div class="mt">3,000 tCO2e <em>·</em> 9.80 USD/t <em>·</em> gross 29,400 USD <em>·</em> batch b-77d0a2</div>
+                    <div class="inlmeta" style="margin-top:10px"><button class="tbtn">Cancel reservation</button></div>
+                  </div>
+                </div>
+                <h4 style="margin-top:18px">Secondary market · 1 <span class="mk" title="6">6</span></h4>
+                <div class="sheet">
+                  <div class="row">
+                    <div class="l1"><span class="code">Kraka Mangrove</span><span class="num" style="font-size:14px; font-weight:700">6.00 tCO2e</span></div>
+                    <div class="mt">2023 <em>·</em> offered by a holder <em>·</em> 11.20 USD/t</div>
+                  </div>
+                </div>
+                <p class="caption">A resale offer is another holder's custody transfer, not registry issuance, and is
+                   headed apart so a buyer does not read it as fresh supply. Cancel is offered only while the server
+                   still reports <code>reserved</code>.</p>
+              </div>
+
+              <div class="sect">
+                <h4>Actions <span class="mk" title="7">7</span></h4>
+                <button class="linkrow"><span class="lt">Reserve forward tonnes<span class="ls">Holds tonnes on a forward listing; the server needs a password confirmation</span></span><svg class="i s18 chev"><use href="#i-right"/></svg></button>
+                <button class="linkrow"><span class="lt">Retire credits from a holding<span class="ls">Chooses a batch this account holds custody of</span></span><svg class="i s18 chev"><use href="#i-leaf"/></svg></button>
+              </div>
+
+              <details class="disc" style="margin-top:20px">
+                <summary><span class="dh">How an order is authorised<span class="dsub">one ticket per action, never cached</span></span>
+                  <svg class="i s18 chev"><use href="#i-down"/></svg></summary>
+                <div class="inner">
+                  <p class="quote">A purchase moves real money. This device sends the order with a single-use
+                     confirmation ticket minted from your password; the server decides whether it is accepted.</p>
+                  <p class="prose" style="margin-top:10px">Purchase, retirement and forward reservation each ask
+                     again, because <code>/auth/step-up</code> mints an <em>action-scoped</em> ticket — a ticket for
+                     <code>marketplace_purchase</code> does not authorise <code>credit_retirement</code>.</p>
+                </div>
+              </details>
+              <details class="disc" style="margin-top:8px">
+                <summary><span class="dh">What a pending order means<span class="dsub">the Honest State Rule, applied to money</span></span>
+                  <svg class="i s18 chev"><use href="#i-down"/></svg></summary>
+                <div class="inner"><p class="prose">An order awaiting payment, or settled through a sandbox rail, is
+                  shown with that word and a warning dot. It is not a retired or verified credit until the server
+                  says so, and no colour on this screen changes that.</p></div>
+              </details>
+            </div>
+          </div>
+          <div class="navwrap">
+            <button class="navitem" aria-current="page"><span class="pill-ic"><svg class="i"><use href="#i-store"/></svg></span><span class="nl">Marketplace</span></button>
+            <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-user"/></svg></span><span class="nl">Profile</span></button>
+          </div>
+          <p class="caption" style="padding:10px 16px 2px">Two tabs, and the left one is the start destination.
+             A buyer who cannot capture, register a batch or verify anything is not offered a tab that can only
+             refuse them.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="parts">
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>Filters are server parameters, not client sorting</b><span>The project
+          and vintage options accumulate from listings the server already returned — never from
+          <code>/projects</code>, which a buyer has no business reading. Price is parsed to a decimal and sent as
+          typed; nothing is filtered, ranked or totalled on this device.</span></div></li>
+        <li><span class="ni">2</span><div><b>Five chips become one status and one price</b><span>A listing card
+          used to show <code>VerifiedBadge()</code>, registry name, <code>"N t available"</code>,
+          <code>productType</code> and <code>registry.status</code> as five pills, then a sixth for
+          <code>chainNetworkLabel(listing.mode)</code>. Registry, vintage and product type are facts to read, not
+          states to colour, so they move to the metadata line. Only <code>registry.status</code> keeps the dot —
+          it is the one field that changes whether a buyer should proceed. The price is the right-aligned figure
+          because it is what a buyer is comparing down the column.</span></div></li>
+        <li><span class="ni">3</span><div><b>“Buy credits” was a button inside a tappable card</b><span>The row
+          already calls <code>select(listing)</code> and opens the sheet, so the full-width filled button is a
+          second target for one action — and it made every listing look equally urgent. Removed here; the price
+          and the row affordance carry it, and <code>onClickLabel = "Buy credits"</code> restores the accessible
+          name the button used to supply.</span></div></li>
+        <li><span class="ni">4</span><div><b>Holdings show what they actually are</b><span><code>HoldingDto</code>
+          carries <code>adapterMode</code> and <code>reconciled</code>, and neither was rendered anywhere in
+          <code>CreditsScreen.kt</code> — so a sandbox-held batch looked identical to a live one. Both appear on
+          the metadata line here, in words, together with the serial range. This is the Honest State Rule applied
+          to the one place a buyer decides they own something.</span></div></li>
+        <li><span class="ni">5</span><div><b>Order status is the server’s word, unchanged</b><span>No local mapping
+          to friendlier words, because <code>pending_payment</code> and <code>payment_failed</code> are distinct
+          server states with distinct remedies (open checkout vs. retry) and paraphrasing them loses that.</span></div></li>
+        <li><span class="ni">6</span><div><b>A forward reservation is not a purchase</b><span>It holds tonnes on a
+          forward listing until the batch is issued. The gross figure comes from the server, the step-up action is
+          <code>forward_reservation</code>, and only a status of <code>reserved</code> offers a cancel.</span></div></li>
+        <li><span class="ni">7</span><div><b>Retirement is custody, not role — so there is no <code>canRetire</code></b><span>
+          <code>AssertCustodyOwner</code> gates it on the tonnes held. With no holdings the row says
+          <i>“This account holds no credits, so there is nothing to retire. Choose a holding above.”</i> rather than
+          opening a sheet that can only fail, and the capability map in <code>UserRole.kt</code> deliberately has no
+          retirement flag.</span></div></li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="stage states" style="margin-top:44px">
+    <div>
+      <div class="framecap"><h3>Purchase sheet</h3>
+        <p><code>select(listing)</code> → <code>ModalBottomSheet</code> · rails gated on currency, and the Ledger row
+        is a status dot for <code>chainNetworkLabel(listing.mode)</code> rather than a network name</p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:1010px">
+        <div class="appbar"><div class="ttl"><div class="t">Marketplace</div></div></div>
+        <div class="body" style="opacity:.32; padding-top:14px">
+          <div class="sk" style="height:74px"></div><div class="sk" style="height:74px; margin-top:12px"></div>
+        </div>
+        <div class="scrim">
+          <div class="sheet-bot">
+            <div class="grab"></div>
+            <div class="between"><div><h5>Buy credits</h5><p class="sub">Mikoko Park · Gazi · 2024</p></div>
+              <button class="tbtn">Close</button></div>
+            <div class="defs" style="margin-top:12px">
+              <div class="def"><span class="k">Price / tonne</span><span class="v mono">12.40 USD</span></div>
+              <div class="def"><span class="k">Available</span><span class="v mono">1,240 t</span></div>
+              <div class="def"><span class="k">Product</span><span class="v">registry_issued</span></div>
+              <div class="def"><span class="k">Registry</span><span class="v">VCS · VERIFIED</span></div>
+              <div class="def"><span class="k">Batch</span><span class="v mono">b-41c9e7</span></div>
+              <div class="def"><span class="k">Ledger</span><span class="v"><span class="st ok">Live adapter</span></span></div>
+            </div>
+            <div class="field" style="margin-top:14px">
+              <label for="cQty">Tonnes</label>
+              <div class="inp"><input id="cQty" value="12"></div>
+            </div>
+            <div class="field">
+              <label>Payment method</label>
+              <div class="chiprow">
+                <button class="chip" disabled style="opacity:.45">M-Pesa (KES)</button>
+                <button class="chip" aria-pressed="true">Stripe (international)</button>
+              </div>
+              <p class="hint">M-Pesa is selectable only when <code>pricePerTonne.currency</code> is KES.</p>
+            </div>
+            <div class="field">
+              <label for="cPwd">Password</label>
+              <div class="inp"><input id="cPwd" type="password" value="••••••••"></div>
+              <p class="hint">Payment is verified by M-Pesa or Stripe before credits move. Your password mints a
+                 single-use confirmation ticket for the order.</p>
+            </div>
+            <button class="btn-filled" style="margin-top:16px">Place order</button>
+            <p class="caption" style="padding:12px 0 0">Nothing is totalled here: the sheet takes the listed
+               price and the tonnage you typed and lets the server return the figure. When
+               <code>!state.canBuy</code> a warning row is inserted above the quantity field — <i>“This session's
+               role is not permitted to buy; the server refuses the order.”</i> — so the refusal is on screen
+               before the password is typed rather than after it.</p>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Retirement sheet</h3>
+        <p>opened from a holding, so the batch, the tonnage and the context line come from
+           <code>HoldingDto</code> · all four fields required before <code>retire()</code> enables</p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:672px">
+        <div class="appbar"><div class="ttl"><div class="t">Marketplace</div></div></div>
+        <div class="body" style="opacity:.32; padding-top:14px">
+          <div class="sk" style="height:74px"></div><div class="sk" style="height:74px; margin-top:12px"></div>
+        </div>
+        <div class="scrim">
+          <div class="sheet-bot">
+            <div class="grab"></div>
+            <div class="between"><div><h5>Retire credits</h5><p class="sub">Recorded against the batch the server holds</p></div>
+              <button class="tbtn">Close</button></div>
+            <div class="sheet" style="margin-top:12px"><div class="row static">
+              <div class="l1"><span class="code">Mikoko Park · Gazi · 2024</span></div></div></div>
+            <div class="field" style="margin-top:14px">
+              <label for="rBatch">Credit batch ID</label>
+              <div class="inp"><input id="rBatch" class="mono" value="b-41c9e7"></div>
+            </div>
+            <div class="field">
+              <label for="rT">Tonnes</label>
+              <div class="inp"><input id="rT" value="12.00"></div>
+            </div>
+            <div class="field">
+              <label for="rR">Reason for retirement</label>
+              <div class="inp"><input id="rR" value="AESPP 2026 report — coastal restoration claim"></div>
+            </div>
+            <div class="field">
+              <label for="rP">Password</label>
+              <div class="inp"><input id="rP" type="password" value="••••••••"></div>
+            </div>
+            <button class="btn-filled" style="margin-top:16px">Retire</button>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Forward reservation sheet</h3>
+        <p><code>ContextHeader("Reserve forward tonnes")</code> · only <code>state.reservableListings</code> are offered,
+           and the empty case is a frame of its own because the code makes the two exclusive</p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:760px">
+        <div class="appbar"><div class="ttl"><div class="t">Marketplace</div></div></div>
+        <div class="body" style="opacity:.32; padding-top:14px">
+          <div class="sk" style="height:74px"></div><div class="sk" style="height:74px; margin-top:12px"></div>
+        </div>
+        <div class="scrim">
+          <div class="sheet-bot">
+            <div class="grab"></div>
+            <div class="between"><div><h5>Reserve forward tonnes</h5>
+              <p class="sub">A pre-issuance reservation the server authorises with a password ticket</p></div>
+              <button class="tbtn">Close</button></div>
+            <label style="display:block; margin-top:14px">Forward listing</label>
+            <div class="chiprow"><button class="chip" aria-pressed="true">Mtwapa Creek · 2026</button>
+              <button class="chip">Ras Dege mangrove · 2027</button></div>
+            <div class="field"><label for="fQ">Tonnes to reserve</label>
+              <div class="inp"><input id="fQ" class="num" value="500"></div></div>
+            <div class="field"><label for="fN">Notes for the seller</label>
+              <div class="inp"><input id="fN" placeholder="Optional"></div></div>
+            <div class="field"><label for="fP">Password</label>
+              <div class="inp"><input id="fP" type="password" value="••••••••"></div>
+              <p class="hint">The gross amount is set by the server from the listing price; this device only sends
+                 the quantity you typed.</p></div>
+            <button class="btn-filled" style="margin-top:16px">Reserve tonnes</button>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Nothing to reserve</h3>
+        <p><code>state.reservableListings.isEmpty()</code> · the form is not rendered behind it</p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:320px">
+        <div class="appbar"><div class="ttl"><div class="t">Marketplace</div></div></div>
+        <div class="body" style="opacity:.32; padding-top:14px">
+          <div class="sk" style="height:74px"></div><div class="sk" style="height:74px; margin-top:12px"></div>
+        </div>
+        <div class="scrim">
+          <div class="sheet-bot">
+            <div class="grab"></div>
+            <div class="between"><div><h5>Reserve forward tonnes</h5>
+              <p class="sub">A pre-issuance reservation the server authorises with a password ticket</p></div>
+              <button class="tbtn">Close</button></div>
+            <div class="notice">
+              <div class="nh"><svg class="i"><use href="#i-alert"/></svg>No forward listing has been offered to this account, so there is nothing to reserve.</div>
+            </div>
+            <p class="caption" style="padding:12px 0 0">An empty picker is said rather than left as a sheet of
+               blank fields, and no password is asked for an action that cannot be taken.</p>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Custody transfer · one sheet, two desks</h3>
+        <p><code>TransferCreditsSheet</code> shared with the seller desk</p></div>
+      <div class="phone mini"><div class="screen" style="position:relative; min-height:672px">
+        <div class="appbar"><div class="ttl"><div class="t">Marketplace</div></div></div>
+        <div class="body" style="opacity:.32; padding-top:14px">
+          <div class="sk" style="height:74px"></div><div class="sk" style="height:74px; margin-top:12px"></div>
+        </div>
+        <div class="scrim">
+          <div class="sheet-bot">
+            <div class="grab"></div>
+            <div class="between"><div><h5>Transfer credits</h5>
+              <p class="sub">Secondary custody transfer to another registered account</p></div>
+              <button class="tbtn">Close</button></div>
+            <div class="field" style="margin-top:14px"><label for="tB">Batch ID</label>
+              <div class="inp"><input id="tB" class="mono" value="b-41c9e7"></div></div>
+            <div class="field"><label for="tE">Recipient email</label>
+              <div class="inp"><input id="tE" value="buyer@example.org"></div></div>
+            <div class="field"><label for="tQ">Quantity (tCO2e)</label>
+              <div class="inp"><input id="tQ" class="num" value="12.000"></div>
+              <p class="hint">Prefilled from <code>HoldingDto.ownedTonnes</code> with its server scale intact —
+                 no arithmetic on this device. The server caps a transfer at what this account holds.</p></div>
+            <div class="field"><label for="tP">Password</label>
+              <div class="inp"><input id="tP" type="password" value="••••••••"></div></div>
+            <button class="btn-filled" style="margin-top:16px">Send transfer</button>
+          </div>
+        </div>
+      </div></div>
+    </div>
+    <div>
+      <div class="framecap"><h3>Payment pending</h3>
+        <p><code>result.status == "pending_payment"</code> · manual status check only</p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><div class="ttl"><div class="t">Marketplace</div></div></div>
+        <div class="body" style="padding-top:14px">
+          <div class="proof" style="background:var(--tertiary-container); border-color:#e7d3ae; color:var(--on-tertiary-container)">
+            <div class="pt" style="color:#78350f"><svg class="i s18"><use href="#i-clock"/></svg>Payment pending<span class="st warn" style="margin-left:auto; color:#78350f">pending_payment</span></div>
+            <div class="pf" style="border-color:#e7d3ae"><span style="color:#8a6a2f">Quantity</span><b style="color:#3d2a06">12 t</b></div>
+            <div class="pf" style="border-color:#e7d3ae"><span style="color:#8a6a2f">Total</span><b style="color:#3d2a06">148.80 USD</b></div>
+            <div class="pf" style="border-color:#e7d3ae"><span style="color:#8a6a2f">Provider</span><b style="color:#3d2a06">stripe</b></div>
+            <div class="pf" style="border-color:#e7d3ae"><span style="color:#8a6a2f">Batch</span><b style="color:#3d2a06">b-41c9e7</b></div>
+            <p class="fnote" style="color:#78350f">Credits are held until payment is verified. Nothing has been
+               issued to your holdings yet.</p>
+            <button class="plink" style="background:#78350f14; border-color:#c9a55e; color:#78350f">Open Stripe checkout</button>
+            <button class="plink" style="border-color:#c9a55e; color:#78350f; margin-top:8px">Check payment status</button>
+          </div>
+          <div class="sect">
+            <h4>Order history</h4>
+            <div class="sheet"><div class="row"><div class="grid2">
+              <div><span class="code">Mikoko Park · Gazi</span><div class="mt">2024 <em>·</em> 12 tCO2e</div></div>
+              <div class="tr"><span class="amt pend num">148.80<small>USD</small></span></div></div></div></div>
+          </div>
+        </div>
+      </div></div>
+ 
+  </div>
+  <div class="stage" style="margin-top:44px">
+    <div>
+      <div class="framecap">
+        <div class="n">Marketplace · the one navy panel</div>
+        <h3>Retirement certificate</h3>
+        <p><code>RetirementCertificate</code> is already a <code>NavyLedgerCard</code> and now renders inside
+           <code>MarketplaceScreen</code>'s dismissal sheet, kept in the flow until closed because it is the proof.
+           It is the only thing on this screen a buyer can hand to an auditor, so it keeps navy and gains the
+           figure hierarchy.</p>
+      </div>
+      <div class="phone">
+        <div class="screen">
+          <div class="sysbar"><span>14:07</span><span class="r"><svg class="i s16"><use href="#i-signal"/></svg><svg class="i s16"><use href="#i-batt"/></svg></span></div>
+          <div class="appbar">
+            <div class="ttl"><div class="t">Marketplace</div><div class="s">Registry inventory · Carbon buyer</div></div>
+            <button class="ib" aria-label="Reload marketplace inventory and portfolio"><svg class="i"><use href="#i-refresh"/></svg></button>
+          </div>
+          <div class="scroll">
+            <div class="body" style="padding-top:16px">
+              <div class="cert">
+                <span class="seal"><svg class="i" style="width:44px;height:44px;color:#7fd8bd55"><use href="#i-shield"/></svg></span>
+                <div class="ck">Retirement certificate <span class="mk" title="1">1</span></div>
+                <div class="cfig">2.50<small>tCO₂e retired</small></div>
+                <div class="cdefs">
+                  <span class="k">Status</span><span class="v">RETIRED</span>
+                  <span class="k">Batch</span><span class="v">b-41c9e7</span>
+                  <span class="k">Registry serial</span><span class="v">VCS-RS-88213</span>
+                  <span class="k">Registry certificate</span><span class="v">gvc-2024-41.pdf</span>
+                  <span class="k">Chain reference</span><span class="v">0x9f2a4c…d18b</span>
+                  <span class="k">Ledger</span><span class="v">IOTA testnet</span>
+                  <span class="k">Retired</span><span class="v">22 Dec 2026 • 14:03</span>
+                  <span class="k">Integration</span><span class="v">IOTA testnet</span>
+                </div>
+                <p class="cfoot" style="margin-top:14px"><span style="color:#93b4c9">Explorer</span>
+                  <span style="display:block; margin-top:3px; color:#cfe4f2; word-break:break-all">https://explorer.iota.org/testnet/block/0x9f2a4c</span></p>
+                <div style="margin-top:12px; padding-top:11px; border-top:1px solid var(--navy-line)">
+                  <div class="ck" style="color:#93b4c9">Revenue split (contract-enforced) <span class="mk" title="2">2</span></div>
+                  <p style="margin:6px 0 0; font-family:var(--mono); font-size:12px; color:#cfe4f2">community 60 · project 25 · platform 15</p>
+                </div>
+              </div>
+
+              <div class="sect">
+                <h4>What this proves <span class="mk" title="3">3</span></h4>
+                <div class="sheet">
+                  <div class="row static"><div class="l1"><span class="code">Tonnes retired against a registry batch</span><span class="st ok">Server-returned</span></div></div>
+                  <div class="row static"><div class="l1"><span class="code">Registry serial and certificate hash</span><span class="st ok">Server-returned</span></div></div>
+                  <div class="row static"><div class="l1"><span class="code">Chain reference on a testnet ledger</span><span class="st warn">Testnet</span></div></div>
+                  <div class="row static"><div class="l1"><span class="code">That the retired tonnes were ever issued by a live satellite pass</span><span class="st err">Not shown</span></div></div>
+                </div>
+                <p class="caption">The certificate states its own limits. A retirement is a registry fact; the
+                   underlying sequestration is corroborated elsewhere and is not claimed here.</p>
+              </div>
+
+              <div class="sect">
+                <h4>Next</h4>
+                <button class="linkrow"><span class="lt">Open the registry certificate<span class="ls">gvc-2024-41.pdf · SHA-256 9f2a4c…d18b</span></span><svg class="i s18 chev"><use href="#i-ext"/></svg></button>
+                <button class="linkrow"><span class="lt">Retire more from this batch<span class="ls">9.50 tCO2e of your holding remains</span></span><svg class="i s18 chev"><use href="#i-leaf"/></svg></button>
+                <button class="linkrow"><span class="lt">Back to listings<span class="ls">Dismisses the certificate; the retirement stays recorded on the server</span></span><svg class="i s18 chev"><use href="#i-close"/></svg></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="parts">
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>Retirement is the only navy surface on the Marketplace</b><span>Purchase
+          receipts, messages and errors stay in hairline surfaces; a retired tonne is the irreversible,
+          auditable outcome, so it owns the panel. The <code>NavyLedgerCard</code> tokens are unchanged —
+          container <code>#12263B</code>, content <code>#DFF2FB</code>, line <code>#2A4356</code>, accent
+          <code>#71DBB9</code>. The figure moves from a <code>KeyValue</code> row to the panel’s hero position
+          because it is the number the certificate exists to state.</span></div></li>
+        <li><span class="ni">2</span><div><b>The revenue split line is hardcoded</b><span><code>RetirementCertificate</code>
+          prints the literal string <code>"community 60 · project 25 · platform 15"</code> under the heading
+          <i>"Revenue split (contract-enforced)"</i>. It is not read from <code>result</code>, so it will lie the
+          moment any project has a different split — which <code>RevenueRuleDto</code> already supports
+          (<code>communityPercent</code>). Either drive it from the DTO or delete it; the wireframe keeps it in
+          place so the defect is visible. See findings.</span></div></li>
+        <li><span class="ni">3</span><div><b>Certificates need a “what this does not prove” block</b><span>
+          <code>DESIGN.md</code>’s Honest State Rule and the app’s own copy elsewhere (<i>"Vegetation signal from
+          satellite imagery; not a direct seedling survival count."</i>) set the precedent. Four rows, each with
+          the source of the claim, cost nothing to render and are the part a buyer forwards to a verifier.</span></div></li>
+      </ol>
+    </div>
+  </div>
+  <div class="stage states" style="margin-top:32px">
+    <div>
+      <div class="framecap"><h3>No custody records</h3><p><code>holdings.isEmpty()</code> · drawn apart from a failed read</p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><div class="ttl"><div class="t">Marketplace</div><div class="s">Registry inventory · Carbon buyer</div></div></div>
+        <div class="body" style="padding-top:14px">
+          <div class="sect"><h4>Your holdings · 0</h4>
+            <div class="sheet" style="padding:26px 20px; text-align:center">
+              <svg class="i" style="width:26px;height:26px;color:var(--on-surface-variant);margin:0 auto 12px"><use href="#i-shield"/></svg>
+              <div class="t-title-md">No custody records</div>
+              <p class="prose" style="margin:7px auto 0; max-width:33ch">The server holds no tonnes against this account, so nothing can be retired or transferred from it yet.</p>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+    <div>
+      <div class="framecap"><h3>Filters returned nothing</h3><p>empty-with-a-filter offers <code>Clear filters</code>; plain empty does not</p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><div class="ttl"><div class="t">Marketplace</div><div class="s">Registry inventory · Carbon buyer</div></div></div>
+        <div class="body" style="padding-top:14px">
+          <div class="sect"><h4>Registry inventory · 0</h4>
+            <div class="sheet" style="padding:26px 20px; text-align:center">
+              <div class="t-title-md">No listings match these filters</div>
+              <p class="prose" style="margin:7px auto 0; max-width:33ch">The server returned nothing for the filters on this screen.</p>
+              <button class="btn-out" style="margin-top:14px; width:auto; min-height:40px; padding:0 16px; font-size:13px">Clear filters</button>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+    <div>
+      <div class="framecap"><h3>No batches listed</h3><p><code>EmptyState("No batches listed", …)</code></p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><div class="ttl"><div class="t">Marketplace</div><div class="s">Registry inventory · Carbon buyer</div></div></div>
+        <div class="body" style="padding-top:16px">
+          <div class="sheet" style="padding:30px 22px; text-align:center">
+            <svg class="i" style="width:26px;height:26px;color:var(--on-surface-variant);margin:0 auto 12px"><use href="#i-co2"/></svg>
+            <div class="t-title-md">No batches listed</div>
+            <p class="prose" style="margin:8px auto 0; max-width:32ch">The server returned no credits available for sale.</p>
+          </div>
+          <p class="prose" style="margin-top:16px; font-size:12px">An empty market is a real state, not an error.
+             Empty-with-a-filter is drawn apart from plain empty, because only one of them offers <i>Clear
+             filters</i>.</p>
+        </div>
+      </div></div>
+    </div>
+    <div>
+      <div class="framecap"><h3>Stale portfolio</h3><p><code>staleNotice</code> · a failed region keeps its last server values</p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><div class="ttl"><div class="t">Marketplace</div><div class="s">Registry inventory · Carbon buyer</div></div></div>
+        <div class="body" style="padding-top:14px">
+          <div class="notice">
+            <div class="nh"><svg class="i"><use href="#i-cloud"/></svg>Orders are from the last successful read</div>
+            <p>One portfolio call failed, so what is on screen is the last value the server gave rather than the
+               current one. The inventory above still refreshed.</p>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     VERIFICATION
+     ══════════════════════════════════════════════════════════════════════ -->
+<section>
+  <h2 class="sec">Verification</h2>
+
+  <div class="stage">
+    <div>
+      <div class="framecap">
+        <div class="n">Verification · queue mode</div>
+        <h3>Verification pipeline</h3>
+        <p>Replaces the queue branch of <code>ui/verification/VerificationScreen.kt</code> — three cards of equal
+           weight, where the open requests are the reason the screen exists and sit last. <b>Shipped as two
+           destinations:</b> the queue is <code>ui/verification/VerifierQueueScreen.kt</code> on the
+           <code>verifierQueue</code> route, and the two lookups below it stay on
+           <code>VerificationScreen.kt</code>, reached by opening a request. Both are drawn here in the order the
+           frames were authored.</p>
+      </div>
+      <div class="phone">
+        <div class="screen">
+          <div class="sysbar"><span>08:20</span><span class="r"><svg class="i s16"><use href="#i-signal"/></svg><svg class="i s16"><use href="#i-batt"/></svg></span></div>
+          <div class="appbar">
+            <button class="ib" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+            <div class="ttl"><div class="t">Verification pipeline</div>
+              <div class="s">Queue · activities awaiting an independent decision</div></div>
+          </div>
+          <div class="scroll">
+            <div class="body" style="padding-top:16px">
+
+              <div class="sect">
+                <h4>Open requests · 3 <span class="mk" title="1">1</span></h4>
+                <div class="sheet">
+                  <div class="row">
+                    <div class="l1"><span class="code">Kraka Mangrove</span><span class="st warn">awaiting_verification</span></div>
+                    <div class="mt">plt-9f2a <em>•</em> 9 records <em>•</em> 24 evidence</div>
+                    <div class="mt">Requested 18 Dec 2026 • 09:12 <em>•</em> methodology v1.4</div>
+                    <p class="hint err" style="margin-top:8px">2 record(s) carry an unsigned identity attestation.</p>
+                  </div>
+                  <div class="row">
+                    <div class="l1"><span class="code">Mikoko Park · Gazi</span><span class="st warn">in_review</span></div>
+                    <div class="mt">plot-04 <em>•</em> 14 records <em>•</em> 41 evidence</div>
+                    <div class="mt">Requested 12 Dec 2026 • 16:44 <em>•</em> methodology v1.4</div>
+                  </div>
+                  <div class="row">
+                    <div class="l1"><span class="code">Mtwapa Creek seagrass</span><span class="st warn">awaiting_verification</span></div>
+                    <div class="mt">No plot code <em>•</em> 3 records <em>•</em> 0 evidence</div>
+                    <div class="mt">Requested 02 Dec 2026 • 11:03 <em>•</em> methodology unspecified</div>
+                    <p class="hint err" style="margin-top:8px">3 record(s) carry an unsigned identity attestation.</p>
+                  </div>
+                </div>
+                <p class="caption">Counts are server fields — <code>recordsCount</code>, <code>evidenceCount</code>,
+                   <code>unsignedRecords</code>. The unsigned line is the only pre-read triage signal in the queue.</p>
+              </div>
+
+              <div class="sect">
+                <h4>Load an activity <span class="mk" title="2">2</span></h4>
+                <div class="field" style="margin-bottom:12px">
+                  <label for="vAct">Activity ID</label>
+                  <div class="inp"><input id="vAct" class="mono" placeholder="act-7c41e9"></div>
+                  <p class="hint">Opens the provenance and field evidence the server publishes for one activity.</p>
+                </div>
+                <button class="btn-out">Load timeline</button>
+              </div>
+
+              <div class="sect">
+                <h4>Public proof lookup <span class="mk" title="3">3</span></h4>
+                <div class="field" style="margin-bottom:12px">
+                  <label for="vPrf">Proof ID or public proof link</label>
+                  <div class="inp"><input id="vPrf" class="mono" placeholder="prf_2f81…"></div>
+                </div>
+                <div class="between" style="gap:10px">
+                  <button class="btn-filled" style="flex:1">Verify proof</button>
+                  <button class="btn-out" style="flex:1"><svg class="i s18"><use href="#i-scan"/></svg>Scan QR from image</button>
+                </div>
+                <p class="hint">Verify a BahariMRV proof by ID, public link, or a screenshot of its QR code.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="parts">
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>The queue moves to the top</b><span>Today the order is lookup card →
+          proof lookup card → open requests, so a verifier types an ID they may not have before seeing what is
+          waiting. <code>MicroLabel("Open requests · N")</code> becomes the section heading and each row keeps its
+          exact composition — <code>"${plotCode ?: "No plot code"} • ${recordsCount} records • ${evidenceCount} evidence"</code>
+          and <code>"Requested … • methodology …"</code>. The red unsigned-attestation line stays under the row it
+          belongs to rather than floating as a global banner.</span></div></li>
+        <li><span class="ni">2</span><div><b>Two lookups, one shape</b><span>“Load an activity” and “Public proof
+          lookup” are both <i>paste an identifier, get provenance</i>. They keep separate headings because they hit
+          different endpoints, but they now share one field + action pattern, and both collapse below the queue on
+          a phone. <code>PublicProofLookupCard</code> is currently mounted twice on the same route — once in queue
+          mode and once inside activity mode — which is why the second copy is dropped here.</span></div></li>
+        <li><span class="ni">3</span><div><b>Scan-from-image is a peer action, not an afterthought</b><span>
+          <code>GetContent("image/*")</code> → QR decode → proof reference already exists, with the honest failure
+          copy <i>"No readable QR code found in that image"</i> and <i>"The QR code in that image does not contain a
+          valid proof reference."</i> Rendering it beside <i>Verify proof</i> is the only change; the 25 MB / MIME
+          limits stay server-side.</span></div></li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="stage" style="margin-top:44px">
+    <div>
+      <div class="framecap">
+        <div class="n">Verification · activity mode</div>
+        <h3>Activity provenance &amp; decision</h3>
+        <p>The activity branch: <code>ContextHeader</code> + <code>StageStep</code> pipeline +
+           <code>VerificationEvidenceSection</code> + five stacked <code>ExpandableSection</code>s. Here the evidence
+           is grouped by what a verifier has to decide, not by which DTO it came from.</p>
+      </div>
+      <div class="phone">
+        <div class="screen">
+          <div class="sysbar"><span>08:24</span><span class="r"><svg class="i s16"><use href="#i-signal"/></svg><svg class="i s16"><use href="#i-batt"/></svg></span></div>
+          <div class="appbar">
+            <button class="ib" aria-label="Back to queue"><svg class="i"><use href="#i-back"/></svg></button>
+            <div class="ttl"><div class="t">Kraka Mangrove</div><div class="s">Activity act-7c41e9</div></div>
+            <button class="tbtn">All requests</button>
+          </div>
+          <div class="scroll">
+            <div class="body" style="padding-top:16px">
+
+              <div class="head">
+                <div class="l2"><span class="st warn">awaiting_verification</span>
+                  <span class="pill">methodology v1.4</span>
+                  <span class="mk" title="1">1</span></div>
+                <p class="prose" style="margin-top:10px; font-size:12px">Completion claims and independent
+                   verification stay separate events. Nothing here is inferred from missing data.</p>
+              </div>
+
+              <div class="sect">
+                <h4>Pipeline <span class="mk" title="2">2</span></h4>
+                <ul class="tl">
+                  <li class="done"><div class="th"><span class="tt">Field capture</span><span class="td">09 Nov 2026 • 14:02</span></div>
+                    <div class="tx">Owner: M. Abubakar <em>•</em> 9 records <em>•</em> 24 evidence files</div>
+                    <div class="ref">rec-1a2b… <em>·</em> rec-3c4d…</div></li>
+                  <li class="done"><div class="th"><span class="tt">Achievement recorded</span><span class="td">10 Nov 2026 • 08:11</span></div>
+                    <div class="tx">Owner: project manager <em>•</em> claim only — verified independently</div></li>
+                  <li class="pend"><div class="th"><span class="tt">Independent verification</span><span class="td">requested 18 Dec 2026 • 09:12</span></div>
+                    <div class="tx">Owner: unassigned</div>
+                    <div class="tx"><b>Next action:</b> record a decision — approve, corrections or reject.</div>
+                    <div class="ref">Exception: 2 records carry an unsigned identity attestation.</div></li>
+                  <li><div class="th"><span class="tt">Registry issuance</span><span class="td">not started</span></div>
+                    <div class="tx">Owner: unassigned</div></li>
+                </ul>
+              </div>
+
+              <div class="sect">
+                <h4>Evidence &amp; monitoring records <span class="mk" title="3">3</span></h4>
+                <div class="between" style="margin-bottom:10px; flex-wrap:wrap">
+                  <span class="st">9 monitoring records</span>
+                  <span class="st ok">7 signed</span>
+                  <span class="st warn">2 unsigned</span>
+                </div>
+                <p class="hint">1 low-accuracy GPS record <em>·</em> 2 non-satellite or unrecorded coordinate sources</p>
+                <div class="sheet" style="margin-top:12px">
+                  <div class="row">
+                    <div class="l1"><span class="code">Monitoring record 1</span><span class="st ok">Signed monitor attestation</span></div>
+                    <div class="mt">A. Njeru <em>·</em> rec-1a2b3c4d</div>
+                    <div class="grid2" style="margin-top:9px">
+                      <div>
+                        <div class="mt">Alive / planted <b style="color:var(--on-surface)">84 / 90</b> <em>·</em> survival <b style="color:var(--on-surface)">93.3%</b></div>
+                        <div class="mt">Avg height 0.42 m <em>·</em> Rhizophora mucronata</div>
+                        <div class="mt">Device 09 Nov 2026 • 14:02 <em>·</em> server 09 Nov 2026 • 14:31</div>
+                      </div>
+                      <div class="tr"><span class="num" style="font-size:13px; font-weight:600">±6.4 m</span>
+                        <div class="mt">GPS <em>•</em> inside plot</div></div>
+                    </div>
+                  </div>
+                  <div class="row">
+                    <div class="l1"><span class="code">Monitoring record 2</span><span class="st warn">Unsigned record</span></div>
+                    <div class="mt">monitor-77 <em>·</em> rec-3c4d5e6f</div>
+                    <div class="grid2" style="margin-top:9px">
+                      <div>
+                        <div class="mt">Alive / planted <b style="color:var(--on-surface)">61 / 70</b> <em>·</em> survival <b style="color:var(--on-surface)">87.1%</b></div>
+                        <div class="mt">Avg height Not recorded <em>·</em> Avicennia marina</div>
+                        <div class="mt">Device 09 Nov 2026 • 15:10 <em>·</em> server receipt time unavailable</div>
+                      </div>
+                      <div class="tr"><span class="num" style="font-size:13px; font-weight:600">±142 m</span>
+                        <div class="mt" style="color:var(--tertiary)">Network <em>•</em> outside est. cell</div></div>
+                    </div>
+                    <p class="hint" style="margin-top:9px">Unsigned record: no signed identity attestation was verified on the server.</p>
+                  </div>
+                </div>
+                <details class="disc" style="margin-top:8px">
+                  <summary><span class="dh">Photo evidence <span class="dsub">rec-3c4d5e6f</span></span>
+                    <span class="dval">2 files</span><svg class="i s18 chev"><use href="#i-down"/></svg></summary>
+                  <div class="inner">
+                    <div class="egrid">
+                      <div class="ethumb sel"><svg class="i"><use href="#i-img"/></svg><span class="idx">1</span></div>
+                      <div class="ethumb"><svg class="i"><use href="#i-img"/></svg><span class="idx">2</span></div>
+                    </div>
+                    <div class="defs" style="margin-top:12px">
+                      <div class="def"><span class="k">Captured at</span><span class="v mono">-4.05321, 39.67410</span></div>
+                      <div class="def"><span class="k">SHA-256</span><span class="v mono">4f8a…c1 · verified</span></div>
+                    </div>
+                    <p class="hint">SHA-256 verified against recorded hash. Tap photo to view full screen.</p>
+                  </div>
+                </details>
+                <details class="disc">
+                  <summary><span class="dh">Documents · PDD and monitoring reports<span class="dsub">2 of 5 shown</span></span>
+                    <span class="dval">2</span><svg class="i s18 chev"><use href="#i-down"/></svg></summary>
+                  <div class="inner">
+                    <div class="sheet">
+                      <div class="row static"><div class="l1"><span class="code">Kraka PDD v2</span><span class="st ok">verified</span></div>
+                        <div class="mt">pdd <em>•</em> version 2 <em>•</em> updated 04 Oct 2026 • 10:20</div></div>
+                      <div class="row static"><div class="l1"><span class="code">Q3 monitoring report</span><span class="st warn">draft</span></div>
+                        <div class="mt">monitoring_report <em>•</em> version 1 <em>•</em> updated 30 Sep 2026 • 17:02</div></div>
+                    </div>
+                    <div class="acts left"><button class="tbtn">Show all project documents (5)</button></div>
+                  </div>
+                </details>
+                <details class="disc">
+                  <summary><span class="dh">Satellite NDVI corroboration<span class="dsub">not a survival count</span></span>
+                    <span class="dval">0.612</span><svg class="i s18 chev"><use href="#i-down"/></svg></summary>
+                  <div class="inner">
+                    <div class="defs">
+                      <div class="def"><span class="k">Observation mean</span><span class="v mono">0.6124</span></div>
+                      <div class="def"><span class="k">Baseline mean</span><span class="v mono">0.5871</span></div>
+                      <div class="def"><span class="k">NDVI change</span><span class="v mono">+0.0253</span></div>
+                      <div class="def"><span class="k">Cloud cover</span><span class="v mono">18.0%</span></div>
+                      <div class="def"><span class="k">Adapter mode</span><span class="v">live</span></div>
+                      <div class="def"><span class="k">Quality</span><span class="v">partial</span></div>
+                    </div>
+                    <p class="hint">Vegetation signal from satellite imagery; not a direct seedling survival count.</p>
+                  </div>
+                </details>
+              </div>
+
+              <div class="sect">
+                <h4>Verifier decision <span class="mk" title="4">4</span></h4>
+                <p class="hint" style="margin-top:0">Needs your password. The server records the decision and
+                   anchors it as its own event.</p>
+                <div class="segbar" style="margin-top:12px">
+                  <button aria-pressed="false">Approve</button>
+                  <button aria-pressed="true">Corrections</button>
+                  <button aria-pressed="false">Reject</button>
+                </div>
+                <div class="field" style="margin-top:14px">
+                  <label for="vdM">Methodology version applied</label>
+                  <div class="inp"><input id="vdM" value="1.4"></div>
+                </div>
+                <div class="field">
+                  <label for="vdR">Written rationale (required)</label>
+                  <div class="inp"><input id="vdR" value="Two records lack a signed attestation and one has a network-derived fix. Resubmit with monitor signatures."></div>
+                </div>
+                <div class="field">
+                  <label for="vdP">Confirmation password</label>
+                  <div class="inp"><input id="vdP" type="password" value="••••••••"></div>
+                </div>
+                <div class="notice" style="margin-top:12px">
+                  <div class="nh"><svg class="i"><use href="#i-lock"/></svg>Step-up password confirmation failed</div>
+                  <p>If you sign in with SSO and have no local password, open Profile and set a local confirmation
+                     password, then return here and enter it. Also confirm your account is the assigned verifier.</p>
+                </div>
+                <button class="btn-filled" style="margin-top:14px">Record decision</button>
+              </div>
+
+              <details class="disc" style="margin-top:20px">
+                <summary><span class="dh">Provenance timeline<span class="dsub">6 events</span></span>
+                  <svg class="i s18 chev"><use href="#i-down"/></svg></summary>
+                <div class="inner">
+                  <ul class="tl">
+                    <li class="done"><div class="th"><span class="tt">record submitted</span><span class="td">09 Nov 2026 • 14:31</span></div>
+                      <div class="tx">Actor: monitor-77 <em>•</em> v1</div>
+                      <div class="ref">Reference: 0x71db…4c2 on IOTA testnet</div></li>
+                    <li class="indep"><div class="th"><span class="tt">achievement claimed</span><span class="td">10 Nov 2026 • 08:11</span></div>
+                      <div class="tx">Actor: pm-kirera <em>•</em> v2</div>
+                      <div class="ref">Reference: not anchored on IOTA testnet</div></li>
+                    <li class="pend"><div class="th"><span class="tt">verification requested</span><span class="td">18 Dec 2026 • 09:12</span></div>
+                      <div class="tx">Actor: system <em>•</em> v2</div></li>
+                  </ul>
+                </div>
+              </details>
+
+              <details class="disc">
+                <summary><span class="dh">Activity actions<span class="dsub">manager &amp; verifier only</span></span>
+                  <svg class="i s18 chev"><use href="#i-down"/></svg></summary>
+                <div class="inner">
+                  <div class="field"><label for="aaD">What is contested?</label>
+                    <div class="inp"><input id="aaD" placeholder="Reason recorded with the dispute"></div></div>
+                  <div class="acts left">
+                    <button class="btn-out" style="width:auto; min-height:44px; padding:0 16px">Dispute</button>
+                    <button class="btn-out" style="width:auto; min-height:44px; padding:0 16px">Retry anchor</button>
+                    <button class="btn-filled" style="width:auto; min-height:44px; padding:0 16px">Mark activity achieved</button>
+                  </div>
+                  <p class="hint">Marking achieved records the manager’s claim only; it is verified independently.</p>
+                </div>
+              </details>
+
+              <button class="linkrow" style="margin-top:20px"><span class="lt">Chain-of-custody proof<span class="ls">Proof v3 · issued 18 Dec 2026 • 09:40 · QR, manifest and downloads</span></span><svg class="i s18 chev"><use href="#i-right"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="parts">
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>The status line is the header, not a card</b><span>The project name
+          already sits in the app bar, so the <code>ContextHeader</code> card repeats it. Status, methodology
+          version and the separation-of-claims disclaimer move directly under the bar — the disclaimer is the
+          screen’s thesis and today it is bodySmall inside a card most verifiers scroll past.</span></div></li>
+        <li><span class="ni">2</span><div><b>Pipeline becomes the Proof Timeline</b><span><code>StageStep</code>
+          already draws a 32 dp rail, a numbered circle whose filled state is <code>stateTone == POSITIVE</code>, a
+          connector, <code>ownerPart</code>, timestamp, exception and next action. Same data, same shape as the
+          planting report’s timeline component — one primitive, two screens. Unfinished stages stay grey:
+          completion is only ever colour for a POSITIVE tone.</span></div></li>
+        <li><span class="ni">3</span><div><b>Evidence summary first, records second, files last</b><span>Today the
+          record cards, the documents filter, the NDVI card, the measurements card and the activity-level evidence
+          are five sibling sections, so the count that decides a review — signed vs unsigned, low-accuracy GPS,
+          non-satellite coordinate sources — is buried inside a card below the fold. Here it is a header row above
+          the records. Each record keeps every field: <code>aliveCount/plantedCount</code>, survival
+          <code>%.1f%%</code> or <code>—</code>, height, species, both timestamps, <code>±%.1f m</code>,
+          coordinates at 5 dp, coordinate-source words, the plot-containment chip, and the raw attestation
+          statement.</span></div></li>
+        <li><span class="ni">4</span><div><b>The decision block is the only filled button on the screen</b><span>
+          <code>ExpandableSection("Verifier decision", initiallyExpanded = true)</code> becomes a named section with
+          the three decisions as a segmented control instead of three loose chips — they are mutually exclusive,
+          and changing one regenerates the idempotency key. Rationale and methodology version stay required, and
+          the step-up failure copy is kept verbatim because it is the app’s only explanation of the SSO / local
+          password distinction.</span></div></li>
+      </ol>
+      <div class="wrap-note"><b>Not financial advice, no refunds.</b> These screens carry no settlement language at
+        all; the only honesty lines that exist are the two <i>How an order is authorised</i> paragraphs, the
+        single-use ticket note above the password, and the server-supplied <code>proof.sandboxNotice</code>. None of
+        them are invented in this wireframe.</div>
+    </div>
+  </div>
+
+  <div class="stage" style="margin-top:44px">
+    <div>
+      <div class="framecap">
+        <div class="n">Verification · the artefact</div>
+        <h3>Verifiable proof</h3>
+        <p><code>VerifiableProofCard</code> renders a 188 dp QR bitmap from <code>QrBitmap.kt</code>, an issuer DID,
+           integration-mode rows and three download formats. Only the ordering and the honesty framing change.</p>
+      </div>
+      <div class="phone">
+        <div class="screen">
+          <div class="sysbar"><span>09:44</span><span class="r"><svg class="i s16"><use href="#i-signal"/></svg><svg class="i s16"><use href="#i-batt"/></svg></span></div>
+          <div class="appbar">
+            <button class="ib" aria-label="Back to queue"><svg class="i"><use href="#i-back"/></svg></button>
+            <div class="ttl"><div class="t">Chain-of-custody proof</div><div class="s">Kraka Mangrove · act-7c41e9</div></div>
+            <button class="ib" aria-label="Share proof link"><svg class="i"><use href="#i-share"/></svg></button>
+          </div>
+          <div class="scroll">
+            <div class="body" style="padding-top:16px">
+
+              <div class="cert">
+                <div class="ck">Proof v3 <span class="mk" title="1">1</span></div>
+                <div class="ct">9 field records, 24 evidence files and 1 achievement claim are consistent with the state the server holds for this activity.</div>
+                <div class="cdefs">
+                  <span class="k">Generated</span><span class="v">18 Dec 2026 • 09:40</span>
+                  <span class="k">Proof type</span><span class="v">achievement</span>
+                  <span class="k">Status</span><span class="v">UNVERIFIED</span>
+                  <span class="k">Issuer</span><span class="v">did:iota:kraka</span>
+                  <span class="k">Proof ID</span><span class="v">prf_2f81c94d</span>
+                </div>
+                <div class="qrflex" style="margin-top:16px; align-items:center">
+                  <div class="qrbox"><svg class="i"><use href="#i-qr"/></svg></div>
+                  <p style="margin:0; font-size:12px; line-height:1.55; color:#b4c9da">Scan or share to verify
+                     this proof. The link encodes the proof ID and content hash only — no coordinates, no
+                     monitor identity.</p>
+                </div>
+                <button class="plink" style="width:100%; justify-content:center; border-color:var(--navy-line); color:#dff2fb">
+                  <svg class="i s16"><use href="#i-share"/></svg>Share verification link</button>
+                <p class="cfoot">Verifier: Blue Carbon Africa Ltd <em>•</em> request_corrections <em>•</em> 18 Dec 2026 • 09:12</p>
+              </div>
+
+              <div class="sect">
+                <h4>Integration modes <span class="mk" title="2">2</span></h4>
+                <div class="sheet">
+                  <div class="row static"><div class="l1"><span class="code">Chain</span><span class="st warn">Sandbox (simulated)</span></div>
+                    <div class="mt">Ledger: IOTA testnet <em>•</em> 0x71db…4c2</div></div>
+                  <div class="row static"><div class="l1"><span class="code">Satellite</span><span class="st ok">Live</span></div>
+                    <div class="mt">Scene S2A_20261109_T37MCE <em>•</em> cloud 18%</div></div>
+                  <div class="row static"><div class="l1"><span class="code">Registry</span><span class="st warn">Unverified</span></div>
+                    <div class="mt">Registry references: VCS-2024-GAZI-41</div></div>
+                </div>
+                <p class="caption"><code>integrationModeLabel</code> word-for-word. Only <code>live</code> is
+                   allowed to read as positive; sandbox, unverified, unavailable and mock are all amber.</p>
+              </div>
+
+              <div class="sect">
+                <h4>Manifest &amp; downloads <span class="mk" title="3">3</span></h4>
+                <div class="defs">
+                  <div class="def"><span class="k">Manifest SHA-256</span><span class="v mono">9f2a4c7e…18bd3c40</span></div>
+                  <div class="def"><span class="k">Evidence entries</span><span class="v mono">24</span></div>
+                  <div class="def"><span class="k">Sandbox notice</span><span class="v sub">server-supplied</span></div>
+                </div>
+                <details class="disc" style="margin-top:12px">
+                  <summary><span class="dh">Evidence manifest<span class="dsub">24 entries</span></span>
+                    <span class="dval">24</span><svg class="i s18 chev"><use href="#i-down"/></svg></summary>
+                  <div class="inner">
+                    <div class="sheet">
+                      <div class="row static"><div class="l1"><span class="code">plot-9f2a_nov.jpg</span><span class="st">photo</span></div>
+                        <div class="mt">kind photo <em>·</em> access server <em>·</em> 4f8ac1…</div></div>
+                      <div class="row static"><div class="l1"><span class="code">monitor-77_attest.wav</span><span class="st">voice</span></div>
+                        <div class="mt">kind voice <em>·</em> access server <em>·</em> 2b90ee…</div></div>
+                      <div class="row static"><div class="l1"><span class="code">ndvi_S2A_20261109.json</span><span class="st">file</span></div>
+                        <div class="mt">kind file <em>·</em> access inline <em>·</em> c7d41a…</div></div>
+                    </div>
+                  </div>
+                </details>
+                <div class="prow"><span class="pth"><svg class="i s18"><use href="#i-doc"/></svg></span>
+                  <span class="pm"><span class="a">PDF</span><span class="b">Signed-layout report for external reviewers</span></span>
+                  <button class="btn-out" style="width:auto; min-height:44px; padding:0 16px">Download</button></div>
+                <div class="prow"><span class="pth"><svg class="i s18"><use href="#i-doc"/></svg></span>
+                  <span class="pm"><span class="a">JSON</span><span class="b">Machine-readable claim, manifest and integration modes</span></span>
+                  <button class="btn-out" style="width:auto; min-height:44px; padding:0 16px">Download</button></div>
+                <div class="prow"><span class="pth"><svg class="i s18"><use href="#i-doc"/></svg></span>
+                  <span class="pm"><span class="a">ZIP</span><span class="b">Proof plus evidence bundle, hashes preserved</span></span>
+                  <button class="btn-out" style="width:auto; min-height:44px; padding:0 16px">Download</button></div>
+                <p class="hint">Formats are the intersection of <code>proof.availableFormats</code> and
+                   <code>pdf · json · zip</code>, with PDF always offered.</p>
+              </div>
+
+              <div class="notice info" style="margin-top:22px">
+                <div class="nh"><svg class="i"><use href="#i-refresh"/></svg>Re-run against current server state</div>
+                <p>Verification checks re-run against the server’s current state. A proof is a snapshot; the record
+                   it describes keeps moving.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="parts">
+      <ol class="notes">
+        <li><span class="ni">1</span><div><b>The claim is the headline, not the version number</b><span>
+          <code>proof.claimSummary</code> is a server-written sentence and it is the only thing an external reader
+          needs first. Today it sits under <code>"Proof v$version"</code> and a chip. Here the claim is the panel
+          title, the version is the kicker, and <code>status == UNVERIFIED</code> is spelled out in monospace —
+          the app must not make a v3 proof look approved.</span></div></li>
+        <li><span class="ni">2</span><div><b>Integration modes stay three rows, with words</b><span>
+          <code>ModeRow("Chain"|"Satellite"|"Registry", mode)</code> already exists; the redesign keeps it exactly
+          and only fixes hierarchy — the ledger reference moves under its mode so the chain claim and its
+          transaction are read together. POSITIVE is reserved for <code>live</code>; nothing else qualifies.</span></div></li>
+        <li><span class="ni">3</span><div><b>Downloads get a description each</b><span>Three
+          <code>OutlinedButton</code>s labelled PDF / JSON / ZIP with no explanation is a guessing game for a
+          buyer forwarding proof to a verifier. The formats, the download-then-open flow and the
+          <i>"&lt;file&gt; saved to Downloads and ready to open or share."</i> line are unchanged.</span></div></li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="stage states" style="margin-top:44px">
+    <div>
+      <div class="framecap"><h3>Hash mismatch</h3><p><code>EvidenceViewBlock</code> download verification · ERROR tone</p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><div class="ttl"><div class="t">Kraka Mangrove</div><div class="s">Activity act-7c41e9</div></div></div>
+        <div class="body" style="padding-top:14px">
+          <div class="imgph"><svg class="i"><use href="#i-img"/></svg></div>
+          <div class="notice err" style="margin-top:12px">
+            <div class="nh"><svg class="i"><use href="#i-alert"/></svg>Hash mismatch</div>
+            <p>Hash mismatch: downloaded bytes do not match the recorded SHA-256 (4f8ac1…). Treat this file as
+               unverified.</p>
+            <div class="acts left"><button class="tbtn">Retry photo download</button></div>
+          </div>
+          <div class="defs" style="margin-top:12px">
+            <div class="def"><span class="k">Expected</span><span class="v mono">4f8ac1…c1</span></div>
+            <div class="def"><span class="k">Received</span><span class="v mono">7d02e5…b8</span></div>
+            <div class="def"><span class="k">Record shown as</span><span class="v">Signed monitor attestation</span></div>
+          </div>
+          <p class="hint">A mismatch fails the file, not the record — the attestation is verified separately.</p>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>No proof issued yet</h3><p><code>proofs</code> empty → <code>EmptyState</code>, generation gated on <code>achievementId</code></p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><div class="ttl"><div class="t">Mtwapa Creek</div><div class="s">Activity act-3310bb</div></div></div>
+        <div class="body" style="padding-top:14px">
+          <div class="sheet" style="padding:30px 22px; text-align:center">
+            <svg class="i" style="width:26px;height:26px;color:var(--on-surface-variant);margin:0 auto 12px"><use href="#i-shield"/></svg>
+            <div class="t-title-md">No proof issued yet</div>
+            <p class="prose" style="margin:8px auto 0; max-width:32ch">A proof is built from server state once an
+               achievement exists.</p>
+          </div>
+          <button class="btn-out" style="margin-top:14px" disabled>Generate proof from current state</button>
+          <p class="hint">Disabled with its reason: <i>"This activity has no verification request assigned yet."</i>
+             Nothing is generated to fill a gap.</p>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Queue empty</h3><p><code>EmptyState("Nothing waiting", …)</code> · distinct from an error,
+        and drawn with no back arrow because it is where a verifier signs in to</p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar">
+          <div class="ttl"><div class="t">Verification pipeline</div><div class="s">Queue · activities awaiting an independent decision</div></div></div>
+        <div class="body" style="padding-top:14px">
+          <div class="sheet" style="padding:30px 22px; text-align:center">
+            <svg class="i" style="width:26px;height:26px;color:var(--primary);margin:0 auto 12px"><use href="#i-checkc"/></svg>
+            <div class="t-title-md">Nothing waiting</div>
+            <p class="prose" style="margin:8px auto 0; max-width:32ch">The server returned no open verification requests.</p>
+          </div>
+          <div class="sect"><h4>Load an activity</h4>
+            <div class="field" style="margin-bottom:12px"><label for="veA">Activity ID</label>
+              <div class="inp"><input id="veA" class="mono" placeholder="act-7c41e9"></div></div>
+            <button class="btn-out">Load timeline</button></div>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Evidence partial failure</h3><p><code>detailError</code> — assembled from four independent loads</p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar"><div class="ttl"><div class="t">Kraka Mangrove</div><div class="s">Activity act-7c41e9</div></div></div>
+        <div class="body" style="padding-top:14px">
+          <div class="notice err">
+            <div class="nh"><svg class="i"><use href="#i-alert"/></svg>Some evidence data could not be loaded</div>
+            <p>Full monitoring record list unavailable: No server connection. Check connectivity and try again.
+               Showing the activity summary record only.</p>
+            <p>Project documents failed to load: Server request failed (HTTP 503). No success state has been assumed.</p>
+            <div class="acts left"><button class="btn-out" style="width:auto; min-height:40px; padding:0 16px; font-size:13px">Retry evidence load</button></div>
+          </div>
+          <div class="sheet" style="margin-top:14px"><div class="row static">
+            <div class="l1"><span class="code">Monitoring record 1</span><span class="st warn">summary only</span></div>
+            <div class="mt">Activity mangrove_restoration <em>•</em> status awaiting_verification <em>•</em> methodology v1.4</div></div></div>
+          <p class="hint">The screen keeps working with what loaded. It never shows a spinner for a section that
+             already failed, and never shows a summary record as if it were the full list.</p>
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="stage states" style="margin-top:44px">
+    <div>
+      <div class="framecap"><h3>Queue · own destination</h3>
+        <p><code>VerifierQueueScreen.kt</code> · the summary and the filters are new; the rows are the frames above</p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar">
+          <div class="ttl"><div class="t">Verification pipeline</div>
+            <div class="s">Queue · activities awaiting an independent decision</div></div>
+        </div>
+        <div class="body" style="padding-top:14px">
+          <div class="ledger">
+            <div><div class="k">Assigned</div><div class="v num">12</div><div class="src">requested + in_review</div></div>
+            <div><div class="k">Blocked</div><div class="v num">3</div><div class="src">unsigned or no records</div></div>
+            <div><div class="k">No files</div><div class="v none num">0</div><div class="src">records only</div></div>
+          </div>
+          <div class="defs" style="margin-top:10px; padding:11px 14px">
+            <p class="prose" style="font-size:12px">12 requests awaiting your decision · 3 blocked by evidence gaps</p>
+            <p class="prose" style="font-size:11px; margin-top:5px; color:var(--on-surface-variant)">Last read 22 Dec 2026 • 08:41 from the server.</p>
+          </div>
+          <div class="chiprow" style="margin-top:12px">
+            <button class="chip" aria-pressed="true">All · 12</button>
+            <button class="chip">Blocked · 3</button>
+            <button class="chip">No blockers · 9</button>
+          </div>
+          <div class="grouphd" style="margin-top:16px"><span class="gt">Open requests · 12</span>
+            <span class="gs">sorted by requested_at, oldest first</span></div>
+          <div class="sheet" style="margin-top:8px">
+            <div class="row">
+              <div class="l1"><span class="code">Kraka Mangrove</span><span class="st warn">awaiting_verification</span></div>
+              <div class="mt">plt-9f2a <em>•</em> 9 records <em>•</em> 24 evidence</div>
+              <div class="mt">Requested 18 Dec 2026 • 09:12 <em>•</em> methodology v1.4</div>
+              <p class="hint err" style="margin-top:8px">2 record(s) carry an unsigned identity attestation.</p>
+            </div>
+          </div>
+        </div>
+        <div class="navwrap">
+          <button class="navitem" aria-current="page"><span class="pill-ic"><svg class="i"><use href="#i-check"/></svg></span><span class="nl">Review</span></button>
+          <button class="navitem"><span class="pill-ic"><svg class="i"><use href="#i-user"/></svg></span><span class="nl">Profile</span></button>
+        </div>
+        <p class="caption" style="padding:10px 16px 2px">No back arrow in the app bar: this is the start
+           destination an <code>independent_verifier</code> lands on, and there is nothing behind it. A verifier
+           gets two tabs — no dashboard, no field module, no money surface.</p>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Filter is empty, queue is not</h3>
+        <p><code>rows.isEmpty()</code> while <code>items</code> is not — the other bucket has the work</p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar">
+          <div class="ttl"><div class="t">Verification pipeline</div>
+            <div class="s">Queue · activities awaiting an independent decision</div></div>
+        </div>
+        <div class="body" style="padding-top:14px">
+          <div class="sheet" style="padding:26px 20px; text-align:center">
+            <div class="t-title-md">No requests in this filter.</div>
+            <p class="prose" style="margin:7px auto 0; max-width:33ch">All 12 open requests sit in the other bucket. Choose All to see them.</p>
+            <button class="btn-out" style="margin-top:14px; width:auto; min-height:40px; padding:0 16px; font-size:13px">Show all requests</button>
+          </div>
+          <p class="prose" style="margin-top:14px; font-size:12px">Three empties are kept apart on this screen:
+             nothing assigned, a filter with nothing in it, and a read that failed. Only the middle one offers a
+             way out.</p>
+        </div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="framecap"><h3>Loading · a stale read</h3>
+        <p><code>LoadingState("Loading the requests assigned to you…")</code> · cached rows stay visible</p></div>
+      <div class="phone mini"><div class="screen">
+        <div class="appbar">
+          <div class="ttl"><div class="t">Verification pipeline</div>
+            <div class="s">Queue · activities awaiting an independent decision</div></div>
+          <button class="ib" aria-label="Reload verification queue"><svg class="i"><use href="#i-refresh"/></svg></button>
+        </div>
+        <div class="body" style="padding-top:14px">
+          <div class="notice">
+            <div class="nh"><svg class="i"><use href="#i-cloud"/></svg>Last read 22 Dec 2026 • 08:41 from the server.</div>
+            <p>The refresh has not returned, so the rows below are the previous read rather than the current one.</p>
+          </div>
+          <div class="sk" style="height:74px; margin-top:14px"></div>
+          <div class="sk" style="height:74px; margin-top:12px"></div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+</section>
+
+<!-- ── CHANGES ─────────────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Change log</h2>
+  <table>
+    <thead><tr><th style="width:22%">Surface</th><th style="width:39%">Today</th><th>Redesign</th></tr></thead>
+    <tbody>
+      <tr><td><b>Wallet balance</b><br><code>WalletScreen</code></td>
+        <td class="was"><code>LedgerCard</code> holding a project-ID field, a refresh button and the balance, visually equal to the revenue-rule card below it</td>
+        <td class="now">One navy panel with the balance as its hero figure; the server-derivation disclaimer moves inside the panel that it qualifies</td></tr>
+      <tr><td><b>Revenue streams</b></td>
+        <td class="was">Three stacked streams plus <code>AllocationRow</code>s and a joined <code>60/25/15</code> text readout</td>
+        <td class="now">One three-column ledger with per-column sources, then a proportional rule bar with the itemised amounts under it</td></tr>
+      <tr><td><b>Ledger entries</b><br><code>EntryCard</code></td>
+        <td class="was">One bordered card per entry with an icon tile, a kind chip and a colour dot; <code>+</code> hardcoded on every amount</td>
+        <td class="now">Hairline rows: description, kind <em>·</em> source <em>·</em> chain ref, signed amount at the right, timestamp under. Direction from the server value</td></tr>
+      <tr><td><b>One market screen</b><br><code>CreditsScreen</code></td>
+        <td class="was">A single Credits surface where a buyer's inventory, holdings, orders and retirement sat
+          beside a manager's batches, certificate uploads and listing drafts — every role saw all of it</td>
+        <td class="now">Split: <code>MarketplaceScreen</code> owns inventory, holdings, orders, forward
+          reservations, resale and retirement; <code>CreditsScreen</code> is the seller desk and links across</td></tr>
+      <tr><td><b>Bottom navigation</b><br><code>AppRoot</code></td>
+        <td class="was">Five fixed tabs for every signed-in account, with <code>home</code> as the single start
+          destination, so a verifier opened a manager's dashboard and a buyer opened a field module</td>
+        <td class="now">Role-filtered: <code>tabsFor(role)</code> names the ordered subset and its first entry is
+          the start destination. An unrecognised or empty role code resolves to <code>Unknown</code> — two tabs and
+          no capability, never a defaulted manager or monitor</td></tr>
+      <tr><td><b>Verification queue</b></td>
+        <td class="was">A branch inside <code>VerificationScreen</code>, reachable only after an activity ID</td>
+        <td class="now">Its own route (<code>verifierQueue</code>) and its own tab for a verifier, plus a
+          three-figure summary, blocked/decidable filters and a last-read line</td></tr>
+      <tr><td><b>Retirement entry point</b></td>
+        <td class="was">A button on Credits labelled by role, and the app had no <code>officer</code> or buyer
+          distinction to label it with</td>
+        <td class="now">On the Marketplace, gated by custody — so there is deliberately no <code>canRetire</code>
+          flag; the server's <code>AssertCustodyOwner</code> is the authority and the empty case says so</td></tr>
+      <tr><td><b>Custody transfer sheet</b></td>
+        <td class="was">Implemented twice — inline in <code>CreditsScreen</code> and needed again on the buyer side</td>
+        <td class="now">One <code>TransferCreditsSheet</code> shared by both desks, prefilled from
+          <code>HoldingDto.ownedTonnes</code> with the server's scale intact</td></tr>
+      <tr><td><b>Create-project gate</b></td>
+        <td class="was">Client assumed whatever the session string said; <code>AuthViewModel</code> even preselected
+          <code>field_monitor</code>, so a role was chosen before the server was asked</td>
+        <td class="now"><code>RoleCapabilities</code> mirrors <code>backend/internal</code>: create is
+          <code>project_manager</code> or <code>platform_administrator</code>, capture adds an assigned plot, and a
+          blocked action states its reason instead of failing after the form is filled</td></tr>
+      <tr><td><b>Market listings</b><br><code>ListingCard</code></td>
+        <td class="was">Up to six chips per card (<code>VerifiedBadge</code>, registry, tonnes, product type, registry status, ledger mode) plus a full-width “Buy credits” button inside a tappable card</td>
+        <td class="now">One status dot + the rest as words; price right-aligned in a comparable column; the row is the single action target</td></tr>
+      <tr><td><b>Holdings</b></td>
+        <td class="was"><code>projectName</code> and one joined line; <code>adapterMode</code> and <code>reconciled</code> fetched and never displayed</td>
+        <td class="now">Held tonnes move to the right column; adapter mode and reconciliation appear as words in the metadata line</td></tr>
+      <tr><td><b>Retirement certificate</b></td>
+        <td class="was"><code>NavyLedgerCard</code> with a title, a chip and nine <code>KeyValue</code> rows of equal weight</td>
+        <td class="now">Kicker / hero <code>2.50 tCO₂e retired</code> / definition grid, explorer URL and the contract split as footnotes — plus a “what this proves” block</td></tr>
+      <tr><td><b>Queue order</b></td>
+        <td class="was"><code>ActivityLookup</code> card, then <code>PublicProofLookupCard</code>, then the open requests last</td>
+        <td class="now">Open requests first with the unsigned-attestation warning attached to its own row; the two lookups demote below the fold</td></tr>
+      <tr><td><b>Pipeline stages</b><br><code>StageStep</code></td>
+        <td class="was">A bespoke numbered rail with 36 dp circles and 2 dp connectors, separate from every other timeline in the app</td>
+        <td class="now">The Proof Timeline component used on the planting report: same actor / time / status / chain-reference lines, same tone rules</td></tr>
+      <tr><td><b>Verifier decision</b></td>
+        <td class="was">An <code>ExpandableSection</code> open by default, three loose <code>DecisionChip</code>s, two fields, one button</td>
+        <td class="now">A named section: segmented control for the three mutually exclusive decisions, required rationale, the step-up failure panel verbatim</td></tr>
+      <tr><td><b>Honesty copy</b></td>
+        <td class="was">Six <code>ExpandableSection</code>s plus <code>Notice</code> cards, error / message / pending notices stacked as siblings</td>
+        <td class="now">One notice region per screen with tone carrying recoverability, and every disclaimer anchored to the figure it qualifies</td></tr>
+      <tr><td><b>Figures</b></td>
+        <td class="was">Raw DTO strings concatenated with units, no digit grouping, no tabular alignment</td>
+        <td class="now"><code>tabular-nums</code> everywhere and thousands grouping as presentation only — the server string is still what is shown, and it is labelled <em>server</em></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ── FINDINGS ────────────────────────────────────────────────────────────── -->
+<section>
+  <h2 class="sec">Findings to resolve before build</h2>
+  <div class="findings">
+    <div class="find hi"><h5>The retirement certificate prints a hardcoded revenue split</h5>
+      <p><code>RetirementCertificate</code> renders the literal <code>"community 60 · project 25 · platform 15"</code> under the heading <i>“Revenue split (contract-enforced)”</i>. It does not read <code>result</code>, and <code>RevenueRuleDto.communityPercent</code> already lets a project hold a different split — the wallet screen shows that number on the same product. On the one navy panel this app treats as auditable, an invented figure is the worst possible class of bug. Drive it from the DTO or delete the line.</p></div>
+    <div class="find hi"><h5>Every wallet entry is shown with a “+” sign</h5>
+      <p><code>WalletScreen</code> prefixes <code>entry.amount</code> with <code>+</code> unconditionally. Withdrawals therefore read as credits. The direction has to come from the record type or the sign of the value; the wireframe shows honest signed amounts and leaves a note in the frame that the current code cannot.</p></div>
+    <div class="find hi"><h5>“forward” credits get a green chip</h5>
+      <p>The listing product-type tone is <code>WARNING</code> only when the value contains <code>PRE</code>; <code>forward</code> — an unissued future credit — therefore falls through to <code>POSITIVE</code>. A buyer comparing two listings sees a forward contract looking as settled as a registry-issued one. Same class of defect as <code>quality</code> chips on the satellite screen, where <code>complete</code> and <code>unavailable</code> both render NEUTRAL because neither is in <code>stateTone</code>’s lists. The fix is a mapping, not a colour.</p></div>
+    <div class="find hi"><h5><code>VerifiedBadge</code> fires on <code>ACTIVE</code> as well as <code>VERIFIED</code></h5>
+      <p>The badge shows when <code>registry.status.uppercase()</code> contains <code>"VERIFIED"</code> <b>or</b> <code>"ACTIVE"</code>. An active listing is a listing that is for sale; it is not a verification event. The wireframe splits the two: registry status drives the dot, and the word “Verified” appears only for <code>VERIFIED</code>.</p></div>
+    <div class="find"><h5>Holdings hide the two fields that tell you what you own</h5>
+      <p><code>HoldingDto.adapterMode</code> and <code>reconciled</code> are returned and never rendered, so a sandbox-held batch is indistinguishable from a live one in “My holdings”. Adding them is presentational; no API change is needed.</p></div>
+    <div class="find"><h5>Three spellings of the same unit on one screen</h5>
+      <p>Listings say <code>t available</code>, holdings and orders say <code>tCO2e</code>, the certificate says <code>tCO₂e</code>. Tonnes, contract tonnes and CO₂-equivalent tonnes are not necessarily the same thing; whichever is true, one screen should use one label. The frames here keep each string exactly as its source produces it and flag the drift instead of silently normalising it.</p></div>
+    <div class="find"><h5>Verifier gating is loaded and unused</h5>
+      <p><code>isVerifier</code> (role <code>independent_verifier</code>) is computed into <code>VerificationUiState</code> and gates nothing; the decision block renders for any signed-in account and fails at the server. On Credits, <code>isAdmin</code>/<code>isProjectManager</code> gate only the certificate upload button. Decide whether the UI should hide, disable-with-reason, or submit-and-fail — the wireframe assumes disable-with-reason, which is the only option that does not look like a server bug.</p></div>
+    <div class="find"><h5>Payment confirmation waits on a human finger</h5>
+      <p>After a purchase the only way a <code>pending_payment</code> order becomes <code>paid</code> is the manual <i>“Check payment status”</i> button — there is no polling interval anywhere in <code>CreditsViewModel</code>, unlike the satellite refresh loop which polls every 3 s to a 90 s deadline. A buyer who leaves the sheet sees a pending order indefinitely. Either reuse the sync WorkManager cadence or state the refresh expectation on the card.</p></div>
+    <div class="find"><h5>Step-up has no local-password fallback path in the UI</h5>
+      <p>Five actions require a single-use ticket (<code>marketplace_purchase</code>, <code>credit_retirement</code>, <code>credit_transfer</code>, <code>withdrawal_payout</code>, <code>verification_decision</code>). The only explanation of what to do when SSO leaves you without a local password is the failure panel on the verification decision. Purchase, retirement, transfer and withdrawal fail with the raw message. The Profile screen needs the same sentence as a setting description, and the sheets need it above the field.</p></div>
+    <div class="find"><h5>Nothing here has been rendered by Compose</h5>
+      <p>These frames were built from <code>WalletScreen.kt</code>, <code>CreditsScreen.kt</code>,
+     <code>MarketplaceScreen.kt</code>, <code>TransferSheet.kt</code>, <code>VerifierQueueScreen.kt</code>,
+     <code>VerifierQueue.kt</code>, <code>UserRole.kt</code>, <code>RoleNavigation.kt</code> and <code>VerificationScreen.kt</code>, <code>VerificationEvidenceSection.kt</code>, <code>VerifiableProofCard.kt</code> and <code>PublicProofLookupCard.kt</code> and rendered in a browser at 360 dp logical width. There is no emulator or device in this workspace, so font scaling, TalkBack labels for the QR tile, the 188 dp bitmap versus the placeholder shown here, and osmdroid behaviour are unverified.</p></div>
+  </div>
+</section>
+
+<footer>
+  <b>Sources read for this wireframe:</b>
+  <code>android/app/src/main/java/ke/co/baharilink/baharimrv/ui/wallet/{WalletScreen,WalletViewModel}.kt</code> ·
+  <code>ui/credits/{CreditsScreen,CreditsViewModel}.kt</code> ·
+  <code>ui/verification/{VerificationScreen,VerificationViewModel,VerificationEvidenceSection,VerifiableProofCard,PublicProofLookupCard}.kt</code> ·
+  <code>data/remote/Api.kt</code> (<code>WalletDto</code>, <code>ListingDto</code>, <code>HoldingDto</code>, <code>OrderDto</code>, <code>BatchDto</code>, <code>PurchaseResultDto</code>, <code>RetirementResultDto</code>, <code>ProofDto</code>) ·
+  <code>domain/{StepUpAuth,PaymentRails,CreditLedgerBudget}.kt</code> ·
+  <code>ui/components/{Common,BahariComponents}.kt</code> · <code>ui/theme/{Theme,Type}.kt</code> ·
+  <code>ui/AppRoot.kt</code> · <code>DESIGN.md</code> · <code>PRODUCT.md</code><br>
+  <b>Status:</b> design artifact only — no application code was modified. Every field, chip, tone rule and
+  disclaimer shown here exists in the sources above and is quoted rather than paraphrased; the only additions are
+  the two already-returned-but-unrendered holding fields (<code>adapterMode</code>, <code>reconciled</code>), a
+  “what this proves” block, and per-format download descriptions. Figures are sample values, not live market,
+  wallet or ledger data. Rendered in a browser at 360 dp logical width — not by Jetpack Compose.
+</footer>
+
+</div>
+
+<script>
+const annot = document.getElementById('tAnnot'), theme = document.getElementById('tTheme');
+annot.addEventListener('click', () => {
+  const on = annot.getAttribute('aria-pressed') === 'true';
+  annot.setAttribute('aria-pressed', String(!on));
+  document.body.classList.toggle('annot', !on);
+});
+theme.addEventListener('click', () => {
+  const on = theme.getAttribute('aria-pressed') === 'true';
+  theme.setAttribute('aria-pressed', String(!on));
+  theme.textContent = on ? 'Dark scheme' : 'Light scheme';
+  document.querySelectorAll('.screen').forEach(s => {
+    if (on) s.removeAttribute('data-scheme'); else s.setAttribute('data-scheme', 'dark');
+  });
+});
+</script>
+</body>
+</html>
