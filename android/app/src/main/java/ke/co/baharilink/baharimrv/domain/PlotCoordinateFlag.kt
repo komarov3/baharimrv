@@ -15,6 +15,13 @@ const val COORDINATE_FLAG_OK = "ok"
 const val COORDINATE_FLAG_CAUTION = "caution"
 const val COORDINATE_FLAG_WARNING = "warning"
 
+/**
+ * Prefix for a flag whose capture the device reported as a mocked fix. Byte-identical to
+ * MockLocationLabel in backend/internal/geo/plot_flag.go, and shown untranslated like the rest of
+ * the flag labels: a reviewer and a monitor have to read the same finding.
+ */
+const val MOCK_LOCATION_LABEL = "Device reported a mock location"
+
 const val CONTAINMENT_INSIDE = "inside"
 const val CONTAINMENT_OUTSIDE = "outside"
 const val CONTAINMENT_UNKNOWN = "unknown"
@@ -209,6 +216,22 @@ fun evaluatePlotCoordinateFlag(
         distanceOutsideMeters = distanceOutsideMeters,
         label = "$containmentPart · $locationPart",
     )
+}
+
+/**
+ * Applies the device's own mock-fix claim to a flag computed from geometry alone. It can only make
+ * a record look worse: "ok" and "caution" become "warning", and a warning keeps its own reason
+ * with the mock notice in front of it. Mirrors ApplyMockLocation in
+ * backend/internal/geo/plot_flag.go — change one side and the parity table changes with it.
+ */
+fun withMockLocationFinding(flag: PlotCoordinateFlag): PlotCoordinateFlag {
+    val label = if (flag.label.startsWith(MOCK_LOCATION_LABEL)) {
+        flag.label
+    } else {
+        "Device reported a mock location · " + flag.label
+    }
+    val level = if (flag.level == COORDINATE_FLAG_WARNING) flag.level else COORDINATE_FLAG_WARNING
+    return flag.copy(level = level, label = label)
 }
 
 fun plotCoordinateFlagChipLabel(flag: PlotCoordinateFlag): String =

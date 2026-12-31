@@ -103,6 +103,7 @@ import ke.co.baharilink.baharimrv.domain.HeaderChipTone
 import ke.co.baharilink.baharimrv.domain.PlotCoordinateFlag
 import ke.co.baharilink.baharimrv.domain.buildPlotGeometryReference
 import ke.co.baharilink.baharimrv.domain.evaluatePlotCoordinateFlag
+import ke.co.baharilink.baharimrv.domain.withMockLocationFinding
 import ke.co.baharilink.baharimrv.domain.plotCoordinateFlagChipLabel
 import ke.co.baharilink.baharimrv.domain.coordinateSourceLabel
 import ke.co.baharilink.baharimrv.domain.formatCoordinateAccuracy
@@ -797,15 +798,18 @@ fun MonitorScreen(
                         )
                     }
                 }
-                val captureCoordinateFlag = remember(plotFlagReference, state.latitude, state.longitude, state.gpsAccuracy, state.coordinateSource) {
+                val captureCoordinateFlag = remember(plotFlagReference, state.latitude, state.longitude, state.gpsAccuracy, state.coordinateSource, state.coordinateMocked) {
                     plotFlagReference?.let { ref ->
-                        evaluatePlotCoordinateFlag(
+                        val geometry = evaluatePlotCoordinateFlag(
                             ref = ref,
                             latitude = state.latitude.trim().toDoubleOrNull(),
                             longitude = state.longitude.trim().toDoubleOrNull(),
                             accuracyMeters = state.gpsAccuracy.trim().toDoubleOrNull(),
                             coordinateSource = state.coordinateSource.toStorageValue(),
                         )
+                        // Shown while the capture is still editable, because the banner text is the
+                        // only place a monitor learns the record will be flagged on review.
+                        if (state.coordinateMocked) withMockLocationFinding(geometry) else geometry
                     }
                 }
                 if (captureCoordinateFlag != null) {
@@ -962,8 +966,8 @@ internal fun QueuedRecordRow(
         )
         val recordPlot = plots.firstOrNull { it.id == record.plotId }
         if (recordPlot != null) {
-            val recordFlag = remember(recordPlot, record.latitude, record.longitude, record.gpsAccuracyMeters, record.coordinateSource) {
-                evaluatePlotCoordinateFlag(
+            val recordFlag = remember(recordPlot, record.latitude, record.longitude, record.gpsAccuracyMeters, record.coordinateSource, record.locationMocked) {
+                val geometry = evaluatePlotCoordinateFlag(
                     buildPlotGeometryReference(
                         recordPlot.boundary?.type,
                         recordPlot.boundary?.coordinates,
@@ -973,6 +977,9 @@ internal fun QueuedRecordRow(
                     ),
                     record.latitude, record.longitude, record.gpsAccuracyMeters, record.coordinateSource,
                 )
+                // The queued list has to agree with what the server will show a reviewer for the
+                // same bytes; the chip stays on containment because the claim does not change it.
+                if (record.locationMocked) withMockLocationFinding(geometry) else geometry
             }
             Row {
                 StatusChip(plotCoordinateFlagChipLabel(recordFlag), tone = coordinateFlagChipTone(recordFlag.level))

@@ -17,6 +17,7 @@ import ke.co.baharilink.baharimrv.BuildConfig
 import ke.co.baharilink.baharimrv.data.local.BahariMrvDatabase
 import ke.co.baharilink.baharimrv.data.local.MIGRATION_1_2
 import ke.co.baharilink.baharimrv.data.local.MIGRATION_2_3
+import ke.co.baharilink.baharimrv.data.local.MIGRATION_3_4
 import ke.co.baharilink.baharimrv.data.local.SecureSessionStore
 import ke.co.baharilink.baharimrv.data.local.SessionMetadataSource
 import ke.co.baharilink.baharimrv.data.local.SessionMetadataStore
@@ -50,7 +51,7 @@ object AppModule {
         context,
         BahariMrvDatabase::class.java,
         "baharimrv.db",
-    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
 
     @Provides fun monitoringDao(database: BahariMrvDatabase) = database.monitoringDao()
     @Provides fun evidenceDao(database: BahariMrvDatabase) = database.evidenceDao()

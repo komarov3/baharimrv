@@ -923,6 +923,9 @@ data class LocationDto(
     val longitude: Double,
     val accuracyMetres: Double,
     val source: String = "unrecorded",
+    // Sent as the device reported it. Gson writes false as well as true, so an absent key from an
+    // older server and an explicit denial stay distinguishable on the way back.
+    val mocked: Boolean = false,
 )
 
 data class AttestationDto(
@@ -1331,6 +1334,7 @@ data class MonitoringRecordViewDto(
     val signed: Boolean = false,
     val lowAccuracy: Boolean = false,
     val coordinateSource: String = "unrecorded",
+    val locationMocked: Boolean = false,
     val coordinateFlagLevel: String? = null,
     val plotContainment: String? = null,
     val plotContainmentBasis: String? = null,

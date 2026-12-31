@@ -36,6 +36,11 @@ object CanonicalMonitoring {
     /**
      * A local integrity fingerprint over the field set the server canonicalises. It is
      * never sent: the server computes and stores its own commitment for the record.
+     *
+     * locationMocked stays outside the hashed set on both layers. It is a claim about how the
+     * fix was obtained, not part of what was measured; see contentCommitment in
+     * backend/internal/mrv/monitoring.go and 000025_location_mocked.sql for why adding a field
+     * there would invalidate records already stored.
      */
     fun commitment(record: MonitoringRecordEntity, evidence: List<EvidenceEntity>): String {
         val manifest = evidence.sortedWith(ManifestOrder).joinToString(
@@ -138,6 +143,7 @@ fun MonitoringWithEvidence.toSyncRecord(): SyncRecordDto = SyncRecordDto(
         longitude = record.longitude,
         accuracyMetres = record.gpsAccuracyMeters,
         source = normalizeCoordinateSource(record.coordinateSource),
+        mocked = record.locationMocked,
     ),
     aliveCount = record.aliveCount,
     plantedCount = record.plantedCount,

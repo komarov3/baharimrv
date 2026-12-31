@@ -131,6 +131,39 @@ class PlotCoordinateFlagTest {
     }
 
     @Test
+    fun mockFindingEscalatesEveryLevelWithoutRewritingTheReason() {
+        // Geometry alone calls this a clean fix inside a surveyed boundary. Only the device's own
+        // account of how the fix was obtained says otherwise.
+        val clean = evaluatePlotCoordinateFlag(surveyed, -4.0, 39.001, 12.0, "gps")
+        assertEquals(COORDINATE_FLAG_OK, clean.level)
+        val mocked = withMockLocationFinding(clean)
+        assertEquals(COORDINATE_FLAG_WARNING, mocked.level)
+        assertEquals("$MOCK_LOCATION_LABEL · Inside surveyed plot boundary · GPS ±12 m", mocked.label)
+        // Pinned as a literal, not through the const, because the string is the API contract:
+        // backend/internal/geo/plot_flag.go MockLocationLabel has to read exactly this.
+        assertEquals("Device reported a mock location", MOCK_LOCATION_LABEL)
+
+        // The finding adds to an existing reason instead of replacing it, and applying it twice
+        // cannot stack the prefix.
+        val outside = evaluatePlotCoordinateFlag(surveyed, -3.999 + 100.0 / 111320.0, 39.001, 18.0, "gps")
+        assertEquals(
+            "$MOCK_LOCATION_LABEL · " + outside.label,
+            withMockLocationFinding(withMockLocationFinding(outside)).label,
+        )
+
+        // Containment and distance are geometry; the claim does not touch them, and neither does
+        // the chip text the list row shows.
+        assertEquals(CONTAINMENT_INSIDE, mocked.containment)
+        assertEquals(BASIS_SURVEYED_BOUNDARY, mocked.containmentBasis)
+        assertEquals(0.0, mocked.distanceOutsideMeters)
+        assertEquals("Inside plot boundary", plotCoordinateFlagChipLabel(mocked))
+        assertEquals(COORDINATE_FLAG_CAUTION, evaluatePlotCoordinateFlag(surveyed, -4.0, 39.001, 50.0, "gps").level)
+        assertEquals(COORDINATE_FLAG_WARNING, withMockLocationFinding(
+            evaluatePlotCoordinateFlag(surveyed, -4.0, 39.001, 50.0, "gps"),
+        ).level)
+    }
+
+    @Test
     fun outsideDistanceIsRoundedWholeMetresAndNeverHalfUpOnAccuracy() {
         val got = evaluatePlotCoordinateFlag(surveyed, -3.999 + 120.0 / 111320.0, 39.001, 18.0, "gps")
         assertEquals(120.0, got.distanceOutsideMeters)

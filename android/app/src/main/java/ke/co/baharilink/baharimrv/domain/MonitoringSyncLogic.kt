@@ -471,6 +471,7 @@ fun mergeServerHistoryRows(
                     attestationStatus = if (dto.signed) "IDENTITY_SIGNATURE_VERIFIED" else "IDENTITY_SIGNATURE_PENDING",
                     observations = dto.observations ?: "",
                     coordinateSource = normalizeCoordinateSource(dto.coordinateSource),
+                    locationMocked = dto.locationMocked,
                     createdAtEpochMs = receipt,
                     updatedAtEpochMs = nowEpochMs,
                 ),

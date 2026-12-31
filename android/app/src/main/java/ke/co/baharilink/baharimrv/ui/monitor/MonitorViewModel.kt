@@ -86,6 +86,9 @@ data class MonitorUiState(
     val longitude: String = "",
     val gpsAccuracy: String = "",
     val coordinateSource: CoordinateSource = CoordinateSource.NONE,
+    // Only ever set from LocationFix.isMock, so it describes a device-reported fix. Manual edits
+    // clear it: hand-typed coordinates are a different problem and get flagged as one.
+    val coordinateMocked: Boolean = false,
     val plantedCount: String = "",
     val aliveCount: String = "",
     val averageHeight: String = "",
@@ -360,6 +363,9 @@ class MonitorViewModel @Inject constructor(
                         longitude = fix.longitude.toString(),
                         gpsAccuracy = fix.accuracyMeters.toString(),
                         coordinateSource = coordinateSourceFromProviderSource(fix.source),
+                        // isMock was computed at capture time and read by nothing. It is the one
+                        // coordinate problem a monitor can choose on purpose, so the record keeps it.
+                        coordinateMocked = fix.isMock,
                     )
                 }
             } catch (error: Exception) {
@@ -378,7 +384,9 @@ class MonitorViewModel @Inject constructor(
     fun setGpsAccuracy(value: String) = setCoordinate { it.copy(gpsAccuracy = value) }
 
     private fun setCoordinate(transform: (MonitorUiState) -> MonitorUiState) =
-        _state.update { transform(it).copy(coordinateSource = CoordinateSource.MANUAL) }
+        _state.update {
+            transform(it).copy(coordinateSource = CoordinateSource.MANUAL, coordinateMocked = false)
+        }
 
     fun removeEvidence(index: Int) {
         val current = _state.value
@@ -504,6 +512,7 @@ class MonitorViewModel @Inject constructor(
                     attested = current.attested,
                     observations = current.observations,
                     coordinateSource = current.coordinateSource.toStorageValue(),
+                    locationMocked = current.coordinateMocked,
                 )
                 val clientId = repository.saveCapture(input, current.evidence)
                 // Record bytes are now copied into filesDir; clean app-owned temp captures only.
@@ -525,6 +534,7 @@ class MonitorViewModel @Inject constructor(
                         longitude = "",
                         gpsAccuracy = "",
                         coordinateSource = CoordinateSource.NONE,
+                        coordinateMocked = false,
                         plantedCount = "",
                         aliveCount = "",
                         averageHeight = "",

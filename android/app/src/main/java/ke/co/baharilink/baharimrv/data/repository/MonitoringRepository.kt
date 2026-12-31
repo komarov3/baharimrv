@@ -91,6 +91,7 @@ data class CaptureInput(
     val attested: Boolean,
     val observations: String = "",
     val coordinateSource: String = "unrecorded",
+    val locationMocked: Boolean = false,
 )
 
 data class EvidenceSelection(
@@ -213,6 +214,7 @@ class MonitoringRepository @Inject constructor(
                 updatedAtEpochMs = now,
                 observations = input.observations,
                 coordinateSource = normalizeCoordinateSource(input.coordinateSource),
+                locationMocked = input.locationMocked,
             )
             val record = unsignedRecord.copy(
                 contentCommitment = CanonicalMonitoring.commitment(unsignedRecord, evidence),

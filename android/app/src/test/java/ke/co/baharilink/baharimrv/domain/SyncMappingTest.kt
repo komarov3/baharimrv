@@ -154,6 +154,24 @@ class SyncMappingTest {
         assertEquals("network", MonitoringWithEvidence(base.copy(coordinateSource = "network"), emptyList()).toSyncRecord().location.source)
     }
 
+    @Test
+    fun syncRecordCarriesTheMockClaimAndTheCommitmentIgnoresIt() {
+        val honest = record().copy(coordinateSource = "gps")
+        val spoofed = honest.copy(locationMocked = true)
+        assertTrue(MonitoringWithEvidence(spoofed, emptyList()).toSyncRecord().location.mocked)
+        assertTrue(!MonitoringWithEvidence(honest, emptyList()).toSyncRecord().location.mocked)
+        // The source stays what the device said it used. Provenance and honesty are separate facts
+        // and collapsing them would lose one.
+        assertEquals("gps", MonitoringWithEvidence(spoofed, emptyList()).toSyncRecord().location.source)
+
+        // Same reason the server gives for leaving it out of contentCommitment: a field added to
+        // the fingerprint changes every record captured before the claim existed.
+        assertEquals(
+            CanonicalMonitoring.commitment(honest, emptyList()),
+            CanonicalMonitoring.commitment(spoofed, emptyList()),
+        )
+    }
+
     private fun guardCopy(block: () -> Unit): UiText? =
         try {
             block()

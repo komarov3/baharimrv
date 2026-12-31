@@ -143,6 +143,39 @@ class MonitoringSyncHistoryAndCopyTest {
     )
 
     @Test
+    fun mockClaimSurvivesHistoryMergeAndADraftCopy() {
+        val plan = mergeServerHistoryRows(
+            existing = emptyList(),
+            remote = listOf(
+                remote("srv-mock", "mock-cid").copy(locationMocked = true),
+                remote("srv-plain", "plain-cid"),
+            ),
+            currentUserId = "user-1",
+            projectId = "p1",
+            activityId = "act-1",
+            nowEpochMs = 5_000L,
+        )
+        assertEquals(2, plan.inserts.size)
+        val byServerId = plan.inserts.associateBy { it.serverId }
+        assertTrue(byServerId.getValue("srv-mock").locationMocked)
+        // A server row that never claimed anything reads back unclaimed, not suspect: the key is
+        // absent for every record stored before the field existed.
+        assertTrue(!byServerId.getValue("srv-plain").locationMocked)
+
+        // Re-recording a spoofed capture as a new draft keeps the claim. Same phone, same fix, and
+        // dropping it would launder the record into an ordinary GPS capture.
+        val (draft, _) = buildDraftCopy(
+            original = record("mock-old", SyncState.SYNC_CONFLICT).copy(locationMocked = true),
+            oldEvidence = emptyList(),
+            newRecordClientId = "mock-new",
+            files = emptyList(),
+            nowEpochMs = 1_800_000_000_000L,
+        )
+        assertTrue(draft.locationMocked)
+        assertEquals("mock-new", draft.clientId)
+    }
+
+    @Test
     fun historyMergeNeverClobbersConflictsAndOnlyInsertsOwnRecords() {
         val conflictLocal = record("shared-cid", SyncState.SYNC_CONFLICT).copy(contentCommitment = "local-conflict")
         val draftLocal = record("draft-cid", SyncState.SUBMITTED).copy(serverId = null, syncState = SyncState.ON_DEVICE)

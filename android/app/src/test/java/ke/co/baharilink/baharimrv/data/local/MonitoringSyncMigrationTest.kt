@@ -92,7 +92,7 @@ class MonitoringSyncMigrationTest {
     fun migrationFromV1PreservesDataWithHonestDefaultsAndNonDestructiveUpgrade() = runBlocking {
         createV1Database()
         val db = Room.databaseBuilder(context, BahariMrvDatabase::class.java, DB_NAME)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .build()
         try {
             val migrated = db.monitoringDao().getRecord("legacy-1", UNOWNED_USER_ID)
@@ -125,7 +125,7 @@ class MonitoringSyncMigrationTest {
     fun migrationFromV2BackfillsUnownedUserIdWithoutDeletingLegacyRows() = runBlocking {
         createV2Database()
         val db = Room.databaseBuilder(context, BahariMrvDatabase::class.java, DB_NAME)
-            .addMigrations(MIGRATION_2_3)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
             .build()
         try {
             val record = db.monitoringDao().getRecord("v2-1", UNOWNED_USER_ID)
@@ -144,6 +144,60 @@ class MonitoringSyncMigrationTest {
             db.close()
             context.deleteDatabase(DB_NAME)
         }
+    }
+
+    @Test
+    fun migrationFromV3AddsTheMockClaimWithoutRetroactivelySuspectingAnyone() = runBlocking {
+        createV3Database()
+        val file = context.getDatabasePath(DB_NAME)
+        val db = Room.databaseBuilder(context, BahariMrvDatabase::class.java, DB_NAME)
+            .addMigrations(MIGRATION_3_4)
+            .build()
+        try {
+            // Reading through the DAO is the proof the column exists: a migration that forgot it
+            // fails here rather than on a phone, mid-sync, with no log anyone reads.
+            val legacy = db.monitoringDao().getRecord("v3-1", "monitor-1")
+            assertTrue(!requireNotNull(legacy).locationMocked)
+            assertEquals("Avicennia marina", legacy.species)
+
+            // A capture made after the upgrade still records the claim in the same table, and
+            // writing one cannot suspect the row that predates the field.
+            db.monitoringDao().insert(rec("v4-mock", "monitor-1", SyncState.ON_DEVICE).copy(locationMocked = true))
+            assertTrue(requireNotNull(db.monitoringDao().getRecord("v4-mock", "monitor-1")).locationMocked)
+            assertTrue(!requireNotNull(db.monitoringDao().getRecord("v3-1", "monitor-1")).locationMocked)
+        } finally {
+            db.close()
+        }
+
+        // The column also has to keep its shape, not merely exist: nullable would let a legacy row
+        // read as "unknown", which is the ambiguity this whole field avoids. Read off the file
+        // because Room's SupportSQLiteDatabase exposes no rawQuery.
+        var notNull = -1
+        var defaultValue: String? = null
+        val sqlite = android.database.sqlite.SQLiteDatabase.openDatabase(
+            file.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY,
+        )
+        try {
+            val info = sqlite.rawQuery("PRAGMA table_info(monitoring_records)", null)
+            try {
+                val nameIdx = info.getColumnIndexOrThrow("name")
+                val notNullIdx = info.getColumnIndexOrThrow("notnull")
+                val defaultIdx = info.getColumnIndexOrThrow("dflt_value")
+                while (info.moveToNext()) {
+                    if (info.getString(nameIdx) == "locationMocked") {
+                        notNull = info.getInt(notNullIdx)
+                        defaultValue = if (info.isNull(defaultIdx)) null else info.getString(defaultIdx)
+                    }
+                }
+            } finally {
+                info.close()
+            }
+        } finally {
+            sqlite.close()
+            context.deleteDatabase(DB_NAME)
+        }
+        assertEquals("the column must be NOT NULL, matching the entity", 1, notNull)
+        assertEquals("a legacy row defaults to unclaimed", "0", defaultValue)
     }
 
     @Test
@@ -322,6 +376,66 @@ class MonitoringSyncMigrationTest {
         uploadRetryable = retryable,
     )
 
+    /** Builds the owner-scoped database the way Room 2.6.1 would have written version 3. */
+    private fun createV3Database() {
+        val file = context.getDatabasePath(DB_NAME)
+        file.parentFile?.mkdirs()
+        context.deleteDatabase(DB_NAME)
+        val sqlite = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(file, null)
+        try {
+            sqlite.execSQL(
+                "CREATE TABLE IF NOT EXISTS `monitoring_records` (" +
+                    "`clientId` TEXT NOT NULL, `userId` TEXT NOT NULL, `serverId` TEXT, `projectId` TEXT NOT NULL, " +
+                    "`plotId` TEXT NOT NULL, `activityId` TEXT NOT NULL, `latitude` REAL NOT NULL, " +
+                    "`longitude` REAL NOT NULL, `gpsAccuracyMeters` REAL NOT NULL, `plantedCount` INTEGER NOT NULL, " +
+                    "`aliveCount` INTEGER NOT NULL, `averageHeightMeters` REAL NOT NULL, `species` TEXT NOT NULL, " +
+                    "`deviceCapturedAtEpochMs` INTEGER NOT NULL, `serverReceiptAtEpochMs` INTEGER, " +
+                    "`methodologyVersion` TEXT NOT NULL, `schemaVersion` INTEGER NOT NULL, `syncState` TEXT NOT NULL, " +
+                    "`contentCommitment` TEXT NOT NULL, `attestationStatus` TEXT NOT NULL, `syncAttempts` INTEGER NOT NULL, " +
+                    "`lastError` TEXT, `createdAtEpochMs` INTEGER NOT NULL, `updatedAtEpochMs` INTEGER NOT NULL, " +
+                    "`observations` TEXT NOT NULL DEFAULT '', `coordinateSource` TEXT NOT NULL DEFAULT 'unrecorded', " +
+                    "`identityDid` TEXT, `attestationSignature` TEXT, `retryableFailure` INTEGER NOT NULL DEFAULT 1, " +
+                    "PRIMARY KEY(`clientId`))"
+            )
+            sqlite.execSQL(
+                "CREATE TABLE IF NOT EXISTS `evidence_objects` (" +
+                    "`clientId` TEXT NOT NULL, `userId` TEXT NOT NULL, `serverId` TEXT, `recordClientId` TEXT NOT NULL, " +
+                    "`kind` TEXT NOT NULL, `localUri` TEXT NOT NULL, `originalFileName` TEXT NOT NULL, " +
+                    "`mimeType` TEXT NOT NULL, `sizeBytes` INTEGER NOT NULL, `sha256` TEXT NOT NULL, " +
+                    "`capturedAtEpochMs` INTEGER NOT NULL, `latitude` REAL, `longitude` REAL, `transcription` TEXT, " +
+                    "`uploadState` TEXT NOT NULL, `lastError` TEXT, `uploadRetryable` INTEGER NOT NULL DEFAULT 1, " +
+                    "PRIMARY KEY(`clientId`), " +
+                    "FOREIGN KEY(`recordClientId`) REFERENCES `monitoring_records`(`clientId`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE)"
+            )
+            sqlite.execSQL(
+                "CREATE TABLE IF NOT EXISTS `reference_cache` (`cacheKey` TEXT NOT NULL, `payloadJson` TEXT NOT NULL, " +
+                    "`updatedAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`cacheKey`))"
+            )
+            sqlite.execSQL("CREATE INDEX IF NOT EXISTS `index_monitoring_records_syncState` ON `monitoring_records` (`syncState`)")
+            sqlite.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_monitoring_records_serverId` ON `monitoring_records` (`serverId`)")
+            sqlite.execSQL("CREATE INDEX IF NOT EXISTS `index_monitoring_records_activityId` ON `monitoring_records` (`activityId`)")
+            sqlite.execSQL("CREATE INDEX IF NOT EXISTS `index_monitoring_records_userId` ON `monitoring_records` (`userId`)")
+            sqlite.execSQL("CREATE INDEX IF NOT EXISTS `index_evidence_objects_recordClientId` ON `evidence_objects` (`recordClientId`)")
+            sqlite.execSQL("CREATE INDEX IF NOT EXISTS `index_evidence_objects_sha256` ON `evidence_objects` (`sha256`)")
+            sqlite.execSQL("CREATE INDEX IF NOT EXISTS `index_evidence_objects_userId` ON `evidence_objects` (`userId`)")
+            sqlite.execSQL("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)")
+            sqlite.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '$V3_IDENTITY_HASH')")
+            sqlite.execSQL(
+                "INSERT INTO monitoring_records (clientId, userId, projectId, plotId, activityId, latitude, longitude, " +
+                    "gpsAccuracyMeters, plantedCount, aliveCount, averageHeightMeters, species, deviceCapturedAtEpochMs, " +
+                    "methodologyVersion, schemaVersion, syncState, contentCommitment, attestationStatus, syncAttempts, " +
+                    "coordinateSource, createdAtEpochMs, updatedAtEpochMs) VALUES " +
+                    "('v3-1', 'monitor-1', 'p1', 'plot-1', 'act-1', -6.79, 39.2, 4.0, 50, 48, 1.1, 'Avicennia marina', " +
+                    "1730000000000, '1.0', 1, 'SUBMITTED', 'abc123', 'IDENTITY_SIGNATURE_PENDING', 1, " +
+                    "'gps', 1730000000000, 1730000000000)"
+            )
+            sqlite.version = 3
+        } finally {
+            sqlite.close()
+        }
+    }
+
     /** Builds the pre-owner database the way Room 2.6.1 would have written version 2. */
     private fun createV2Database() {
         val file = context.getDatabasePath(DB_NAME)
@@ -387,5 +501,6 @@ class MonitoringSyncMigrationTest {
     companion object {
         private const val DB_NAME = "monitoring-migration-test.db"
         private const val V2_IDENTITY_HASH = "5a1d70fffe9f1bf071e024cfd7532af0"
+        private const val V3_IDENTITY_HASH = "14eb5b269d74e9514b0d521570aa45ed"
     }
 }

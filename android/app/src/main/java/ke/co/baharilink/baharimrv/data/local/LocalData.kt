@@ -90,6 +90,10 @@ data class MonitoringRecordEntity(
     // Legacy SYNC_FAILED rows are retryable by default so pre-upgrade failures are not stranded.
     @ColumnInfo(defaultValue = "1")
     val retryableFailure: Boolean = true,
+    // The device's own claim about the fix it reported, not something this app can measure.
+    // Kept apart from coordinateSource: a spoofed GPS fix is still a fix the device called GPS.
+    @ColumnInfo(defaultValue = "0")
+    val locationMocked: Boolean = false,
 )
 
 @Entity(
@@ -331,9 +335,21 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // The phone is the only witness to whether the fix was injected, and it said nothing on
+        // these captures, so legacy rows migrate to unclaimed rather than suspect. The claim is
+        // not part of contentCommitment (domain/SyncMapping.kt), mirroring the server: a field
+        // added to that hash would make every stored record come back a conflict.
+        db.execSQL(
+            "ALTER TABLE monitoring_records ADD COLUMN `locationMocked` INTEGER NOT NULL DEFAULT 0"
+        )
+    }
+}
+
 @Database(
     entities = [MonitoringRecordEntity::class, EvidenceEntity::class, ReferenceCacheEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(RoomConverters::class)
