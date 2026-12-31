@@ -16,6 +16,7 @@ import (
 	"github.com/baharilink/baharimrv/internal/config"
 	"github.com/baharilink/baharimrv/internal/database"
 	"github.com/baharilink/baharimrv/internal/evidence"
+	"github.com/baharilink/baharimrv/internal/exports"
 	"github.com/baharilink/baharimrv/internal/identity"
 	"github.com/baharilink/baharimrv/internal/jahazi"
 	"github.com/baharilink/baharimrv/internal/market"
@@ -40,6 +41,7 @@ type App struct {
 	Evidence  *evidence.Store
 	Satellite *satellite.Service
 	Market    *market.Service
+	Exports   *exports.Service
 }
 
 // Build wires every adapter, service and route from cfg. Chain, satellite,
@@ -129,6 +131,10 @@ func Build(cfg config.Config) (*App, error) {
 	notifier := notifications.NewService(db)
 	jahaziService.SetNotifier(notifier)
 	verifications.SetNotifier(notifier)
+	exportSvc, err := exports.NewService(db, cfg.ExportsRoot)
+	if err != nil {
+		return nil, err
+	}
 	projects.SetRestorationMatcher(jahazi.NewMatcherAdapter(jahaziService))
 
 	if cfg.SeedDemoData {
@@ -153,12 +159,12 @@ func Build(cfg config.Config) (*App, error) {
 			Anchors:      anchors,
 			Satellite:    imagery,
 			Verification: verification.NewHandler(verifications), VerificationService: verifications,
-			Market: marketplace, Proof: proofs, Evidence: store,
+			Market: marketplace, Proof: proofs, Evidence: store, Exports: exportSvc,
 			Jahazi:        jahaziService,
 			JahaziChain:   jahaziChain,
 			Notifications: notifier,
 		}),
-		DB: db, Evidence: store, Satellite: imagery, Market: marketplace,
+		DB: db, Evidence: store, Satellite: imagery, Market: marketplace, Exports: exportSvc,
 	}, nil
 }
 

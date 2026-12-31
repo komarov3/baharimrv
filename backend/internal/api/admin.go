@@ -7,7 +7,6 @@ import (
 	"github.com/baharilink/baharimrv/internal/httpx"
 	"github.com/baharilink/baharimrv/internal/market"
 	"github.com/baharilink/baharimrv/internal/models"
-	"github.com/google/uuid"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -245,27 +244,6 @@ func (r *router) adminPatchAlert(c *gin.Context) {
 		fail(c, err); return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": body.Status})
-}
-
-func (r *router) adminCreateExport(c *gin.Context) {
-	var body struct {
-		Password string `json:"password"`
-		Kind     string `json:"kind"`
-	}
-	if !httpx.BindJSON(c, &body) { return }
-	if !r.auth.CheckPassword(c.GetString("user_id"), body.Password) {
-		httpx.Error(c, http.StatusForbidden, "step_up_failed", "Recent password confirmation is required.")
-		return
-	}
-	job := models.ExportJob{ID: uuid.NewString(), Requester: c.GetString("user_id"), Kind: body.Kind, Status: "requested", CreatedAt: time.Now().UTC()}
-	if err := r.db.Create(&job).Error; err != nil { fail(c, err); return }
-	c.JSON(http.StatusCreated, job)
-}
-
-func (r *router) adminListExports(c *gin.Context) {
-	var items []models.ExportJob
-	if err := r.db.Order("created_at desc").Find(&items).Error; err != nil { fail(c, err); return }
-	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
 func (r *router) adminDisputes(c *gin.Context) {

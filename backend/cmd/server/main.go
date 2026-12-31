@@ -50,6 +50,9 @@ func run() error {
 	background, stopBackground := context.WithCancel(context.Background())
 	defer stopBackground()
 	go built.Satellite.RunRefreshLoop(background)
+	// Export artefacts are rendered off the request path; a queued job stays queued
+	// across a restart and is picked up by the first pass after boot.
+	go built.Exports.RunLoop(background)
 	serveErrors := make(chan error, 1)
 	go func() {
 		slog.Info("baharimrv api listening", "address", server.Addr, "environment", cfg.Environment,

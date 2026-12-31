@@ -69,7 +69,9 @@ type Config struct {
 	StripeConnectReturnURL   string
 	StripeConnectCountry     string
 
-	EvidenceRoot    string
+	EvidenceRoot string
+	// ExportsRoot holds rendered admin CSV artefacts until their download window closes.
+	ExportsRoot     string
 	IOTAExplorerURL string
 	// Gas station: monitors sponsor wallet and auto-faucets when low
 	IOTASponsorAddress  string
@@ -218,6 +220,7 @@ func Load() (Config, error) {
 		StripeConnectCountry:     value("STRIPE_CONNECT_COUNTRY", "US"),
 
 		EvidenceRoot:        value("EVIDENCE_ROOT", "data/evidence"),
+		ExportsRoot:         value("EXPORTS_ROOT", "data/exports"),
 		IOTAExplorerURL:     os.Getenv("IOTA_EXPLORER_URL"),
 		IOTASponsorAddress:  os.Getenv("IOTA_SPONSOR_ADDRESS"),
 		IOTAGasThreshold:    uint64Value("IOTA_GAS_THRESHOLD", 100000000),

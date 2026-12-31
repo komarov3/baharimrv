@@ -3,6 +3,7 @@
 package api
 
 import (
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/baharilink/baharimrv/internal/config"
 	"github.com/baharilink/baharimrv/internal/environment"
 	"github.com/baharilink/baharimrv/internal/evidence"
+	"github.com/baharilink/baharimrv/internal/exports"
 	"github.com/baharilink/baharimrv/internal/httpx"
 	"github.com/baharilink/baharimrv/internal/identity"
 	"github.com/baharilink/baharimrv/internal/jahazi"
@@ -50,6 +52,7 @@ type Dependencies struct {
 	Market              *market.Service
 	Proof               *proof.Service
 	Evidence            *evidence.Store
+	Exports             *exports.Service
 	Jahazi              *jahazi.Service
 	JahaziChain         *jahazi.ChainOps
 	Environment         *environment.Service
@@ -68,6 +71,7 @@ type router struct {
 	market        *market.Service
 	proof         *proof.Service
 	evidence      *evidence.Store
+	exports       *exports.Service
 	stepUp        *auth.StepUp
 	verification  *verification.Service
 	jahazi        *jahazi.Service
@@ -90,10 +94,18 @@ func New(deps Dependencies) http.Handler {
 	if notifSvc == nil {
 		notifSvc = notifications.NewService(deps.DB)
 	}
+	exportSvc := deps.Exports
+	if exportSvc == nil {
+		built, err := exports.NewService(deps.DB, "")
+		if err != nil {
+			slog.Error("exports service unavailable; admin exports will fail", "error", err)
+		}
+		exportSvc = built
+	}
 	r := &router{
 		config: deps.Config, db: deps.DB, auth: deps.Auth, identities: deps.Identities, anchors: deps.Anchors,
 		satellite: deps.Satellite, links: deps.Federation, projects: deps.Projects, market: deps.Market, proof: deps.Proof,
-		evidence: deps.Evidence, stepUp: deps.StepUp, verification: deps.VerificationService,
+		evidence: deps.Evidence, exports: exportSvc, stepUp: deps.StepUp, verification: deps.VerificationService,
 		jahazi:      deps.Jahazi,
 		jahaziChain: deps.JahaziChain,
 		environment: envSvc, notifications: notifSvc,
@@ -282,7 +294,9 @@ func New(deps Dependencies) http.Handler {
 		session.GET("/admin/alerts", r.requireAdmin, r.adminAlerts)
 		session.PATCH("/admin/alerts/:id", r.requireAdmin, r.adminPatchAlert)
 		session.GET("/admin/exports", r.requireAdmin, r.adminListExports)
-		session.POST("/admin/exports", r.requireAdmin, r.adminCreateExport)
+		session.POST("/admin/exports", r.requireAdmin, bodyLimit, r.adminCreateExport)
+		session.GET("/admin/export-kinds", r.requireAdmin, r.adminExportKinds)
+		session.GET("/admin/exports/:id/download", r.requireAdmin, r.adminDownloadExport)
 		session.GET("/admin/evidence", r.requireAdmin, r.adminEvidence)
 		session.GET("/admin/data-quality", r.requireAdmin, r.adminDataQuality)
 		session.GET("/admin/integrations", r.requireAdmin, r.adminIntegrations)

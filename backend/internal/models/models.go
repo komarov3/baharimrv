@@ -874,6 +874,8 @@ type ExportJob struct {
 	Filters     datatypes.JSON `gorm:"type:jsonb" json:"filters,omitempty"`
 	Status      string         `gorm:"not null;index" json:"status"`
 	FileRef     string         `json:"fileRef,omitempty"`
+	RowCount    int            `gorm:"not null;default:0" json:"rowCount"`
+	LastError   string         `gorm:"column:last_error;type:text;not null" json:"lastError,omitempty"`
 	ExpiresAt   *time.Time     `json:"expiresAt,omitempty"`
 	CreatedAt   time.Time      `json:"createdAt"`
 	CompletedAt *time.Time     `json:"completedAt,omitempty"`
