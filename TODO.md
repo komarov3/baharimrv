@@ -1,390 +1,210 @@
 # BahariMRV TODO & Enhancement Tracker
 
-**Last Updated:** December 2024 (Production Release)  
-**Source:** Comprehensive Gap & Bug Assessment + Production Release Requirements
+**Last verified:** 2026-12-31 against commit `7afef3a feat(notifications): persist the in-app feed and expose it over the API`, then re-read the same day against `159fa51`.
+
+**Landed after the review below** (each was committed with the checks it could actually run):
+`07a5501` export jobs render into downloadable CSV artefacts · `5208e33` disputes and
+corrections close from the console · `4fc8092` stopped tracking the duplicated
+`web/node_modules 5.56.17 AM/` · `e4ca73f` the web verification panel reads the API
+instead of the mockup · `e9d44b9` both consoles get Dockerfiles + fly.toml ·
+`ae92795` revocation is real in both directions and the console shows ledger state ·
+`b4adf5a` the alert feed surfaces on Android Home with an unread badge ·
+`c813204` the admin console can actually perform those admin actions ·
+`7d59f5d` CI workflows + reproducible `chain/` · `159fa51` a committed KMS key was untracked.
+
+**Supersedes:** the December 2024 revision, which was materially wrong (it described "2 test files" for Android and "4 test files" for the backend; the tree has 35 Android unit-test files and 39 Go test files, and it claimed a Google Maps API key was wired into `build.gradle.kts` when no Maps dependency, manifest placeholder, or `GOOGLE_MAPS_API_KEY` reference exists anywhere under `android/`).
+
+Every line below carries the path (and where useful the line) that was actually read on 2026-12-31. Status markers:
+**[done]** verified working · **[partial]** works in some modes or is unwired · **[not started]** nothing implements it · **[in flight]** someone is editing it right now.
 
 ---
 
-## 🚀 Production Release Completed (December 2024)
+## ⚠️ What could not be machine-verified on 2026-12-31
 
-### Configuration & Documentation ✅
-- [x] Backend `.env.example` created with comprehensive production configuration
-- [x] Android `local.properties.example` updated with all required variables
-- [x] Google Maps API key injection configured in `build.gradle.kts`
-- [x] ProGuard rules completed for release builds
-- [x] `DEPLOYMENT.md` - Production deployment guide created
-- [x] `DEVELOPMENT.md` - Local development setup guide created
-- [x] `SSO_INTEGRATION.md` - Jahazi SSO integration guide created
+Checked here: `go build ./...`, `go vet ./...`, `go test -count=1 ./...` (all exit 0 on a clean `git archive HEAD` export), `gofmt -l`, `iota move build` and `iota move test` with IOTA CLI 1.38.2, the Move.toml path checks, and YAML parsing of all four workflows.
 
-### Jahazi SSO Integration ✅
-- [x] Backend federation configuration via `FEDERATION_CLIENTS` environment variable
-- [x] Android BuildConfig properly injects SSO configuration
-- [x] Deep link handling configured for OAuth callbacks
-- [x] PKCE flow implemented (no client secrets)
-- [x] Account linking support (native + SSO)
-- [x] Bidirectional federation (BahariMRV ↔ Jahazi)
-- [x] Automatic IOTA identity provisioning for federated users
+Not checkable on this machine, so treat as **runner-unverified**:
+- No GitHub Actions workflow has ever executed — there is no runner here and nothing has been pushed. The first push is the real test, so expect it to surface failures rather than green.
+- No container runtime (`docker`/`podman` absent) and no `flyctl`, so the two console images in `e9d44b9` have never been built or deployed, `nginx.conf` was never parsed by nginx, and the Postgres service job in `go.yml` has never started a database.
+- No Postgres server of its own either, so the 21 Postgres migrations remain unproven end-to-end (item 14).
+- No Android emulator and no attached device, so nothing in `android/` has ever been seen on a screen (item 15), and no release build or signing has been exercised.
+- No `iota client` profile with gas, so nothing was published or anchored during this work.
 
-### Demo Data & Onboarding ✅
-- [x] Comprehensive seed data script exists with realistic placeholder data
-- [x] 7 demo accounts across all roles (Manager, Monitors, Verifier, Buyer, Finance, Admin)
-- [x] Demo project with 2 sites, 2 plots, GPS coordinates
-- [x] Monitoring records with evidence
-- [x] Marketplace listing with sandbox credits
-- [x] Financial imports (tourism revenue)
-- [x] Demo data forbidden in production (`SEED_DEMO_DATA=false` enforced)
-
-### Production Readiness ✅
-- [x] Environment-based configuration with strict production validation
-- [x] PostgreSQL with SSL enforced in production
-- [x] HTTPS required for all production endpoints
-- [x] CHAIN_MODE=iota enforced in production (no sandbox)
-- [x] Security: KMS_KEK required, OIDC signing keys required
-- [x] No wildcard CORS origins allowed
-- [x] Comprehensive health checks and monitoring guidance
-
-### Known Limitations & Next Steps
-- [ ] Google Maps API key must be obtained by each developer/organization
-- [ ] Jahazi OAuth2 client registration required (manual coordination)
-- [ ] IOTA mainnet deployment pending (currently testnet-ready)
-- [ ] External integrations (satellite, registry, payment) in sandbox/unavailable mode
-- [ ] Release build minification testing needed (ProGuard rules ready)
+**Corrected on 2026-12-31, because two of the bullets above were false.** This section claimed
+`node`/`npm`/`npx` were absent and that no working JDK existed (`/usr/bin/java` is a stub). Both
+were wrong for the same reason: the toolchain lives outside the PATH, not outside the machine.
+`export PATH=/tmp/bmrv-toolchain/node22/bin:$PATH` gives Node 22.14.0 with npm and npx;
+`source /tmp/bmrv-toolchain/env.sh` gives Go 1.27.5, OpenJDK 17 and Gradle 8.9. Since then both
+React consoles have been typechecked, unit-tested and built for real, and
+`:app:assembleDebug :app:testDebugUnitTest` runs (39 test classes, 267 tests). The repo is an npm
+workspaces monorepo, so dependencies hoist into the **root** `node_modules`;
+`admin-dashboard/node_modules` does not exist and does not need to. One Gradle trap worth
+recording: a plain re-run reports `BUILD SUCCESSFUL` with everything `UP-TO-DATE` without
+executing a single test, so confirm with `--rerun` and the XML result timestamps.
 
 ---
 
-## 🔴 Must Do (Before Production)
+## 🔴 Must Do (blocks a trustworthy release)
 
-### 1. Configure Google Maps API Key ✅ COMPLETED
-**Priority:** High  
-**Component:** Android  
-**File:** `android/app/src/main/AndroidManifest.xml`
+> Item 17 (a KMS key-encryption key committed since the initial commit) is also critical. It is
+> numbered where it was found so the cross-references in this file keep pointing at the right item.
 
-**Current State:**
-```xml
-<meta-data android:name="com.google.android.geo.API_KEY" android:value="${googleMapsApiKey}" />
+### 1. Run the new CI once and fix what it reports
+**Priority:** Critical · **Component:** Release engineering · **Status:** [in flight]
+`.github/workflows/{go,android,web,chain}.yml` were written today (`7d59f5d`); nothing has run them. Expect the first run to surface real failures rather than green. Two known mismatches to watch: `chain.yml` pins IOTA CLI 1.19.1 while `chain/Move.lock` was written by 1.38.2 (the build job dodges it by compiling in a copy that has no lock), and `go.yml` installs Go from `backend/go.mod` (1.25) while the gofmt list in item 2 came from 1.27.5.
+`deploy/` and `start.sh` contain no CI hooks (`start.sh` only runs `npm install` inside `executor/`, lines 93 and 103), so this is the repo's first automated gate.
+
+### 2. `gofmt` backlog — 9 committed files are unformatted
+**Priority:** High · **Component:** Go backend · **Status:** [not started]
+`gofmt -l` at HEAD (Go 1.27.5 formatter, repo declares `go 1.25` in `backend/go.mod`):
 ```
-
-**Actions Completed:**
-- [x] Add `GOOGLE_MAPS_API_KEY` to `local.properties.example` with documentation
-- [x] Update `build.gradle.kts` to inject key:
-  ```kotlin
-  manifestPlaceholders["googleMapsApiKey"] = config("GOOGLE_MAPS_API_KEY")
-  ```
-- [x] Update manifest to use placeholder:
-  ```xml
-  <meta-data android:name="com.google.android.geo.API_KEY" 
-             android:value="${googleMapsApiKey}" />
-  ```
-
-**Remaining Action:**
-- [ ] Obtain Google Maps API key from Google Cloud Console (developer-specific)
-
-**Impact:** Map features will fail without valid key
-
----
-
-### 2. Complete ProGuard Rules (If Minification Enabled) ✅ COMPLETED
-**Priority:** Medium-High  
-**Component:** Android  
-**File:** `android/app/proguard-rules.pro`
-
-**Current State:** Comprehensive ProGuard rules configured
-
-**Actions Completed:**
-- [x] Added comprehensive ProGuard rules for Retrofit, Room, Hilt, Gson, OkHttp
-- [x] Added rules for BahariMRV DTOs and models
-- [x] Added rules for Kotlin coroutines, Google Play Services, Maps
-- [x] Documented each section for maintainability
-
-**Remaining Actions:**
-- [ ] Verify if `isMinifyEnabled = true` in release build (currently false)
-- [ ] Test release build thoroughly after enabling minification
-- [ ] Verify API calls work in release mode
-- [ ] Check database queries function correctly
-
-**Impact:** Potential runtime crashes in release builds if minification breaks reflection
-
----
-
-## 🟡 Should Do (Post-Launch Priority)
-
-### 3. Increase Test Coverage
-**Priority:** Medium  
-**Component:** Android  
-**Current Coverage:** 2 test files (SyncMappingTest, FormattingTest)
-
-**Action Required:**
-
-#### ViewModels Tests
-- [ ] `HomeViewModelTest` - test project loading, dashboard state
-- [ ] `MonitorViewModelTest` - test GPS capture, evidence attachment, validation
-- [ ] `AuthViewModelTest` - test login, registration, SSO flow
-- [ ] `CreditsViewModelTest` - test marketplace, purchase flow
-- [ ] `WalletViewModelTest` - test wallet loading, document download
-- [ ] `ProfileViewModelTest` - test identity provisioning, link management
-
-#### Repository Tests
-- [ ] `MonitoringRepositoryTest` - test sync logic, conflict resolution, retry policies
-- [ ] `AuthRepositoryTest` - test token refresh, session management
-- [ ] `ProjectRepositoryTest` - test project creation, plot management
-
-#### Database Tests
-- [ ] `MonitoringDaoTest` - test CRUD operations, queries
-- [ ] `EvidenceDaoTest` - test evidence linking, upload state transitions
-
-#### Integration Tests
-- [ ] End-to-end field capture flow
-- [ ] Offline-first sync scenario (capture offline → sync when online)
-- [ ] Conflict resolution scenario (device A and B capture same plot)
-
-**Target:** 60%+ code coverage on critical paths
-
----
-
-### 4. Add Crash Reporting
-**Priority:** Medium  
-**Component:** Android
-
-**Action Required:**
-- [ ] Choose crash reporting solution:
-  - Option A: Firebase Crashlytics (recommended - free, Google integration)
-  - Option B: Sentry (open source friendly)
-- [ ] Add dependency to `build.gradle.kts`:
-  ```kotlin
-  implementation("com.google.firebase:firebase-crashlytics:18.6.0")
-  implementation("com.google.firebase:firebase-analytics:21.5.0")
-  ```
-- [ ] Add Firebase config file `google-services.json`
-- [ ] Initialize in `BahariMrvApplication.onCreate()`
-- [ ] Configure ProGuard mapping upload for symbolicated stack traces
-- [ ] Test crash reporting in staging environment
-- [ ] Set up alerting for critical crashes
-
-**Benefits:**
-- Production crash visibility
-- User impact metrics
-- Stack traces for debugging
-- Trend analysis
-
----
-
-### 5. Review WorkManager Retry Strategy
-**Priority:** Medium  
-**Component:** Android  
-**File:** `android/app/src/main/java/ke/co/baharilink/baharimrv/sync/SyncWorker.kt`
-
-**Current Implementation:**
-```kotlin
-SyncRunResult.RETRY -> if (runAttemptCount < 20) Result.retry() else Result.failure()
+internal/api/admin.go              internal/geo/geo.go
+internal/api/jahazi.go             internal/geo/geo_test.go
+internal/app/auth_refresh_test.go  internal/jahazi/service.go
+internal/auth/federation_refresh_  internal/chain/gas_station.go
+                                 test.go
+internal/mrv/project_boundary_test.go
 ```
+Mostly missing final newlines and struct-literal alignment. The `go.yml` workflow therefore gates formatting **per changed file** on pull requests and runs the full sweep weekly (that weekly job is expected to stay red until this list is empty). Fix: `(cd backend && gofmt -w .)`.
 
-**Action Required:**
-- [ ] Review retry behavior under production load
-- [ ] Consider adding jitter to prevent thundering herd:
-  ```kotlin
-  .setBackoffCriteria(
-      BackoffPolicy.EXPONENTIAL,
-      WorkRequest.MIN_BACKOFF_MILLIS + Random.nextLong(0, 10000),
-      TimeUnit.MILLISECONDS
-  )
-  ```
-- [ ] Consider max backoff time (e.g., cap at 15 minutes)
-- [ ] Add monitoring for failed sync attempts
-- [ ] Document retry policy in code comments
+### 3. `chain/` is now reproducible except for `bahari_identity`
+**Priority:** Critical · **Component:** Move contracts · **Status:** [partial]
+- ✅ `chain/Move.toml` no longer pins `/Users/Komarov/.move/...` (that directory does not even exist on this machine, so `iota move build` could not resolve it anywhere except the original laptop). `Iota` is now a git dependency at `rev = "v1.19.1"` → `fa39361cc6382e962c3ca059e773d76d19373b85`, confirmed by `git ls-remote --tags`, with the framework `Move.toml` reachable at that tag.
+- ⬜ **`iota move test` cannot run on any machine, including CI.** `chain/tests/conservation_chain_tests.move:10,239` uses `bahari_identity::identity`; that package is published on testnet at `0x931ed065…acf9` (recorded in `executor/.env.example:31` and in `bahari_identity/Move.lock`: chain-id `2304aa97`, `published-version = "1"`), but its git source `github.com/komarov3/bahari-identity` at HEAD `5da6f8f3e1979d864c71400ccc48d71285998b30` still declares `Iota = { local = "/Users/Komarov/.move/…" }` and `bahari_identity = "0x0"`, and the `identity.move` that was actually published is uncommitted there. Pinning that commit would fail dependency resolution off this laptop, so the dependency is left **commented out with the reason** rather than invented.
+- ✅ `chain/Move.lock` regenerated from the git-pinned manifest. The old file's three `source = { local = "/Users/…" }` entries are gone, and the `[env.testnet]` block (chain-id `2304aa97`, published id `0x43a3977b…0853`, `published-version = "1"`) was carried over by hand because that lock was the repo's only record of the published version.
+  Verified rather than assumed: `iota move build` ran twice on throwaway copies of `chain/` — with the lock deleted, and then with the committed lock in place — exit 0 both times, and the lock was **byte-identical afterwards**, so the committed file is accepted by the compiler instead of being silently rewritten.
+  Still open: CI pins CLI 1.19.1 and cannot write this lock, so `compiler-version = "1.38.2"` is a local artefact until a runner regenerates it.
+- ✅ `chain/scripts/setup-deps.sh` deleted: it existed to populate the local path the git pin replaced, and its closing instruction (`iota move test --skip-fetch-latest-git-deps`) cannot work while the identity pin is missing.
+- ✅ `chain/scripts/deploy-testnet.sh` no longer overwrites `Move.toml`. It used to replace the whole manifest with a two-line version that dropped the `bahari_identity` address, meaning a publish done through the script did not match a publish from the checked-in manifest. It now validates instead.
+- ✅ `deploy/deploy-chain.sh`: `patch_move_toml`/`restore_move_toml` and their `trap` deleted, along with the framework variables they existed for. Its `run_tests` still gates `deploy` and still fails on the missing identity pin; the reason is now written where it happens.
+  Not run: the script needs the `iota` CLI with a funded testnet profile, so no publish or AdminCap transfer was performed during this work.
 
-**Current Assessment:** Working well, but could be optimized for scale
+### 4. Admin CSV exports work; the last mile is a real worker tick on a real database
+**Priority:** Medium · **Component:** Go backend / admin console · **Status:** [partial]
+Done in `07a5501` and `c813204`: a job moves `requested → ready | failed | expired`, `GET /admin/exports/kinds` publishes the kinds the worker supports, `GET /admin/exports/:id/download` streams the artefact while its window is open, migrations `000020` (sqlite) / `000021` (postgres) carry the artefact columns, and the console renders the queue, polls only while something is queued, and downloads through a Blob.
+Still unproven: an end-to-end render against Postgres on a hosted database. What ran here is the Go suite on sqlite (internal/api, internal/app) and the console's own unit tests, so row counts, `rowCount` for large registers, and the expiry sweep have never been seen at production scale.
+The create route accepts only `projectId`, `from` and `to`; it drops anything else, which is why the form offers exactly those three rather than a richer filter set that would silently vanish.
 
----
+### 5. KYC is unconditional approval
+**Priority:** High · **Component:** Marketplace · **Status:** [not started]
+`backend/internal/market/adapters.go:84-86` — `unconfiguredKYCVerifier.CheckAccount()` returns `true, "No external KYC verifier configured.", nil`, and its `Mode()` is `"unconfigured"` (line 82). It is the **only** implementation of the `KYCVerifier` interface in the repository, and `SetKYCVerifier` (`internal/market/service.go:89`) has no production caller (only `internal/market/retire_test.go` calls the sibling setter). Every live purchase path at `internal/market/service.go:264` therefore passes the KYC gate automatically. The comment is honest and `/admin/integrations` reports the mode, but compliance-wise this is a stub.
 
-## 🟢 Nice to Have (Future Enhancements)
+### 6. No external registry provider
+**Priority:** High · **Component:** Marketplace · **Status:** [not started]
+`backend/internal/market/adapters.go:50-64`: `sandboxRegistryAdapter.VerifyIssuance` returns `Verified: false, Provider: "sandbox"` in sandbox mode, and in live mode returns `ErrUnavailable: no live registry provider is configured for <registry>` (retirement confirmation behaves the same at lines 58-64). No Verra/Gold Standard/Voluntary Carbon Registry adapter exists anywhere in `backend/`. This is a correct "never fabricate success" implementation of an integration that is not built — SPEC.md §2.2 lists live registry integration as out of scope for release 1, so it stays here until a provider is chosen.
 
-### 6. Add Analytics
-**Priority:** Low  
-**Component:** Android
+### 7. Outbound SMS/email are log lines
+**Priority:** Medium-high · **Component:** Notifications · **Status:** [partial]
+`backend/internal/notifications/service.go:208` reads `_ = sid // actual Twilio integration deferred to production setup` — the Twilio send was never implemented, and `sendEmail` (lines 213-221) only logs after checking `RESEND_API_KEY`. With credentials present the service still logs `"SMS sent"` / `"Email sent"` as if delivery happened, which is the one place in the backend that reports a success it did not achieve.
+What **is** finished: the in-app feed. Migration `000020_notifications.sql` (postgres) / `000019_notifications.sql` (sqlite), routes `GET /api/v1/notifications` and `POST /api/v1/notifications/read` (`backend/internal/api/router.go:151-152`), and `internal/notifications/service_test.go` — all landed in `7afef3a` and pass.
 
-**Action Required:**
-- [ ] Choose analytics platform:
-  - Google Analytics 4
-  - Mixpanel
-  - Amplitude
-- [ ] Track key events:
-  - User registration/login
-  - Field capture completion
-  - Evidence upload success/failure
-  - Credit purchase flow
-  - Verification completion
-- [ ] Track screen views
-- [ ] Set up conversion funnels:
-  - Registration → First Project → First Capture
-  - Credit Generation → Listing → Sale
-- [ ] Add user properties (role, project count, etc.)
+### 8. Satellite pass forecasting is a placeholder
+**Priority:** Medium-high · **Component:** Satellite · **Status:** [not started]
+`backend/internal/satellite/service.go:299-300`: after generating synthetic windows for sandbox mode, the live branch returns a single row — `// Live mode: placeholder for real provider integration` → `Pass{ID: "live-unavailable", PassType: "unavailable", …}`. So "when will a scene be captured" is answered by `LatestPass()` (line 303) from fabricated sandbox windows or an explicit unavailable row; there is no TLE/orbit propagation anywhere in `backend/`.
+The NDVI half of the feature **is** real: `internal/satellite/worker.go:65` implements `OpenDataStacProvider.LatestObservation` against the `s2-worker` service (`services/s2-worker/`, configured by `S2_WORKER_URL`/`S2_WORKER_TOKEN`, `backend/.env.example:110-124`), and `SandboxProvider` is always labelled as model output.
 
-**Benefits:**
-- Feature usage insights
-- User journey optimization
-- Drop-off point identification
-- A/B testing capability
+### 9. Both web apps have a deploy target; no image has ever been built
+**Priority:** Medium-high · **Component:** Deployment · **Status:** [partial]
+`e9d44b9` adds `web/Dockerfile`, `admin-dashboard/Dockerfile` (node builds the Vite bundle, `nginx:1.27-alpine` serves static files only), matching `fly.toml` and `.dockerignore` files, an `nginx.conf` with the SPA fallback a refresh needs, and a `deploy/fly-deploy.sh` path that builds them as a pre-flight. What remains is exactly the part this machine cannot do: `docker build`, `nginx -t` and `flyctl deploy` have never run, so the container config is unverified. Two things this does not change:
+- `start.sh` still does not build or serve either console (its only `npm` invocations are inside `executor/`); development runs `npm run dev` per workspace, which the commit states in the file rather than leaving implicit.
+- Both images run `npm install`, not `npm ci`, because the repo keeps one root lockfile for three workspaces and a directory-local build context cannot reach it — the same compromise `executor/Dockerfile` already makes, recorded in the image comments with the root-context alternative. Image builds are therefore not pinned to the lockfile.
 
----
-
-### 7. Internationalization (i18n) Preparation
-**Priority:** Low  
-**Component:** Android
-
-**Action Required:**
-- [ ] Audit hardcoded strings in Composables
-- [ ] Extract strings to `strings.xml`:
-  - Success/error messages
-  - Button labels
-  - Form labels
-  - Empty state messages
-- [ ] Use `stringResource(R.string.key)` in Compose
-- [ ] Add plurals support for count-based strings
-- [ ] Prepare for locale-specific date/number formatting
-- [ ] Consider RTL layout support
-
-**Target Locales (Future):**
-- English (en) - primary
-- Swahili (sw) - community language
-- French (fr) - regional language
+### 10. IOTA mainnet is blocked in code, on custody, and on records
+**Priority:** High · **Component:** Chain · **Status:** [not started]
+- `backend/internal/app/app.go:180-181` refuses to start a live adapter on anything but testnet: `errors.New("this release anchors on IOTA Rebased testnet only")`.
+- Mainnet is explicitly out of scope in `SPEC.md` §2.2 item 1, together with "live registry, satellite, payment, or **custody** integrations without provider credentials and an approved test environment" (item 6).
+- Admin-cap custody is undecided and unrecorded: `deploy/.admin-keys` is tracked but still holds `BAHARIMRV_ADMIN_CAP_ID=<fill-after-deploy>` and `<fill-after-deploy>` for all four registry object IDs, and the `BAHARIMRV_ADMIN_PUBKEY` there is the only recovery material kept (the header states the mnemonic is in a password manager). `deploy/gen-admin-keys.sh`, which that file says generated it, does not exist in the repository.
+- Consequence: `AdminCap`-gated operations listed in `chain/CHAIN_SPEC.md:228-255` (ledger creation, Jahazi contribution caps, certificate issuance/invalidation, restoration-claim anchoring) depend on a key whose custody and recovery procedure are not documented anywhere in the repo. A mainnet move needs that decision plus an upgradeable-package procedure before any of it is safe.
 
 ---
 
-### 8. Performance Enhancements
-**Priority:** Low  
-**Component:** Android
+## 🟡 Should Do
 
-**Action Required:**
-- [ ] Add Compose performance monitoring
-- [ ] Profile recomposition frequency in complex screens
-- [ ] Add `remember` for expensive calculations
-- [ ] Consider `derivedStateOf` for computed values
-- [ ] Profile database query performance
-- [ ] Add indexes to frequently queried fields (already good, but review)
-- [ ] Consider pagination for large lists (credits marketplace, wallet entries)
+### 11. Payments: code is live-capable, credentials and docs are not
+**Priority:** Medium-high · **Component:** Payments · **Status:** [partial]
+Not a stub: `backend/internal/payments/mpesa.go` implements Daraja OAuth, STK Push, STK query, RSA-encrypted B2C and B2C status (`accessToken`, `STKPush`, `STKQuery`, `B2CPayment`, `B2CStatus`, `EncryptSecurityCredential`), and `stripe.go` implements Checkout, PaymentIntent lookup, Connect accounts/links and HMAC webhook verification. They are wired for real: `internal/app/app.go:104` → `marketplace.SetPaymentGateway(payments.NewService(...))`, order flow in `internal/market/payments.go:157,362,750,838`, payouts in `internal/market/withdrawals.go:402`, and four webhook routes at `internal/api/router.go:134-137`.
+Still missing:
+- **No live-provider evidence.** `backend/internal/payments/payments_test.go` exercises both rails through `httptest` servers (5 tests, all passing locally) — that is protocol-shape coverage, not a settlement against Safaricom or Stripe. `backend/.env` contains no `MPESA_*`/`STRIPE_*` keys, and unconfigured rails return `ErrUnavailable` (`internal/market/payments.go:84`).
+- **`backend/.env.example` documents none of the ~25 payment variables** that `internal/config/config.go:147-220` reads (`MPESA_CONSUMER_KEY`, `MPESA_B2C_PUBLIC_CERT_PEM`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, …). The previous TODO.md claimed the example file was "comprehensive"; it is comprehensive for chain/SSO and silent for payments.
+- Sandbox/live selection is validated (`config.go:147-149` forces `MPESA_ENVIRONMENT` in production) but no test asserts the production guard.
 
----
+### 12. Web "Verification pipeline" panel renders static steps — FIXED
+**Priority:** — · **Component:** Web · **Status:** [done, in `e4ca73f`]
+`web/src/pages/SatelliteMonitoringPage.tsx:56-72`: inside the "Verification pipeline" panel, step 1 ("Field data complete") and step 2 ("Satellite corroboration") are always rendered with the `mw-st-ok` class and step 3 ("Third-party audit") / step 4 ("Registry issuance → mint") always with `mw-st-todo`. Only the plot count on step 1 came from the API. `e4ca73f` replaced the hardcoded steps with the API's verification state; the page was already data-driven elsewhere (`api.getDashboard`, lines 14-53).
 
-### 9. Accessibility Audit
-**Priority:** Low  
-**Component:** Android
+### 13. No linter for either web package
+**Priority:** Medium · **Component:** Web · **Status:** [not started]
+Neither `web/package.json` nor `admin-dashboard/package.json` defines a `lint` script, and neither has an ESLint config file. The web workflow therefore runs typecheck + vitest + build only. Do not claim lint coverage in PR descriptions.
+`admin-dashboard` now has three spec files (`c813204`: `src/lib/adminActions.test.ts`, `src/lib/useApiData.test.ts`, `src/components/RowAction.test.tsx` — 20 tests, all passing) alongside `web/src/lib/environment.test.ts` and `web/src/lib/api.refresh.test.ts`. They are unit tests at the `api.ts` boundary; no console page has been rendered in a browser.
 
-**Action Required:**
-- [ ] Test with TalkBack screen reader
-- [ ] Verify all interactive elements have contentDescription
-- [ ] Check touch target sizes (48dp minimum - already implemented)
-- [ ] Test with large font sizes
-- [ ] Add semantic labels for images/icons
-- [ ] Test form field navigation with external keyboard
-- [ ] Verify color contrast ratios meet WCAG AA standards
-- [ ] Add haptic feedback for important actions
+### 14. Postgres is only exercised when a human asks
+**Priority:** Medium · **Component:** Backend/DB · **Status:** [partial]
+The Go suite is sqlite-self-contained (`backend/internal/database/migrations/sqlite`, 20 files) so CI needs no service container. The single Postgres test, `internal/database/database_test.go:113`, calls `t.Skip("BAHARIMRV_TEST_POSTGRES_DSN is not configured")`. `go.yml` has a manual-dispatch `postgres-parity` job with a `postgres:16` service, but it has never run and the 21 Postgres migrations are unproven end-to-end. Production runs Postgres (Neon, `backend/.env.example:25-31`), so this gap matters.
 
----
+### 15. Android coverage stops at the JVM
+**Priority:** Medium · **Component:** Android · **Status:** [partial]
+35 unit-test files under `android/app/src/test/` (JUnit4 + Robolectric 4.14.1, Room, WorkManager) run in `testDebugUnitTest`. There is **no** `android/app/src/androidTest` source set at all — `ls android/app/src/androidTest` → No such file or directory — despite `testInstrumentationRunner` being configured (`app/build.gradle.kts:32`). No emulator step was added to CI because there would be nothing for it to execute. `DEVELOPMENT.md:474` still tells developers to run `./gradlew connectedAndroidTest`.
+Also open: `isMinifyEnabled = false` for release (`app/build.gradle.kts:71`), so the ProGuard rules are untested, and no release build/signing is exercised anywhere (no keystore in the repo; `*.keystore`/`*.jks` are gitignored).
 
-### 10. Animations & Polish
-**Priority:** Low  
-**Component:** Android
+### 16. Chain documentation contradicts the package
+**Priority:** Low-medium · **Component:** Docs · **Status:** [not started]
+`chain/CHAIN.md:13,84` and the header comment of `deploy/deploy-chain.sh:11-16` both describe an `identity.move` module that creates an `IdentityRegistry` inside `conservation_chain`. There is no `identity.move` in `chain/sources/` (8 modules: roles, notary, planting_record, project_ledger, restoration, certificates, carbon_credit, mrv_registry); identity now lives in the shared `bahari_identity` package, and `IdentityRegistry` is provisioned there (`executor/src/index.ts`, `backend/internal/identity/service.go`).
 
-**Action Required:**
-- [ ] Add Lottie for empty states
-- [ ] Add loading animations
-- [ ] Add success/celebration animations (e.g., after field capture)
-- [ ] Add pull-to-refresh animations
-- [ ] Add page transition animations
-- [ ] Add micro-interactions (button press effects, etc.)
-- [ ] Consider skeleton screens for loading states
+### 17. A live KMS key-encryption key was committed and is only now untracked
+**Priority:** Critical · **Component:** Secrets · **Status:** [partial]
+`backend/tmp-web3.env` line 1 held `KEK=` with a base64 32-byte value — the exact shape `backend/internal/config/config.go:119` requires for `KMS_KEK` — and had been tracked since the initial commit `cb40752` of a repository that has been pushed. `159fa51` untracks it (file left on disk, mode 0600 intact) and adds `*.env` / `!*.env.example`, because the old rules `.env`, `.env.*`, `!.env.example` only match a file literally named `.env`. Nothing references the file: `git grep tmp-web3` finds no hit in Go, shell, TypeScript or docs.
+**Still required, and not mine to do:** rotate the key, and decide whether `filter-repo` + a force-push is worth it. Rewriting history without rotating only looks clean. A full tracked-tree sweep for other secret shapes (PEM blocks, `prv1` bech32, mnemonics, long base64) found this one file and nothing else; `android/gradle.properties` has no signing config and `deploy/.admin-keys` holds only a public address, a public Ed25519 key and `<fill-after-deploy>` placeholders.
 
-**Library:** `implementation("com.airbnb.android:lottie-compose:6.3.0")`
+### 18. Five Android endpoints are declared and unreachable from any screen
+**Priority:** Medium · **Component:** Android · **Status:** [not started]
+`android/app/src/main/java/ke/co/baharilink/baharimrv/data/remote/Api.kt` declares these and no call site exists for them (`api.<name>(` matches nothing under `app/src`):
+`activityEvidence` :1408 · `payoutAccount` :1574 · `anchorStatus` :1631 · `submitVerification` :1640 · `updateListing` :1689.
+`anchorStatus` and `updateListing` also have `ProjectRepository` wrappers (`:139`, `:150`) that are themselves never called, so the dead end is one level deeper than the interface. The backend routes exist, so these are features the field app cannot use rather than endpoints that went away: evidence per activity, payout account, submitting a verification, and editing a marketplace listing. Related Tier-3 gaps in the same app, still open: batch pickers, lat/lng range validation before submit, the coordinate-quality submit gate with mock-location surfacing and per-record attestation, monitoring/evidence-manifest export, account deletion with data export and consent, a password-recovery affordance, an accessibility pass, and the 10-activity history ceiling (`MonitoringRepository.kt:702`, `MAX_HISTORY_ACTIVITIES = 10`) which silently caps how much server history a monitor pulls.
 
 ---
 
-## 📊 Backend Enhancements (Lower Priority)
+## 🟢 Nice to Have
 
-### 11. Increase Backend Test Coverage
-**Priority:** Low  
-**Component:** Go Backend  
-**Current:** 4 test files (flow_test, schema_test, money_test, database_test)
-
-**Action Required:**
-- [ ] Add handler tests for each API endpoint
-- [ ] Add middleware tests (auth, rate limiting, CORS)
-- [ ] Add integration tests with test database
-- [ ] Add end-to-end API tests
-- [ ] Set up test coverage reporting (go test -cover)
-
-**Target:** 70%+ coverage
+- **Crash reporting / analytics (Android)** — [not started] no Firebase or Sentry dependency in `android/app/build.gradle.kts`; `android/app/google-services.json` exists locally but is gitignored and no `google-services` plugin is applied, so a fresh clone still builds.
+- **OpenAPI spec for the backend** — [not started] `backend/internal/api/router.go` is the only route documentation; `SPEC.md` and `ADMIN_DASHBOARD.md` describe endpoints prose-first.
+- **Sync retry jitter (WorkManager)** — [partial] `android/app/src/main/java/ke/co/baharilink/baharimrv/sync/SyncWorker.kt` still uses the retry-count ceiling described in the previous revision; unchanged and worth a load review, not a blocker.
+- **i18n / accessibility / animation polish** — Swahili localisation has moved considerably since December 2024 (see `361e318`, `83bec79`, `fc7da8a` standardising `values-sw`), so the old "i18n preparation" item is obsolete as written and should be re-scoped from the Android strings files rather than this document.
 
 ---
 
-### 12. API Documentation
-**Priority:** Low  
-**Component:** Backend
+## ✅ Verified complete (evidence, 2026-12-31)
 
-**Action Required:**
-- [ ] Add OpenAPI/Swagger documentation
-- [ ] Document authentication flow
-- [ ] Document webhook payloads (if any)
-- [ ] Document rate limits per endpoint
-- [ ] Add example requests/responses
-- [ ] Consider API versioning strategy
-
----
-
-## 🎯 Admin Dashboard Assessment (Not Yet Done)
-
-**Component:** Web Admin (`/admin-dashboard`)  
-**Status:** Deferred for separate assessment
-
-**When Needed:**
-- [ ] TypeScript strict mode audit
-- [ ] API error handling review
-- [ ] Authentication token management
-- [ ] Form validation completeness
-- [ ] Accessibility compliance check
-- [ ] Browser compatibility testing
-- [ ] Performance optimization (bundle size, lazy loading)
-
----
-
-## ✅ Already Complete (For Reference)
-
-- ✅ Network timeout configuration (30s connect, 45s read/write)
-- ✅ API interface definition (`Api.kt` with comprehensive DTOs)
-- ✅ Backend security (CORS, rate limiting, SQL injection protection)
-- ✅ Android offline-first architecture
-- ✅ Database transaction safety
-- ✅ Error handling with user-friendly messages
-- ✅ Empty state handling across all screens
-- ✅ GPS validation and accuracy checks
-- ✅ SHA-256 hash verification for evidence uploads
-- ✅ NetworkMonitor with capability validation
-- ✅ Sync conflict resolution
-- ✅ BuildConfig version display in Profile
-- ✅ Professional UI redesign (wireframes C1-C4)
-- ✅ Custom BahariMRV logo
-- ✅ Professional login/profile screens
-- ✅ Privacy policy & terms integration
-- ✅ "Powered by BahariLink" branding
+- **Go backend is green:** `go build ./...`, `go vet ./...` and `go test -count=1 ./...` all exit 0 on a clean `git archive HEAD` export — 13 packages with tests, 39 `*_test.go` files, `go mod verify` → "all modules verified". Slowest package `internal/app` (128s).
+- **In-app notification feed** — migration + routes + service tests as in item 7, plus the Android surface (`b4adf5a`): the feed renders on Home with an unread badge.
+- **Admin console mutation layer** — `c813204` adds `RowAction` (inline step-up, server-written error text, password cleared on success), `AdminTable`, and `lib/adminActions.ts` for the rules that mirror the backend vocabulary. It also fixes a defect the tests found rather than a read of the UI: `useApiData` keyed its effect on the inline loader closure, so every admin page refetched its endpoint forever.
+- **`/admin/anchors/:id/retry` is a no-op route** — it flips `anchor_attempts.status` back to pending, and nothing in `backend/` reads a pending attempt row. AnchorsPage therefore shows the submission log without a retry button; re-anchoring is driven from the activity that owns the claim. Recorded here so nobody builds UI on it.
+- **`chain/Move.lock` is accepted by the compiler unchanged** — see item 3.
+- **Jahazi SSO / federation** — `backend/internal/auth/federation_refresh_test.go`, `internal/app/auth_refresh_test.go`, `android` `AuthSessionRefreshTest.kt`, and `AUTH_SILENT_REFRESH_SPEC.md`; `FEDERATION_CLIENTS` handling in `internal/config/config.go`.
+- **Money/marketplace domain tests** — `internal/money/money_test.go`, `internal/market/retire_test.go`, `internal/app/production_payments_test.go`, `internal/app/market_test.go`.
+- **Plot boundary / NDVI / evidence-integrity backend tests** — `internal/mrv/project_boundary_test.go`, `internal/app/activity_ndvi_test.go`, `internal/satellite/*_test.go` (9 files).
+- **Move package compiles** — `iota move build` exit 0 with the reproducible manifest; with a working identity dev-dependency the suite reports `Test result: OK. Total tests: 15; passed: 15; failed: 0`.
+- **Testnet chain deployment exists and is configured** — `backend/.env` carries `CHAIN_MODE=iota`, `IOTA_PACKAGE_ID=0x43a3977b…` (matching `chain/Move.lock` `published-version = "1"`), `IOTA_ADMIN_CAP_ID`, and testnet object IDs.
 
 ---
 
 ## 📝 Notes
 
-### Testing Strategy
-- Unit tests for business logic (ViewModels, Repositories)
-- Integration tests for database operations
-- UI tests for critical user flows (capture, sync, purchase)
-- Manual testing for GPS accuracy, camera, audio recording
+**Toolchain actually used for the checks above:** `source /tmp/bmrv-toolchain/env.sh` (Go 1.27.5, OpenJDK 17, Gradle 8.9, `GRADLE_USER_HOME=/tmp/bmrv-gradle`), plus `/tmp/bmrv-toolchain/iota-cli/iota` (1.38.2). `backend/go.mod` asks for `go 1.25`; CI installs the version from `go.mod` via `go-version-file`, so the local and CI formatters are not the same binary — the gofmt list above is what a newer gofmt reports.
 
-### Release Checklist Template
-- [ ] All "Must Do" items complete
-- [ ] ProGuard rules tested in release build
-- [ ] Maps API key configured
-- [ ] Crash reporting enabled
-- [ ] Version numbers updated
-- [ ] Release notes prepared
-- [ ] Staged rollout plan (5% → 20% → 50% → 100%)
+**Release checklist (replaces the old one):**
+- [ ] CI has run green on `main` for go / android / web / chain-manifest / chain-build
+- [ ] `gofmt -l` returns nothing (item 2)
+- [ ] `chain/Move.toml` has a `bahari_identity` pin and `iota move test` runs in CI (item 3)
+- [x] `chain/Move.lock` regenerated from the git-pinned manifest (item 3)
+- [ ] `KMS_KEK` in `backend/tmp-web3.env` rotated, and history purged if this repo stays public (item 17)
+- [x] Admin exports render, are downloadable, and expire — code and unit tests only, no Postgres-scale render (item 4)
+- [x] `web/` and `admin-dashboard/` have a deploy target — written, never built (item 9)
+- [ ] KYC decision recorded: provider selected, or live sales gated off explicitly (item 5)
+- [ ] Registry provider decision recorded (item 6)
+- [ ] Twilio/Resend sends are real or the log lines stop claiming delivery (item 7)
+- [ ] `web/` and `admin-dashboard/` have a deploy target (item 9)
+- [ ] Admin-cap custody decision written down with recovery procedure, then mainnet (item 10)
+- [ ] Release build with minification tested (item 15)
+- [ ] Version numbers, release notes, staged rollout plan (5% → 20% → 50% → 100%)
 
----
-
-**Next Review:** After completing "Must Do" items
+**Next review:** after the first CI run on `main`, or 2027-01-31, whichever comes first.
