@@ -1,0 +1,26 @@
+# Git
+.git
+.gitignore
+
+# Node — rebuilt inside the image from package.json.
+node_modules
+dist/
+.npm/
+package-lock.json
+
+# Local configuration: VITE_API_URL is passed as a build arg instead.
+.env
+.env.*
+!.env.example
+
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+
+# Not needed to build the bundle.
+src/test/
+*.test.ts
+*.test.tsx

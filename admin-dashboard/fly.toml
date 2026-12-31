@@ -1,0 +1,25 @@
+app = "baharimrv-admin"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+# Compiled into the bundle, not a runtime secret — the admin origin is public
+# information. Authorization is enforced by the API's admin gate on
+# /api/v1/admin/*, never by where this console is hosted.
+[build.args]
+  VITE_API_URL = "https://baharimrv-api.fly.dev"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+
+  [http_service.concurrency]
+    hard_limit = 30
+    soft_limit = 20
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256"

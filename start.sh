@@ -6,6 +6,14 @@
 #   2. BahariMRV API  (Go       — port 8080)
 #   3. ngrok tunnel   (HTTPS    — rattly-superacutely-angelita.ngrok-free.dev → :8080)
 #
+# The two React consoles are deliberately not started here — this script needs no
+# npm install to bring the API up. Run them in their own shells from the repo root:
+#   npm run dev:web     # vite on :5173, proxies nothing, so point it at the API with
+#                       # web/.env VITE_API_URL=http://localhost:8080
+#   npm run dev:admin   # vite on :5174, same variable in admin-dashboard/.env
+# Production hosting for both is separate; see web/Dockerfile, admin-dashboard/Dockerfile
+# and the WEB_APP/ADMIN_APP sections of deploy/fly-deploy.sh.
+#
 # Usage:
 #   ./start.sh              # full stack, seed demo data on first run
 #   ./start.sh --no-seed    # skip demo seeding (use after first run)

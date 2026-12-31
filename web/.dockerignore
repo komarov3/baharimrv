@@ -1,0 +1,31 @@
+# Git
+.git
+.gitignore
+
+# Node — rebuilt inside the image from package.json.
+# "node_modules*" also covers the Finder-duplicated "node_modules 5.56.17 AM"
+# directory (narrow no-break space, U+202F, in its name) that sits beside the
+# real one. A plain "node_modules" pattern does not match it, and it carries
+# thousands of files that would otherwise go into the build context.
+node_modules
+node_modules*
+dist/
+.npm/
+package-lock.json
+
+# Local configuration: VITE_* values are passed as build args instead.
+.env
+.env.*
+!.env.example
+
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+
+# Tests and editor scaffolding are not needed to build the bundle.
+src/test/
+*.test.ts
+*.test.tsx

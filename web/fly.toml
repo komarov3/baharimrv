@@ -1,0 +1,28 @@
+app = "baharimrv-web"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+# The API origin is compiled into the bundle, so it lives here rather than in
+# `flyctl secrets`. Changing it requires a redeploy, not a restart. Keep it in
+# step with the API app in backend/fly.toml, and add the resulting https origin
+# to the API's CORS_ORIGINS (see deploy/fly-deploy.sh).
+[build.args]
+  VITE_API_URL = "https://baharimrv-api.fly.dev"
+  VITE_JAHAZI_REDIRECT_URI = "https://baharimrv-web.fly.dev/auth/callback"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+
+  [http_service.concurrency]
+    hard_limit = 60
+    soft_limit = 40
+
+# Static responses are served straight from the image; no disk is written.
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256"
