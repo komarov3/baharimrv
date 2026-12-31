@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ArrowUpRight, Check, Copy, KeyRound, Link2, RefreshCw, ShieldCheck, UserRound, WalletCards } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button, FormError, InlineNotice, PageHeader, Panel, Skeleton, StatePanel, StatusBadge } from '../components/ui';
+import { useProject } from '../components/ProjectContext';
 import { api } from '../lib/api';
 import { formatDate, networkName } from '../lib/format';
 import { useApiData } from '../lib/useApiData';
@@ -10,7 +11,17 @@ export function ProfilePage() {
   const loader = useCallback((signal: AbortSignal) => api.getIdentity(signal), []);
   const { data, loading, error, reload } = useApiData(loader);
   const location = useLocation();
+  // Planting totals live on the project register (GET /api/v1/projects), which
+  // ProjectProvider already fetches; the identity response carries no counts.
+  const { projectId, rows } = useProject();
+  const impactRow = useMemo(() => {
+    if (projectId) return rows.find((row) => row.id === projectId);
+    // With no project chosen, a single authorized project is unambiguous;
+    // several is not, so nothing is asserted until one is selected.
+    return rows.length === 1 ? rows[0] : undefined;
+  }, [rows, projectId]);
   const [retrying, setRetrying] = useState(false);
+
   const [actionError, setActionError] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -50,17 +61,19 @@ export function ProfilePage() {
             <Panel title="Role capabilities" description="Local roles authorize product access; chain capabilities are listed separately by the backend.">
               {data.roleCapabilities.length ? <div className="capability-list">{data.roleCapabilities.map((capability) => <div key={`${capability.role}-${capability.reference}`}><span className="capability-icon"><ShieldCheck size={17} /></span><div><strong>{capability.role}</strong><span className="mono">{capability.reference ?? 'No chain reference'}</span></div><StatusBadge status={capability.status} /></div>)}</div> : <StatePanel kind="empty" title="No active role capabilities"><p>Role approval and identity provisioning must complete before protected conservation operations are available.</p></StatePanel>}
             </Panel>
-            <Panel title="Planting impact" description="Seedlings planted and surviving counts come from field-visit monitoring records, never claims." className="mw-card">
-              <div className="mw-grid2">
-                <div><strong className="mw-big green">3,120</strong><span className="xs mut">seedlings planted</span></div>
-                <div><strong className="mw-big green">2,784</strong><span className="xs mut">surviving (latest MRV)</span></div>
-              </div>
-              <div className="mw-inp"><span className="mut">Survival rate</span><span className="mw-big">89.2%</span></div>
-              <div className="mw-row" style={{gap:8,marginTop:8}}>
-                <span className="mw-chip green">Satellite corroborated</span>
-                <span className="mw-chip amber">Pending independent audit</span>
-              </div>
-              <p className="optional">Manual field visits (GPS, survival count, photos, voice) feed these figures. A manager-attested completion remains unverified until an independent verifier approves it.</p>
+            <Panel title="Planting impact" description="Seedlings planted and surviving counts come from field-visit monitoring records for the selected project, never claims." className="mw-card">
+              {impactRow ? <>
+                <div className="mw-grid2">
+                  <div><strong className="mw-big green">{impactRow.seedlingsPlanted.toLocaleString()}</strong><span className="xs mut">seedlings planted</span></div>
+                  <div><strong className="mw-big green">{impactRow.seedlingsSurvived.toLocaleString()}</strong><span className="xs mut">surviving (latest MRV)</span></div>
+                </div>
+                <div className="mw-inp"><span className="mut">Survival rate</span><span className="mw-big">{impactRow.survivalRate !== '' ? `${impactRow.survivalRate}%` : 'Not yet calculable'}</span><span className="xs mut">{impactRow.name}{impactRow.latestMrvAt ? ` · last record ${formatDate(impactRow.latestMrvAt)}` : ' · no monitoring record dated yet'}</span></div>
+                <div className="mw-row" style={{gap:8,marginTop:8}}>
+                  <StatusBadge status={impactRow.verificationState} />
+                  <span className="mw-chip">{impactRow.proofAvailable ? 'Proof document available' : 'No proof document yet'}</span>
+                </div>
+                <p className="optional">Manual field visits (GPS, survival count, photos, voice) feed these figures. A manager-attested completion remains unverified until an independent verifier approves it.</p>
+              </> : <StatePanel kind="empty" title="No project selected"><p>Planting totals are read per project from the register at <Link className="text-link" to="/app/projects">Projects</Link>. Nothing is shown here until the API returns counts for the selected project.</p></StatePanel>}
             </Panel>
           </div>
           <aside className="profile-side">

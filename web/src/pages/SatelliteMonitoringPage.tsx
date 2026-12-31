@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { RefreshCw, Satellite, ShieldCheck, TrendingUp } from 'lucide-react';
 import { ProjectGate } from '../components/ProjectGate';
@@ -7,12 +7,102 @@ import { Button, InlineNotice, PageHeader, Panel, Skeleton, StatePanel, StatusBa
 import { api } from '../lib/api';
 import { formatDate } from '../lib/format';
 import { useApiData } from '../lib/useApiData';
+import type { CreditBatch } from '../types/api';
+
+type StageTone = 'ok' | 'wip' | 'todo';
+
+// One stage of the pipeline, derived only from values the API returned. The tone
+// never upgrades: DESIGN.md's Honest State Rule forbids pending, sandbox, or
+// unavailable readings from being drawn as verified ones.
+interface PipelineStage {
+  ordinal: number;
+  title: string;
+  detail: string;
+  tone: StageTone;
+  icon?: typeof Satellite;
+}
+
+function plural(count: number, singular: string) {
+  return `${count} ${singular}${count === 1 ? '' : 's'}`;
+}
+
+// ProjectRow.verificationState is the backend's own rollup of the project's
+// activities, so the audit stage reports that value rather than a guess. An
+// unrecognised state falls through to "todo" with the raw value shown.
+function auditStage(verificationState: string | undefined): { tone: StageTone; detail: string } {
+  switch (verificationState) {
+    case 'verified': return { tone: 'ok', detail: 'Independently verified by a verifier decision' };
+    case 'achieved_unverified': return { tone: 'wip', detail: 'Manager attested · awaiting an independent verifier' };
+    case 'in_progress': return { tone: 'wip', detail: 'Verification in progress' };
+    case 'rejected': return { tone: 'todo', detail: 'Rejected by the independent verifier' };
+    case 'disputed': return { tone: 'todo', detail: 'Decision disputed' };
+    case 'not_started': return { tone: 'todo', detail: 'No verification requested yet' };
+    case undefined: return { tone: 'todo', detail: 'Verification state unavailable for this project' };
+    default: return { tone: 'todo', detail: `Verification state: ${verificationState}` };
+  }
+}
+
+function issuanceStage(batches: CreditBatch[] | null, error: string, chainMode: string): { tone: StageTone; detail: string } {
+  if (error) return { tone: 'todo', detail: 'Registry batches could not be loaded' };
+  if (batches === null) return { tone: 'wip', detail: 'Loading registry batches' };
+  if (batches.length === 0) return { tone: 'todo', detail: 'No credit batch recorded for this project' };
+  // A batch counts as minted only with a registry issuance identifier and a
+  // ledger reference. Neither the registry adapter nor the chain adapter may be
+  // in sandbox mode, because a sandbox reference names no public record.
+  const publicLedger = chainMode !== 'sandbox';
+  const minted = batches.filter((batch) => Boolean(
+    batch.registryIssuanceId && (batch.chainTxRef || batch.chainCreditObjectId) && batch.adapterMode !== 'sandbox',
+  ));
+  const registry = batches[0].registryName || 'Registry name not recorded';
+  if (minted.length === 0) {
+    return { tone: 'todo', detail: `${plural(batches.length, 'batch')} recorded, none minted · ${registry}` };
+  }
+  if (!publicLedger) {
+    return { tone: 'wip', detail: `${plural(minted.length, 'batch')} minted while the chain adapter is in sandbox mode · no public ledger record` };
+  }
+  return { tone: 'ok', detail: `${plural(minted.length, 'batch')} of ${batches.length} minted · ${registry}` };
+}
 
 export function SatelliteMonitoringPage() {
-  const { projectId } = useProject();
+  const { projectId, rows } = useProject();
 
   const loader = useCallback((signal: AbortSignal) => api.getDashboard(projectId, signal), [projectId]);
   const { data, loading, error, reload } = useApiData(loader, Boolean(projectId));
+  const batchLoader = useCallback((signal: AbortSignal) => api.getProjectCreditBatches(projectId, signal), [projectId]);
+  const { data: batchData, error: batchError, loading: batchesLoading } = useApiData(batchLoader, Boolean(projectId));
+
+  // The project's own row comes from the register ProjectProvider already loaded
+  // via GET /api/v1/projects, so the audit stage costs no extra request.
+  const row = rows.find((candidate) => candidate.id === projectId);
+
+  const stages = useMemo<PipelineStage[]>(() => {
+    if (!data) return [];
+    const matched = data.plots.filter((plot) => plot.ndvi != null).length;
+    const sandboxSatellite = data.ndvi.adapterMode === 'sandbox';
+    const satellite: { tone: StageTone; detail: string } = sandboxSatellite
+      ? { tone: 'wip', detail: `${matched} of ${data.plots.length} plots matched by the sandbox adapter · not an independent observation` }
+      : data.ndvi.status === 'available' && matched > 0
+        ? { tone: 'ok', detail: `${matched} of ${data.plots.length} plots matched${data.ndvi.acquiredAt ? ` · acquired ${formatDate(data.ndvi.acquiredAt)}` : ''}` }
+        : data.ndvi.status === 'pending'
+          ? { tone: 'wip', detail: 'Awaiting a satellite scene for this project' }
+          : { tone: 'todo', detail: 'Satellite feed unavailable · no NDVI tile matched' };
+    const issuance = issuanceStage(batchesLoading ? null : batchData?.batches ?? null, batchError, data.chainMode);
+    const audit = auditStage(row?.verificationState);
+    return [
+      {
+        ordinal: 1,
+        title: 'Field data recorded',
+        icon: ShieldCheck,
+        tone: row && row.seedlingsPlanted > 0 ? 'ok' : 'todo',
+        detail: row
+          ? `${plural(data.plots.length, 'plot')} registered · ${row.seedlingsPlanted.toLocaleString()} seedlings logged${row.latestMrvAt ? ` · latest ${formatDate(row.latestMrvAt)}` : ''}`
+          : `${plural(data.plots.length, 'plot')} registered · field record totals unavailable`,
+      },
+      { ordinal: 2, title: 'Satellite corroboration', icon: Satellite, ...satellite },
+      { ordinal: 3, title: 'Third-party audit', icon: ShieldCheck, ...audit },
+      { ordinal: 4, title: 'Registry issuance → mint', ...issuance },
+    ];
+  }, [data, row, batchData, batchError, batchesLoading]);
 
   return (
     <ProjectGate>
@@ -53,22 +143,22 @@ export function SatelliteMonitoringPage() {
             </Panel>
           </div>
 
-          <Panel title="Verification pipeline" description="Field data → satellite corroboration → independent audit → registry issuance." className="mw-card">
-            <div className="mw-step">
-              <div className="mw-st-ic mw-st-ok"><ShieldCheck size={14} /></div><div className="mw-grow"><div className="b">Field data complete</div><div className="xs mut">{data.plots.length} plot records</div></div>
-            </div>
-            <div className="mw-st-line"></div>
-            <div className="mw-step">
-              <div className="mw-st-ic mw-st-ok"><Satellite size={14} /></div><div className="mw-grow"><div className="b">Satellite corroboration</div><div className="xs mut">NDVI tiles matched</div></div>
-            </div>
-            <div className="mw-st-line"></div>
-            <div className="mw-step">
-              <div className="mw-st-ic mw-st-todo">3</div><div className="mw-grow"><div className="b">Third-party audit</div><div className="xs mut">Independent verifier</div></div>
-            </div>
-            <div className="mw-st-line"></div>
-            <div className="mw-step">
-              <div className="mw-st-ic mw-st-todo">4</div><div className="mw-grow"><div className="b">Registry issuance → mint</div><div className="xs mut">Registry-issued credits only</div></div>
-            </div>
+          <Panel title="Verification pipeline" description="Field data → satellite corroboration → independent audit → registry issuance. Each stage reflects the records the API returned for this project." className="mw-card">
+            {stages.map((stage, index) => (
+              <div key={stage.ordinal}>
+                {index > 0 && <div className="mw-st-line"></div>}
+                <div className="mw-step">
+                  <div className={`mw-st-ic mw-st-${stage.tone}`}>
+                    {stage.tone === 'ok' && stage.icon ? <stage.icon size={14} /> : stage.ordinal}
+                  </div>
+                  <div className="mw-grow">
+                    <div className="b">{stage.title}</div>
+                    <div className="xs mut">{stage.detail}</div>
+                  </div>
+                  <StatusBadge status={stage.tone === 'ok' ? 'verified' : stage.tone === 'wip' ? 'in_progress' : 'not_started'} label={stage.tone === 'ok' ? 'Complete' : stage.tone === 'wip' ? 'In progress' : 'Not reached'} />
+                </div>
+              </div>
+            ))}
           </Panel>
 
           <div className="satellite-actions">

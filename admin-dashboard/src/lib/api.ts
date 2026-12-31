@@ -1,6 +1,9 @@
 import type { Overview, User, IdentityProvision, Project, Activity, VerificationRequest, AnchorAttempt, ProofDocument, AuditEvent, HealthReport } from '../types/api';
 
-const API_ROOT = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '') + '/api/v1';
+// Exported because the login call in auth/AuthContext.tsx has to reach the same
+// origin as every other request. A relative literal there would hit this
+// console's own host, which serves static files and no /api routes.
+export const API_ROOT = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '') + '/api/v1';
 
 function token() { return localStorage.getItem('admin_token'); }
 
