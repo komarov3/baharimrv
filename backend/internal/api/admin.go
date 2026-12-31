@@ -177,11 +177,56 @@ func (r *router) adminDisableUser(c *gin.Context) {
 		httpx.Error(c, http.StatusForbidden, "step_up_failed", "Recent password confirmation is required.")
 		return
 	}
-	if err := r.db.Model(&models.User{}).Where("id = ?", c.Param("id")).Update("status", "disabled").Error; err != nil {
+	target := c.Param("id")
+	if target == c.GetString("user_id") {
+		httpx.Error(c, http.StatusConflict, "self_disable",
+			"You cannot disable your own account: it would sign you out with no administrator left to re-enable it.")
+		return
+	}
+	if _, err := r.loadTargetUser(c, target); err != nil {
+		return
+	}
+	now := time.Now().UTC()
+	if err := r.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.User{}).Where("id = ?", target).
+			Update("status", models.UserStatusDisabled).Error; err != nil {
+			return err
+		}
+		return revokeSigninCredentials(tx, target, now)
+	}); err != nil {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"status": "disabled"})
+	c.JSON(http.StatusOK, gin.H{"status": models.UserStatusDisabled})
+}
+
+// loadTargetUser turns a bare id into a 404 instead of a silent no-op. Every admin
+// mutation here used to be an UPDATE whose WHERE clause could match nothing, so a
+// typo'd or deleted id answered 200 and the console reported success.
+func (r *router) loadTargetUser(c *gin.Context, target string) (models.User, error) {
+	var user models.User
+	if err := r.db.First(&user, "id = ?", target).Error; err != nil {
+		fail(c, err)
+		return user, err
+	}
+	return user, nil
+}
+
+// revokeSigninCredentials ends a user's current access without touching the content
+// they authored. An inactive status already blocks validation, but the credential
+// rows survive it: re-enabling handed the account back a working session and refresh
+// token, so an administrator suspending someone for cause could find them acting as
+// themselves again the moment the suspension lifted. After this, re-entry needs the
+// password.
+func revokeSigninCredentials(tx *gorm.DB, userID string, now time.Time) error {
+	for _, table := range []string{"local_sessions", "refresh_grants"} {
+		if err := tx.Table(table).Where("user_id = ? AND revoked_at IS NULL", userID).
+			Update("revoked_at", now).Error; err != nil {
+			return err
+		}
+	}
+	return tx.Table("oauth_grants").Where("user_id = ? AND revoked_at IS NULL", userID).
+		Update("revoked_at", now).Error
 }
 
 func (r *router) adminEnableUser(c *gin.Context) {
@@ -195,11 +240,25 @@ func (r *router) adminEnableUser(c *gin.Context) {
 		httpx.Error(c, http.StatusForbidden, "step_up_failed", "Recent password confirmation is required.")
 		return
 	}
-	if err := r.db.Model(&models.User{}).Where("id = ?", c.Param("id")).Update("status", models.IdentityActive).Error; err != nil {
+	target := c.Param("id")
+	user, err := r.loadTargetUser(c, target)
+	if err != nil {
+		return
+	}
+	// A closed account is not a suspension. Its identity fields are already gone and
+	// its credentials were destroyed, so re-enabling it would resurrect a row nobody
+	// can sign into and pretend the erasure was reversible.
+	if user.Status == models.UserStatusClosed || user.ClosedAt != nil {
+		httpx.Error(c, http.StatusConflict, "account_closed",
+			"This account was closed by its holder and cannot be re-enabled.")
+		return
+	}
+	if err := r.db.Model(&models.User{}).Where("id = ?", target).
+		Update("status", models.IdentityActive).Error; err != nil {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"status": "active"})
+	c.JSON(http.StatusOK, gin.H{"status": models.IdentityActive})
 }
 
 func (r *router) adminRetryAnchor(c *gin.Context) {

@@ -21,6 +21,14 @@ const (
 	IdentityFailed  = "identity_failed"
 )
 
+// Account statuses beyond the identity lifecycle. IdentityActive ("active") is the
+// only value login and token validation accept, so any other value signs the
+// account out immediately; these two names are what writes it.
+const (
+	UserStatusDisabled = "disabled"
+	UserStatusClosed   = "closed"
+)
+
 const (
 	ClaimCompletion = "achieved_unverified"
 	ClaimVerified   = "achievement_verified"
@@ -69,6 +77,11 @@ type User struct {
 	Status       string    `gorm:"not null;index" json:"status"`
 	CreatedAt    time.Time `json:"createdAt"`
 	UpdatedAt    time.Time `json:"updatedAt"`
+	// ClosedAt is set when the holder closes the account. The row survives: an
+	// anchored claim must keep resolving to the record that was hashed into a
+	// published Merkle root, so closure pseudonymises the identity fields instead
+	// of deleting what the ledger points at.
+	ClosedAt *time.Time `gorm:"column:closed_at" json:"closedAt,omitempty"`
 }
 
 // IdentityProvision is returned verbatim by the session endpoints, so its wire

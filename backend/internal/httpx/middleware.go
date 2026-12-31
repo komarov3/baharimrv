@@ -137,13 +137,29 @@ func (l *IPRateLimiter) Middleware() gin.HandlerFunc {
 	}
 }
 
+// auditOmitClientIP marks a request whose handler is erasing the subject's stored
+// network identifiers. Audit rows are written after the handler returns, so the row for
+// that request would record an address the erasure has already finished looking for.
+const auditOmitClientIP = "audit_omit_client_ip"
+
+// OmitClientIPFromAudit suppresses the address on this request's audit row. The
+// accountability trail keeps the action, resource, status and subject; it just never
+// learns where the request came from.
+func OmitClientIPFromAudit(c *gin.Context) {
+	c.Set(auditOmitClientIP, true)
+}
+
 func Audit(db *gorm.DB, action string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Next()
+		ip := c.ClientIP()
+		if c.GetBool(auditOmitClientIP) {
+			ip = ""
+		}
 		event := models.AuditEvent{
 			ID: uuid.NewString(), UserID: c.GetString("user_id"), Action: action,
 			Resource: c.FullPath(), RequestID: c.GetString("request_id"),
-			Status: c.Writer.Status(), IPAddress: c.ClientIP(), CreatedAt: time.Now().UTC(),
+			Status: c.Writer.Status(), IPAddress: ip, CreatedAt: time.Now().UTC(),
 		}
 		if err := db.Create(&event).Error; err != nil {
 			slog.Error("audit event write failed", "request_id", event.RequestID)

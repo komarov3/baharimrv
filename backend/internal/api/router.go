@@ -176,6 +176,12 @@ func New(deps Dependencies) http.Handler {
 		session.POST("/users/me/identity/recover", bodyLimit, deps.AuthHandler.RecoverIdentity)
 		session.POST("/users/me/identity/rotate", bodyLimit, deps.AuthHandler.RotateIdentity)
 
+		// Subject access and erasure. The export is reachable on its own: after closure
+		// the account cannot authenticate, so a combined "export and close" endpoint
+		// could never be re-run by the person it concerns.
+		session.GET("/users/me/export", r.myDataExport)
+		session.POST("/users/me/close", bodyLimit, r.closeMyAccount)
+
 		session.GET("/projects", r.listJahaziProjects)
 		session.GET("/projects/:id/activities", r.listActivities)
 		session.GET("/projects/:id/weather", r.projectWeather)
