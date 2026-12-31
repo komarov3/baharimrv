@@ -307,6 +307,7 @@ async function anchorProvenance(
     issuer_did: string; previous_object_id?: string;
   }
 ): Promise<ExecuteResult> {
+  if (!ADMIN_CAP) throw new Error('ADMIN_CAP_OBJECT_ID not set');
   if (!ANCHOR_REG) throw new Error('ANCHOR_REGISTRY_OBJECT_ID not set');
 
   const tx = new Transaction();
@@ -318,6 +319,7 @@ async function anchorProvenance(
     target: `${pkg}::notary::anchor_sponsored`,
     arguments: [
       tx.object(ANCHOR_REG),
+      tx.object(ADMIN_CAP),
       tx.pure.vector('u8', textToBytes(params.idempotency_key)),
       tx.pure.vector('u8', textToBytes(params.kind)),
       tx.pure.vector('u8', textToBytes(params.commitment)),
@@ -333,12 +335,14 @@ async function createLedger(
   keypair: Ed25519Keypair, pkg: string,
   params: { project_did: string; mrv_project_id: string }
 ): Promise<ExecuteResult> {
+  if (!ADMIN_CAP) throw new Error('ADMIN_CAP_OBJECT_ID not set');
   const tx = new Transaction();
   const clock = tx.object('0x6'); // IOTA system clock object
 
   tx.moveCall({
     target: `${pkg}::project_ledger::create_ledger`,
     arguments: [
+      tx.object(ADMIN_CAP),
       tx.pure.vector('u8', textToBytes(params.project_did)),
       tx.pure.vector('u8', textToBytes(params.mrv_project_id)),
       clock,
@@ -352,12 +356,14 @@ async function linkJahazi(
   keypair: Ed25519Keypair, pkg: string,
   params: { ledger_object_id: string; jahazi_project_did: string }
 ): Promise<ExecuteResult> {
+  if (!ADMIN_CAP) throw new Error('ADMIN_CAP_OBJECT_ID not set');
   const tx = new Transaction();
   const clock = tx.object('0x6');
 
   tx.moveCall({
     target: `${pkg}::project_ledger::link_jahazi`,
     arguments: [
+      tx.object(ADMIN_CAP),
       tx.object(params.ledger_object_id),
       tx.pure.vector('u8', textToBytes(params.jahazi_project_did)),
       clock,
@@ -371,11 +377,13 @@ async function issueContributionCap(
   keypair: Ed25519Keypair, pkg: string,
   params: { recipient: string; ledger_object_id: string; jahazi_platform_did: string }
 ): Promise<ExecuteResult> {
+  if (!ADMIN_CAP) throw new Error('ADMIN_CAP_OBJECT_ID not set');
   const tx = new Transaction();
 
   tx.moveCall({
     target: `${pkg}::project_ledger::issue_contribution_cap`,
     arguments: [
+      tx.object(ADMIN_CAP),
       tx.pure.address(params.recipient),
       tx.object(params.ledger_object_id),
       tx.pure.vector('u8', textToBytes(params.jahazi_platform_did)),
@@ -395,12 +403,14 @@ async function anchorRestorationClaim(
     jahazi_platform_did: string; nonce: string;
   }
 ): Promise<ExecuteResult> {
+  if (!ADMIN_CAP) throw new Error('ADMIN_CAP_OBJECT_ID not set');
   const tx = new Transaction();
   const clock = tx.object('0x6');
 
   tx.moveCall({
     target: `${pkg}::restoration::anchor_restoration_claim`,
     arguments: [
+      tx.object(ADMIN_CAP),
       tx.pure.vector('u8', textToBytes(params.jahazi_claim_id)),
       tx.pure.vector('u8', textToBytes(params.jahazi_project_did)),
       tx.pure.vector('u8', textToBytes(params.mrv_project_did)),
@@ -424,6 +434,7 @@ async function anchorRestorationClaim(
 async function createPlantingRecord(
   keypair: Ed25519Keypair, pkg: string,
   params: {
+    manager_cap_object_id: string;
     project_did: string; ledger_object_id: string;
     provenance_anchor_id: string; claim_anchor_id?: string;
     species: string; seedlings_planted: number; seedlings_alive: number;
@@ -436,6 +447,7 @@ async function createPlantingRecord(
     mrv_activity_id: string;
   }
 ): Promise<ExecuteResult> {
+  if (!params.manager_cap_object_id) throw new Error('manager_cap_object_id required — the deployed contract gates this entry on &ManagerCap');
   const tx = new Transaction();
   const clock = tx.object('0x6');
 
@@ -450,6 +462,7 @@ async function createPlantingRecord(
   tx.moveCall({
     target: `${pkg}::planting_record::create_planting_record`,
     arguments: [
+      tx.object(params.manager_cap_object_id),
       tx.pure.vector('u8', textToBytes(params.project_did)),
       tx.pure.id(params.ledger_object_id),
       tx.pure.id(params.provenance_anchor_id),
@@ -481,17 +494,20 @@ async function createPlantingRecord(
 async function appendPlantingEntry(
   keypair: Ed25519Keypair, pkg: string,
   params: {
+    manager_cap_object_id: string;
     ledger_object_id: string; planting_record_id: string;
     provenance_anchor_id: string; seedlings_added: number;
     alive_added: number; co2e_mg_added: number;
   }
 ): Promise<ExecuteResult> {
+  if (!params.manager_cap_object_id) throw new Error('manager_cap_object_id required — the deployed contract gates this entry on &ManagerCap');
   const tx = new Transaction();
   const clock = tx.object('0x6');
 
   tx.moveCall({
     target: `${pkg}::project_ledger::append_planting_entry`,
     arguments: [
+      tx.object(params.manager_cap_object_id),
       tx.object(params.ledger_object_id),
       tx.pure.id(params.planting_record_id),
       tx.pure.id(params.provenance_anchor_id),
@@ -508,18 +524,21 @@ async function appendPlantingEntry(
 async function recordFulfillment(
   keypair: Ed25519Keypair, pkg: string,
   params: {
+    manager_cap_object_id: string;
     claim_anchor_id: string; planting_record_id: string;
     provenance_anchor_id: string; actual_units: number;
     claimed_units: number; mrv_project_did: string;
     certificates_issued_count: number;
   }
 ): Promise<ExecuteResult> {
+  if (!params.manager_cap_object_id) throw new Error('manager_cap_object_id required — the deployed contract gates this entry on &ManagerCap');
   const tx = new Transaction();
   const clock = tx.object('0x6');
 
   tx.moveCall({
     target: `${pkg}::restoration::record_fulfillment`,
     arguments: [
+      tx.object(params.manager_cap_object_id),
       tx.pure.id(params.claim_anchor_id),
       tx.pure.id(params.planting_record_id),
       tx.pure.id(params.provenance_anchor_id),
@@ -572,6 +591,7 @@ async function issueCertificate(
     funding_status: string; anchoring_status: string;
   }
 ): Promise<ExecuteResult> {
+  if (!ADMIN_CAP) throw new Error('ADMIN_CAP_OBJECT_ID not set');
   const tx = new Transaction();
   const clock = tx.object('0x6');
 
@@ -586,6 +606,7 @@ async function issueCertificate(
   tx.moveCall({
     target: `${pkg}::certificates::issue_certificate`,
     arguments: [
+      tx.object(ADMIN_CAP),
       tx.pure.address(params.recipient),
       tx.pure.vector('u8', textToBytes(params.certificate_code)),
       tx.pure.vector('u8', textToBytes(params.holder_name)),

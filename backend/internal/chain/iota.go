@@ -110,13 +110,13 @@ func (i *IOTA) ReadAnchor(ctx context.Context, objectID string) (AnchorRecord, e
 		return AnchorRecord{}, err
 	}
 	record := AnchorRecord{
-		ObjectID:       objectID,
-		Commitment:     fieldString(fields, "commitment"),
-		IssuerDID:      fieldString(fields, "issuer_did"),
-		Status:         fieldString(fields, "status"),
-		SupersededByID: fieldString(fields, "superseded_by_id"),
-		Revoked:        fieldBool(fields, "revoked"),
-		Network:        "testnet",
+		ObjectID:   objectID,
+		Commitment: fieldString(fields, "commitment"),
+		IssuerDID:  fieldString(fields, "issuer_did"),
+		Status:     fieldString(fields, "status"),
+		Superseded: fieldBool(fields, "superseded"),
+		Revoked:    fieldBool(fields, "revoked"),
+		Network:    "testnet",
 	}
 	if record.Commitment == "" {
 		if raw, ok := fields["commitment"].([]any); ok {
@@ -163,12 +163,14 @@ func (i *IOTA) execute(ctx context.Context, payload any, output any) error {
 	}
 	response, err := i.httpClient.Do(request)
 	if err != nil {
-		return fmt.Errorf("execute testnet transaction: %w", err)
+		// The request may or may not have reached the executor, so this is an
+		// unknown outcome rather than a rejected anchor.
+		return fmt.Errorf("%w: execute testnet transaction: %w", ErrUnavailable, err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 1024))
-		return fmt.Errorf("testnet executor returned HTTP %d", response.StatusCode)
+		return fmt.Errorf("testnet executor returned HTTP %d: %s",
+			response.StatusCode, executorErrorDetail(response.Body))
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 2*1024*1024)).Decode(output); err != nil {
 		return fmt.Errorf("decode testnet executor response: %w", err)
@@ -224,6 +226,28 @@ func (i *IOTA) objectFields(ctx context.Context, objectID string) (map[string]an
 	return fields, nil
 }
 
+// executorErrorDetail surfaces the reason the executor gave for a failed
+// submission. Without it a contract abort and a misconfigured key look identical.
+func executorErrorDetail(body io.Reader) string {
+	raw, _ := io.ReadAll(io.LimitReader(body, 4096))
+	var failure struct {
+		Error string `json:"error"`
+	}
+	_ = json.Unmarshal(raw, &failure)
+	detail := strings.TrimSpace(failure.Error)
+	if detail == "" {
+		detail = strings.TrimSpace(string(raw))
+	}
+	detail = strings.ReplaceAll(detail, "\n", " ")
+	if len(detail) > 300 {
+		detail = detail[:300]
+	}
+	if detail == "" {
+		return "no error detail in response body"
+	}
+	return detail
+}
+
 func fieldString(fields map[string]any, key string) string {
 	value, _ := fields[key].(string)
 	return value
@@ -238,13 +262,13 @@ func fieldBool(fields map[string]any, key string) bool {
 
 // LedgerRequest carries the data for creating a ProjectImpactLedger.
 type LedgerRequest struct {
-	ProjectDID    string
-	MRVProjectID  string
+	ProjectDID   string
+	MRVProjectID string
 }
 
 // LedgerResult is the shared object and transaction for a created ledger.
 type LedgerResult struct {
-	ObjectID      string `json:"objectId"`
+	ObjectID       string `json:"objectId"`
 	TransactionRef string `json:"transaction_reference"`
 }
 
@@ -254,10 +278,10 @@ func (i *IOTA) CreateLedger(ctx context.Context, req LedgerRequest) (LedgerResul
 		return LedgerResult{}, fmt.Errorf("%w: executor or package not configured", ErrUnavailable)
 	}
 	payload := map[string]any{
-		"operation":       "create_ledger",
-		"package_id":      i.packageID,
-		"project_did":     req.ProjectDID,
-		"mrv_project_id":  req.MRVProjectID,
+		"operation":      "create_ledger",
+		"package_id":     i.packageID,
+		"project_did":    req.ProjectDID,
+		"mrv_project_id": req.MRVProjectID,
 	}
 	var res LedgerResult
 	if err := i.execute(ctx, payload, &res); err != nil {
@@ -292,9 +316,9 @@ func (i *IOTA) LinkJahazi(ctx context.Context, req LinkJahaziRequest) (LedgerRes
 
 // IssueContributionCapRequest carries data for issuing a ContributionCap to Jahazi.
 type IssueContributionCapRequest struct {
-	Recipient          string
-	LedgerObjectID     string
-	JahaziPlatformDID  string
+	Recipient         string
+	LedgerObjectID    string
+	JahaziPlatformDID string
 }
 
 // IssueContributionCap issues a ContributionCap to the Jahazi executor address.
@@ -303,11 +327,11 @@ func (i *IOTA) IssueContributionCap(ctx context.Context, req IssueContributionCa
 		return LedgerResult{}, fmt.Errorf("%w: executor or package not configured", ErrUnavailable)
 	}
 	payload := map[string]any{
-		"operation":            "issue_contribution_cap",
-		"package_id":           i.packageID,
-		"recipient":            req.Recipient,
-		"ledger_object_id":     req.LedgerObjectID,
-		"jahazi_platform_did":  req.JahaziPlatformDID,
+		"operation":           "issue_contribution_cap",
+		"package_id":          i.packageID,
+		"recipient":           req.Recipient,
+		"ledger_object_id":    req.LedgerObjectID,
+		"jahazi_platform_did": req.JahaziPlatformDID,
 	}
 	var res LedgerResult
 	if err := i.execute(ctx, payload, &res); err != nil {
@@ -318,19 +342,19 @@ func (i *IOTA) IssueContributionCap(ctx context.Context, req IssueContributionCa
 
 // RestorationClaimRequest carries the Jahazi claim data for on-chain anchoring.
 type RestorationClaimRequest struct {
-	JahaziClaimID          string
-	JahaziProjectDID       string
-	MRVProjectDID          string
-	PeriodStartMs          int64
-	PeriodEndMs            int64
-	TotalCostCents         int64
-	TotalUnits             int64
-	Species                string
-	ContributorCount       int64
-	ContributorMerkleRoot  string
-	LocationHash           string
-	JahaziPlatformDID      string
-	Nonce                  string
+	JahaziClaimID         string
+	JahaziProjectDID      string
+	MRVProjectDID         string
+	PeriodStartMs         int64
+	PeriodEndMs           int64
+	TotalCostCents        int64
+	TotalUnits            int64
+	Species               string
+	ContributorCount      int64
+	ContributorMerkleRoot string
+	LocationHash          string
+	JahaziPlatformDID     string
+	Nonce                 string
 }
 
 // AnchorRestorationClaim freezes a RestorationClaimAnchor on-chain.
@@ -339,21 +363,21 @@ func (i *IOTA) AnchorRestorationClaim(ctx context.Context, req RestorationClaimR
 		return AnchorRecord{}, fmt.Errorf("%w: executor or package not configured", ErrUnavailable)
 	}
 	payload := map[string]any{
-		"operation":                "anchor_restoration_claim",
-		"package_id":               i.packageID,
-		"jahazi_claim_id":          req.JahaziClaimID,
-		"jahazi_project_did":       req.JahaziProjectDID,
-		"mrv_project_did":          req.MRVProjectDID,
-		"period_start_ms":          req.PeriodStartMs,
-		"period_end_ms":            req.PeriodEndMs,
-		"total_cost_cents":         req.TotalCostCents,
-		"total_units":              req.TotalUnits,
-		"species":                  req.Species,
-		"contributor_count":        req.ContributorCount,
-		"contributor_merkle_root":  req.ContributorMerkleRoot,
-		"location_hash":            req.LocationHash,
-		"jahazi_platform_did":      req.JahaziPlatformDID,
-		"nonce":                    req.Nonce,
+		"operation":               "anchor_restoration_claim",
+		"package_id":              i.packageID,
+		"jahazi_claim_id":         req.JahaziClaimID,
+		"jahazi_project_did":      req.JahaziProjectDID,
+		"mrv_project_did":         req.MRVProjectDID,
+		"period_start_ms":         req.PeriodStartMs,
+		"period_end_ms":           req.PeriodEndMs,
+		"total_cost_cents":        req.TotalCostCents,
+		"total_units":             req.TotalUnits,
+		"species":                 req.Species,
+		"contributor_count":       req.ContributorCount,
+		"contributor_merkle_root": req.ContributorMerkleRoot,
+		"location_hash":           req.LocationHash,
+		"jahazi_platform_did":     req.JahaziPlatformDID,
+		"nonce":                   req.Nonce,
 	}
 	var res AnchorRecord
 	if err := i.execute(ctx, payload, &res); err != nil {
@@ -365,27 +389,28 @@ func (i *IOTA) AnchorRestorationClaim(ctx context.Context, req RestorationClaimR
 
 // PlantingRecordRequest carries field data for creating a PlantingRecord on-chain.
 type PlantingRecordRequest struct {
-	ProjectDID               string
-	LedgerObjectID           string
-	ProvenanceAnchorID       string
-	ClaimAnchorID            string // empty if not Jahazi-funded
-	Species                  string
-	SeedlingsPlanted         int64
-	SeedlingsAlive           int64
-	SurvivalPctHundredths    int64
-	AreaHaMillionths         int64
-	MethodologyVersion       string
-	ReportingPeriodStartMs   int64
-	ReportingPeriodEndMs     int64
-	EvidenceRoot             string
-	SatelliteCorrobHash      string
-	PhotoHash                string
-	LocationHash             string
-	VerifierDID              string
-	VerifierAttestationHash  string
-	IsVerified               bool
-	PreviousRecordID         string // empty for first record
-	MRVActivityID            string
+	ManagerCapObjectID      string
+	ProjectDID              string
+	LedgerObjectID          string
+	ProvenanceAnchorID      string
+	ClaimAnchorID           string // empty if not Jahazi-funded
+	Species                 string
+	SeedlingsPlanted        int64
+	SeedlingsAlive          int64
+	SurvivalPctHundredths   int64
+	AreaHaMillionths        int64
+	MethodologyVersion      string
+	ReportingPeriodStartMs  int64
+	ReportingPeriodEndMs    int64
+	EvidenceRoot            string
+	SatelliteCorrobHash     string
+	PhotoHash               string
+	LocationHash            string
+	VerifierDID             string
+	VerifierAttestationHash string
+	IsVerified              bool
+	PreviousRecordID        string // empty for first record
+	MRVActivityID           string
 }
 
 // CreatePlantingRecord freezes a PlantingRecord on-chain after provenance is confirmed.
@@ -394,29 +419,30 @@ func (i *IOTA) CreatePlantingRecord(ctx context.Context, req PlantingRecordReque
 		return AnchorRecord{}, fmt.Errorf("%w: executor or package not configured", ErrUnavailable)
 	}
 	payload := map[string]any{
-		"operation":                   "planting_record",
-		"package_id":                  i.packageID,
-		"project_did":                 req.ProjectDID,
-		"ledger_object_id":            req.LedgerObjectID,
-		"provenance_anchor_id":        req.ProvenanceAnchorID,
-		"claim_anchor_id":             req.ClaimAnchorID,
-		"species":                     req.Species,
-		"seedlings_planted":           req.SeedlingsPlanted,
-		"seedlings_alive":             req.SeedlingsAlive,
-		"survival_pct_hundredths":     req.SurvivalPctHundredths,
-		"area_ha_millionths":          req.AreaHaMillionths,
-		"methodology_version":         req.MethodologyVersion,
-		"period_start_ms":             req.ReportingPeriodStartMs,
-		"period_end_ms":               req.ReportingPeriodEndMs,
-		"evidence_root":               req.EvidenceRoot,
-		"satellite_corrob_hash":       req.SatelliteCorrobHash,
-		"photo_hash":                  req.PhotoHash,
-		"location_hash":               req.LocationHash,
-		"verifier_did":                req.VerifierDID,
-		"verifier_attestation_hash":   req.VerifierAttestationHash,
-		"is_verified":                 req.IsVerified,
-		"previous_record_id":          req.PreviousRecordID,
-		"mrv_activity_id":             req.MRVActivityID,
+		"operation":                 "planting_record",
+		"package_id":                i.packageID,
+		"manager_cap_object_id":     req.ManagerCapObjectID,
+		"project_did":               req.ProjectDID,
+		"ledger_object_id":          req.LedgerObjectID,
+		"provenance_anchor_id":      req.ProvenanceAnchorID,
+		"claim_anchor_id":           req.ClaimAnchorID,
+		"species":                   req.Species,
+		"seedlings_planted":         req.SeedlingsPlanted,
+		"seedlings_alive":           req.SeedlingsAlive,
+		"survival_pct_hundredths":   req.SurvivalPctHundredths,
+		"area_ha_millionths":        req.AreaHaMillionths,
+		"methodology_version":       req.MethodologyVersion,
+		"period_start_ms":           req.ReportingPeriodStartMs,
+		"period_end_ms":             req.ReportingPeriodEndMs,
+		"evidence_root":             req.EvidenceRoot,
+		"satellite_corrob_hash":     req.SatelliteCorrobHash,
+		"photo_hash":                req.PhotoHash,
+		"location_hash":             req.LocationHash,
+		"verifier_did":              req.VerifierDID,
+		"verifier_attestation_hash": req.VerifierAttestationHash,
+		"is_verified":               req.IsVerified,
+		"previous_record_id":        req.PreviousRecordID,
+		"mrv_activity_id":           req.MRVActivityID,
 	}
 	var res AnchorRecord
 	if err := i.execute(ctx, payload, &res); err != nil {
@@ -428,11 +454,12 @@ func (i *IOTA) CreatePlantingRecord(ctx context.Context, req PlantingRecordReque
 
 // PlantingEntryRequest carries data for appending a PlantingLedgerEntry.
 type PlantingEntryRequest struct {
-	LedgerObjectID     string
-	PlantingRecordID   string
-	ProvenanceAnchorID string
-	SeedlingsAdded     int64
-	AliveAdded         int64
+	ManagerCapObjectID  string
+	LedgerObjectID      string
+	PlantingRecordID    string
+	ProvenanceAnchorID  string
+	SeedlingsAdded      int64
+	AliveAdded          int64
 	Co2eMilligramsAdded int64
 }
 
@@ -444,6 +471,7 @@ func (i *IOTA) AppendPlantingEntry(ctx context.Context, req PlantingEntryRequest
 	payload := map[string]any{
 		"operation":             "planting_entry",
 		"package_id":            i.packageID,
+		"manager_cap_object_id": req.ManagerCapObjectID,
 		"ledger_object_id":      req.LedgerObjectID,
 		"planting_record_id":    req.PlantingRecordID,
 		"provenance_anchor_id":  req.ProvenanceAnchorID,
@@ -460,6 +488,7 @@ func (i *IOTA) AppendPlantingEntry(ctx context.Context, req PlantingEntryRequest
 
 // FulfillmentRequest carries data for creating a RestorationFulfillmentRecord.
 type FulfillmentRequest struct {
+	ManagerCapObjectID      string
 	ClaimAnchorID           string
 	PlantingRecordID        string
 	ProvenanceAnchorID      string
@@ -475,15 +504,16 @@ func (i *IOTA) RecordFulfillment(ctx context.Context, req FulfillmentRequest) (A
 		return AnchorRecord{}, fmt.Errorf("%w: executor or package not configured", ErrUnavailable)
 	}
 	payload := map[string]any{
-		"operation":                   "claim_fulfillment",
-		"package_id":                  i.packageID,
-		"claim_anchor_id":             req.ClaimAnchorID,
-		"planting_record_id":          req.PlantingRecordID,
-		"provenance_anchor_id":        req.ProvenanceAnchorID,
-		"actual_units":                req.ActualUnitsPlanted,
-		"claimed_units":               req.ClaimedUnits,
-		"mrv_project_did":             req.MRVProjectDID,
-		"certificates_issued_count":   req.CertificatesIssuedCount,
+		"operation":                 "claim_fulfillment",
+		"package_id":                i.packageID,
+		"manager_cap_object_id":     req.ManagerCapObjectID,
+		"claim_anchor_id":           req.ClaimAnchorID,
+		"planting_record_id":        req.PlantingRecordID,
+		"provenance_anchor_id":      req.ProvenanceAnchorID,
+		"actual_units":              req.ActualUnitsPlanted,
+		"claimed_units":             req.ClaimedUnits,
+		"mrv_project_did":           req.MRVProjectDID,
+		"certificates_issued_count": req.CertificatesIssuedCount,
 	}
 	var res AnchorRecord
 	if err := i.execute(ctx, payload, &res); err != nil {

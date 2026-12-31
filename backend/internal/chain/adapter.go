@@ -27,14 +27,18 @@ type AnchorRequest struct {
 }
 
 type AnchorRecord struct {
-	ObjectID       string `json:"object_id"`
+	// The executor answers with `objectId` for every operation; `object_id`
+	// here would silently decode to an empty string.
+	ObjectID       string `json:"objectId"`
 	TransactionRef string `json:"transaction_reference"`
 	Commitment     string `json:"commitment"`
 	IssuerDID      string `json:"issuer_did"`
 	Status         string `json:"status"`
 	Network        string `json:"network"`
-	SupersededByID string `json:"superseded_by_id,omitempty"`
-	Revoked        bool   `json:"revoked"`
+	// The deployed ProvenanceAnchor has `superseded: bool`; there is no
+	// superseded_by_id field on chain.
+	Superseded bool `json:"superseded"`
+	Revoked    bool `json:"revoked"`
 }
 
 type Adapter interface {

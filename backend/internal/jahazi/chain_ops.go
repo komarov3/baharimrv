@@ -219,7 +219,17 @@ func (c *ChainOps) CreatePlantingRecord(
 		isVerified = attestation.Decision == models.DecisionApprove
 	}
 
+	// planting_record::create_planting_record and append_planting_entry are both
+	// gated on &ManagerCap; there is no cap-less path on-chain.
+	managerCap := c.managerCapFor(activity.ManagerID)
+	if managerCap == "" {
+		c.logger.Warn("project manager has no on-chain ManagerCap — skipping PlantingRecord",
+			"projectId", project.ID, "managerId", activity.ManagerID)
+		return "", nil
+	}
+
 	res, err := c.adapter.CreatePlantingRecord(ctx, chain.PlantingRecordRequest{
+		ManagerCapObjectID:      managerCap,
 		ProjectDID:              projectDID,
 		LedgerObjectID:          project.LedgerObjectID,
 		ProvenanceAnchorID:      provenanceAnchorObjectID,
@@ -253,6 +263,7 @@ func (c *ChainOps) CreatePlantingRecord(
 		defer cancel()
 		co2eMg := int64(float64(planted) * 4355) // 4.355 kg/tree × 1000
 		if _, err := c.adapter.AppendPlantingEntry(bgCtx, chain.PlantingEntryRequest{
+			ManagerCapObjectID:  managerCap,
 			LedgerObjectID:      project.LedgerObjectID,
 			PlantingRecordID:    res.ObjectID,
 			ProvenanceAnchorID:  provenanceAnchorObjectID,
@@ -277,8 +288,14 @@ func (c *ChainOps) RecordFulfillment(
 	claimedUnits int,
 	projectDID string,
 	certsIssued int,
+	managerCapObjectID string,
 ) (string, error) {
+	if managerCapObjectID == "" {
+		c.logger.Warn("no on-chain ManagerCap — skipping RecordFulfillment", "projectDID", projectDID)
+		return "", nil
+	}
 	res, err := c.adapter.RecordFulfillment(ctx, chain.FulfillmentRequest{
+		ManagerCapObjectID:      managerCapObjectID,
 		ClaimAnchorID:           claimAnchorObjectID,
 		PlantingRecordID:        plantingRecordObjectID,
 		ProvenanceAnchorID:      provenanceAnchorObjectID,
@@ -295,6 +312,20 @@ func (c *ChainOps) RecordFulfillment(
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+
+// managerCapFor resolves the ManagerCap object issued to a user during identity
+// provisioning. The deployed conservation_chain gates planting entries on
+// &ManagerCap, so the write cannot be attempted without it.
+func (c *ChainOps) managerCapFor(userID string) string {
+	if userID == "" {
+		return ""
+	}
+	var provision models.IdentityProvision
+	if err := c.db.Where("user_id = ? AND role_cap_object_id <> ''", userID).First(&provision).Error; err != nil {
+		return ""
+	}
+	return provision.RoleCapObjectID
+}
 
 func contributorMerkleRoot(req *models.RestorationRequest) string {
 	// Hash the contributor JSON as a placeholder Merkle root.

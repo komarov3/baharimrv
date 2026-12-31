@@ -163,6 +163,9 @@ func (s *Service) checkChain(ctx context.Context, snapshot Snapshot) Check {
 	case err != nil:
 		check.Status = unavailable
 		check.Detail = "The testnet readback is unavailable, so the commitment cannot be confirmed right now."
+	case record.Superseded:
+		check.Status = failed
+		check.Detail = "The anchor object is marked superseded on-chain, so this is not the authoritative version."
 	case record.Commitment != snapshot.Chain.Commitment:
 		check.Status = failed
 		check.Detail = "The on-chain commitment differs from the proof snapshot."
