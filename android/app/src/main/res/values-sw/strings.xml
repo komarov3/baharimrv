@@ -7,7 +7,7 @@
     <string name="satellite_loading_passes">Inapakia picha za setilaiti…</string>
     <string name="satellite_loading_change">Inapakia mabadiliko ya NDVI…</string>
     <string name="satellite_acquired_label">Ilichukuliwa %1$s</string>
-    <string name="satellite_marker_no_ndvi">NDVI haipatikani kwa ploti hii</string>
+    <string name="satellite_marker_no_ndvi">NDVI haipatikani kwa kigawo hiki</string>
     <string name="satellite_osm_attribution">© Wachangiaji wa OpenStreetMap</string>
     <string name="satellite_sandbox_title">Hali ya majaribio</string>
     <string name="satellite_sandbox_body">Picha halisi za Sentinel-2 hazijawekwa. Takwimu hapa chini ni za majaribio tu; zinaonyesha mfumo unavyofanya kazi lakini hazitokani na picha halisi ya mradi huu.</string>
@@ -20,9 +20,9 @@
     <string name="satellite_change_baseline">Wastani wa msingi</string>
     <string name="satellite_change_delta">Mabadiliko</string>
     <string name="satellite_change_coverage">Ufunikaji</string>
-    <string name="satellite_change_coverage_value">%1$d%% kwenye ploti %2$d</string>
+    <string name="satellite_change_coverage_value">%1$d%% kwenye vigawo %2$d</string>
     <string name="satellite_partial_title">Ufunikaji usiokamilika</string>
-    <string name="satellite_partial_body" formatted="false">Chini ya 60% ya ploti za mradi zimepimwa kwenye picha hii. Chukulia takwimu kama mwongozo; picha angavu zaidi itaiboresha.</string>
+    <string name="satellite_partial_body" formatted="false">Chini ya 60% ya vigawo vya mradi zimepimwa kwenye picha hii. Chukulia takwimu kama mwongozo; picha angavu zaidi itaiboresha.</string>
     <string name="satellite_acquisitions_title">Picha zilizokusanywa</string>
     <string name="satellite_acquisitions_empty_title">Hakuna picha bado</string>
     <string name="satellite_acquisitions_empty_detail">Picha ya Sentinel-2 inapolinganishwa na mradi huu, kila picha itaorodheshwa hapa ikiwa na kiwango cha mawingu na hali ya kichakato.</string>
@@ -36,7 +36,7 @@
     <string name="satellite_legend_dense">Mimea minene</string>
     <string name="satellite_legend_generic">Kipimo cha NDVI</string>
     <string name="app_name">BahariMRV</string>
-    <string name="satellite_loading_overlay">Inapakia picha za satelaiti…</string>
+    <string name="satellite_loading_overlay">Inapakia picha za setilaiti…</string>
     <string name="satellite_missing_title">Bado hakuna muhtasari wa picha</string>
     <string name="satellite_missing_body">Muhtasari wa Sentinel-2 haujapatikana bado kwa mradi huu. Tumia “Angalia picha mpya” hapa chini ili kuuomba.</string>
     <string name="onboarding_restoring">Inaandaa eneo lako la kazi…</string>
@@ -49,7 +49,7 @@
     <string name="onboarding_step_counter">Hatua %1$d kati ya %2$d</string>
     <string name="onboarding_example_note">Maadili ya mfano kutoka kwenye mradi wa mfano, si rekodi zako za moja kwa moja.</string>
     <string name="onboarding_role_manager">Meneja</string>
-    <string name="onboarding_role_manager_detail">Miradi, viwanja na shughuli</string>
+    <string name="onboarding_role_manager_detail">Miradi, vigawo na shughuli</string>
     <string name="onboarding_role_monitor">Mfuatiliaji</string>
     <string name="onboarding_role_monitor_detail">Rekodi za uwandani bila mtandao</string>
     <string name="onboarding_role_verifier">Mthibitishaji</string>
@@ -66,19 +66,19 @@
     <string name="onboarding_step_role_hint">Ruhusa zinatoka kwenye akaunti yako, si kwenye skrini hii. Badilisha lengo baadaye kutoka kwenye Wasifu.</string>
     <string name="onboarding_step_project_eyebrow">Miradi</string>
     <string name="onboarding_step_project_title">Fungua mradi wa uhifadhi</string>
-    <string name="onboarding_step_project_body">Mradi huunganisha maeneo yake, viwanja, wafuatiliaji na shughuli chini ya dashibodi moja, hivyo timu ya uwandani na mthibitishaji husoma rekodi moja.</string>
-    <string name="onboarding_step_project_hint">Unabadilisha miradi kutoka kichwani mwa dashibodi; kila mradi huhifadhi viwanja na ushahidi wake.</string>
+    <string name="onboarding_step_project_body">Mradi huunganisha maeneo yake, vigawo, wafuatiliaji na shughuli chini ya dashibodi moja, hivyo timu ya uwandani na mthibitishaji husoma rekodi moja.</string>
+    <string name="onboarding_step_project_hint">Unabadilisha miradi kutoka kichwani mwa dashibodi; kila mradi huhifadhi vigawo na ushahidi wake.</string>
     <string name="onboarding_step_capture_eyebrow">Ukusanyaji uwandani</string>
-    <string name="onboarding_step_capture_title">Rekodi ushahidi kwenye kivanja</string>
+    <string name="onboarding_step_capture_title">Rekodi ushahidi kwenye kigawo</string>
     <string name="onboarding_step_capture_body">Fomu za upandaji na ufuatiliaji huhifadhiwa kwenye kifaa hiki pamoja na GPS, idadi na media, kisha husawazishwa mtandao unaporejea.</string>
     <string name="onboarding_step_capture_hint">Rekodi zilizo kwenye foleni hubaki kwenye simu hadi seva ikipokea. Hakuna kinachotupiliwa mbali kwa sababu ya kutokuwa mtandaoni.</string>
-    <string name="onboarding_step_satellite_eyebrow">Satelaiti</string>
-    <string name="onboarding_step_satellite_title">Angalia muktadha wa satelaiti</string>
-    <string name="onboarding_step_satellite_body">Linganisha mpaka wa kivanja na ishara ya mimea na maelezo ya uwandani kabla ya kitu chochote kutumwa kwa uthibitishaji. Tiles za karibuni hubaki kwenye kache kwa matumizi nje ya mtandao.</string>
+    <string name="onboarding_step_satellite_eyebrow">Setilaiti</string>
+    <string name="onboarding_step_satellite_title">Angalia muktadha wa setilaiti</string>
+    <string name="onboarding_step_satellite_body">Linganisha mpaka wa kigawo na ishara ya mimea na maelezo ya uwandani kabla ya kitu chochote kutumwa kwa uthibitishaji. Tiles za karibuni hubaki kwenye kache kwa matumizi nje ya mtandao.</string>
     <string name="onboarding_step_satellite_hint">NDVI ni ishara ya mimea, si hesabu ya kupona kwa miche wala uthibitishaji wa kaboni. Mawingu, kivuli na mabadiliko ya maji baharini hupunguza ubora wa picha.</string>
     <string name="onboarding_step_verification_eyebrow">Uthibitishaji</string>
     <string name="onboarding_step_verification_title">Kagua mnyororo wa ushahidi</string>
-    <string name="onboarding_step_verification_body">Wathibitishaji hufanya kazi kwenye foleni ya shughuli zinazosubiri uamuzi huru, wakikagua rekodi za ufuatiliaji, media na muktadha wa satelaiti kwa pamoja.</string>
+    <string name="onboarding_step_verification_body">Wathibitishaji hufanya kazi kwenye foleni ya shughuli zinazosubiri uamuzi huru, wakikagua rekodi za ufuatiliaji, media na muktadha wa setilaiti kwa pamoja.</string>
     <string name="onboarding_step_verification_hint">Uamuzi hurekodiwa dhidi ya shughuli, si dhidi ya skrini hii.</string>
     <string name="onboarding_step_ledger_eyebrow">Daftari la uthibitisho</string>
     <string name="onboarding_step_ledger_title">Fuatilia rekodi</string>
@@ -93,18 +93,18 @@
     <string name="onboarding_project_name">Kurejesha mizizi ya Mikoko Park</string>
     <string name="onboarding_project_subtitle">Dashibodi ya mradi · Eneo 1</string>
     <string name="onboarding_stat_site">Eneo</string>
-    <string name="onboarding_stat_plots">Viwanja</string>
+    <string name="onboarding_stat_plots">Vigawo</string>
     <string name="onboarding_stat_monitors">Wafuatiliaji</string>
     <string name="onboarding_action_planting">Upandaji</string>
-    <string name="onboarding_action_satellite">Satelaiti</string>
+    <string name="onboarding_action_satellite">Setilaiti</string>
     <string name="onboarding_action_verification">Uthibitishaji</string>
-    <string name="onboarding_plots_title">Viwanja katika mradi huu</string>
+    <string name="onboarding_plots_title">Vigawo katika mradi huu</string>
     <string name="onboarding_plot_one">MIKOKO-P1</string>
     <string name="onboarding_plot_one_detail">2.5 ha · Rhizophora mucronata</string>
     <string name="onboarding_plot_two">MIKOKO-P2</string>
     <string name="onboarding_plot_two_detail">2.5 ha · Avicennia marina</string>
     <string name="onboarding_capture_card_title">Rekodi mpya ya ufuatiliaji</string>
-    <string name="onboarding_field_plot">Kivanja</string>
+    <string name="onboarding_field_plot">Kigawo</string>
     <string name="onboarding_field_plot_value">MIKOKO-P1</string>
     <string name="onboarding_field_gps">GPS</string>
     <string name="onboarding_field_gps_value">-4.0532, 39.6741</string>
@@ -119,7 +119,7 @@
     <string name="onboarding_evidence_photo">Picha iko kwenye foleni</string>
     <string name="onboarding_evidence_voice">Sauti iko kwenye foleni</string>
     <string name="onboarding_evidence_sync">Usawazishaji unasubiri</string>
-    <string name="onboarding_satellite_plot_badge">Kivanja MIKOKO-P1</string>
+    <string name="onboarding_satellite_plot_badge">Kigawo MIKOKO-P1</string>
     <string name="onboarding_satellite_ndvi_value">0.62</string>
     <string name="onboarding_satellite_ndvi_label">NDVI</string>
     <string name="onboarding_satellite_cloud_value" formatted="false">18%</string>
@@ -127,7 +127,7 @@
     <string name="onboarding_satellite_tiles_value">Kwenye kache</string>
     <string name="onboarding_satellite_tiles_label">Tiles</string>
     <string name="onboarding_scenes_title">Kipimo cha ishara ya mimea</string>
-    <string name="onboarding_scenes_note">Kipimo hicho hicho hutumiwa kwenye skrini ya satelaiti. Hupima kijani cha korona, si idadi ya miche.</string>
+    <string name="onboarding_scenes_note">Kipimo hicho hicho hutumiwa kwenye skrini ya setilaiti. Hupima kijani cha korona, si idadi ya miche.</string>
     <string name="onboarding_verification_card_title">Shughuli ya upandaji · MIKOKO-P1</string>
     <string name="onboarding_verification_card_subtitle">Amina Thurei · 388 hai kati ya 420 zilizopandwa</string>
     <string name="onboarding_check_gps">GPS</string>
@@ -135,7 +135,7 @@
     <string name="onboarding_check_survival">Hesabu ya kupona</string>
     <string name="onboarding_check_photo">Picha ya uwandani</string>
     <string name="onboarding_check_height">Urefu</string>
-    <string name="onboarding_check_satellite">Satelaiti</string>
+    <string name="onboarding_check_satellite">Setilaiti</string>
     <string name="onboarding_decision_approve">Idhinisha</string>
     <string name="onboarding_decision_request">Omba zaidi</string>
     <string name="onboarding_decision_preview">Onyesho la vitendo vya mthibitishaji</string>
@@ -157,7 +157,7 @@
     <string name="settings_language_system">Lugha ya mfumo</string>
     <string name="settings_language_english">Kiingereza</string>
     <string name="settings_language_swahili">Kiswahili</string>
-    <string name="settings_satellite_notifications">Arifa za mzunguko wa satelaiti</string>
+    <string name="settings_satellite_notifications">Arifa za mzunguko wa setilaiti</string>
     <string name="settings_satellite_notifications_detail">Pokea arifa pindi mzunguko wa Sentinel-2 unapotarajiwa ndani ya saa 24 au umekamilika hivi karibuni kwa miradi yako.</string>
     <string name="settings_notifications_permission_needed">Ruhusa ya arifa haijatolewa. Iwezeshe kwenye mipangilio ya mfumo ili kupokea arifa za mzunguko.</string>
 
@@ -402,7 +402,7 @@
     <string name="home_alerts_none">Hakuna araha zilizo wazi. Seva hairudishi araha za mradi kwa sasa.</string>
     <string name="home_alerts_sheet_subtitle">Matengenezo yaliyorudishwa na seva na hatua zinazofuata</string>
     <string name="home_alerts_sheet_title">Araha za mradi</string>
-    <string name="home_bar_subtitle_sites">Dashibodi ya mradi · tovuti %1$d</string>
+    <string name="home_bar_subtitle_sites">Dashibodi ya mradi · maeneo %1$d</string>
     <string name="home_baseline_mean">Wastani wa msingi %1$s</string>
     <string name="home_cd_open_alerts">Fungua araha za mradi</string>
     <string name="home_chip_no_imagery">hakuna taswira</string>
@@ -441,7 +441,7 @@
     <string name="home_provenance_methodology">Mbinu</string>
     <string name="home_provenance_methodology_period">Kipindi cha mbinu</string>
     <string name="home_result_hash">Hash ya matokeo</string>
-    <string name="home_row_no_site_detail">Hakuna maelezo ya tovuti</string>
+    <string name="home_row_no_site_detail">Hakuna maelezo ya eneo</string>
     <string name="home_satellite_coverage" formatted="false">Ufunikaji %1$d%% kwa vigawo %2$d</string>
     <string name="home_scene_acquired">Taswira imepatikana %1$s</string>
     <string name="home_section_authorized_projects">Miradi iliyoidhinishwa</string>
@@ -731,12 +731,12 @@
     <string name="plant_label_attestation">Ushuhuda</string>
     <string name="plant_no_attestation">Hakuna ushuhuda uliorekodiwa</string>
     <string name="plant_evidence_monitor_title">Rekodi ya ufuatiliaji · yenye ushuhuda</string>
-    <string name="plant_evidence_none">Hakuna ushahada wa ufuatiliaji uliounganishwa</string>
+    <string name="plant_evidence_none">Hakuna ushahidi wa ufuatiliaji uliounganishwa</string>
     <string name="plant_caption_photo_media">Picha %1$d · %2$s</string>
-    <string name="plant_evidence_row">Ushahada %1$d · %2$s</string>
+    <string name="plant_evidence_row">Ushahidi %1$d · %2$s</string>
     <string name="plant_word_item">kipengee</string>
     <string name="plant_no_preview">Hakuna onyesho la awali</string>
-    <string name="plant_note_photo_preview_only">Onyesho la awali la picha linapatikana kwa ushahada wa picha pekee.</string>
+    <string name="plant_note_photo_preview_only">Onyesho la awali la picha linapatikana kwa ushahidi wa picha pekee.</string>
     <string name="plant_evidence_manager_title">Upakiaji wa meneja · bila ushuhuda wala uthibitisho wa mnyororo</string>
     <string name="plant_word_none">hakuna</string>
     <string name="plant_evidence_no_photos">Hakuna picha za shughuli zilizounganishwa</string>
@@ -760,8 +760,8 @@
     <string name="plant_src_derived">iliyotokana · hai ÷ iliyopandwa</string>
     <string name="plant_src_not_computable">haiwezi kuhesabiwa</string>
     <string name="plant_cd_photo_preview">Onyesho la awali la picha %1$d</string>
-    <string name="plant_cd_evidence_preview">Ushahada wa %1$s %2$d — hakuna onyesho la picha</string>
-    <string name="plant_cd_selected_photo">Picha ya ushahada iliyochaguliwa</string>
+    <string name="plant_cd_evidence_preview">Ushahidi wa %1$s %2$d — hakuna onyesho la picha</string>
+    <string name="plant_cd_selected_photo">Picha ya ushahidi iliyochaguliwa</string>
     <string name="plant_cd_photo_unavailable">Picha haipatikani</string>
     <string name="plant_cd_close_photo">Funga picha</string>
     <string name="plant_open_fullscreen">Fungua skrini kamili</string>
@@ -1399,8 +1399,8 @@
     <string name="notify_satellite_upcoming_title">Dirisha la Sentinel-2 lilotabiriwa ndani ya saa 24</string>
     <string name="notify_satellite_upcoming_body">%1$s: dirisha la mzunguko unaotarajiwa karibu na %2$s (ratiba ya utabiri, si kunakoliwa kulikothibitishwa)</string>
     <string name="notify_satellite_processed_title">Mpito wa Sentinel-2 ulichakatwa hivi karibuni</string>
-    <string name="notify_satellite_processed_body">%1$s: dirisha la mpito lilimalizika %2$s; angalia ufuatiliaji wa satelaiti kwa upatikaji wa NDVI wa sasa</string>
-    <string name="notify_channel_satellite">Mipito ya satelaiti</string>
+    <string name="notify_satellite_processed_body">%1$s: dirisha la mpito lilimalizika %2$s; angalia ufuatiliaji wa setilaiti kwa upatikaji wa NDVI wa sasa</string>
+    <string name="notify_channel_satellite">Mipito ya setilaiti</string>
     <string name="plant_err_decode_image">Picha ya ushahidi haikusomekika.</string>
     <string name="common_err_http" formatted="false">Ombi kwa seva limeshindikana (HTTP %1$d). Hakuna hali ya mafanikio iliyochukuliwa kuwepo.</string>
     <string name="home_action_change">Badilisha</string>
@@ -1410,7 +1410,7 @@
     <string name="plant_photo_choose">Chagua kutoka matunzo / faili</string>
     <string name="plant_word_queued">Iko foleni</string>
     <string name="plant_label_species">Spishi</string>
-    <string name="plant_group_evidence">Ushahada</string>
+    <string name="plant_group_evidence">Ushahidi</string>
     <string name="plant_label_ledger">Kumbukumbu</string>
     <string name="plant_fig_planted">Iliyopandwa</string>
     <string name="plant_fig_alive">Hai</string>
@@ -1487,7 +1487,7 @@
     <string name="share_chooser_open">Fungua %1$s</string>
     <string name="share_chooser_share">Shiriki %1$s</string>
     <string name="download_saved_summary" formatted="false">%1 • bajti %2 • imehifadhiwa kwenye hifadhi ya programu ya kifaa hiki</string>
-    <string name="home_action_satellite">Satelaiti</string>
+    <string name="home_action_satellite">Setilaiti</string>
     <string name="mon_field_alive">Zilizo hai</string>
     <string name="mon_field_planted">Zilizopandwa</string>
     <string name="proj_field_species">Spishi</string>
@@ -1669,20 +1669,20 @@
     <string name="repo_err_original_evidence_missing">Faili asili ya ushahidi haipo</string>
     <string name="repo_err_evidence_open">Ushahidi haukufunguliwa</string>
     <string name="proof_check_fallback">Ukaguzi</string>
-    <string name="plant_cond_hint">Chagua kiwanja ili kujaza majareto na hali ya hewa kiotomatiki, au ingiza hapa chini.</string>
-    <string name="plant_cond_fetching">Inapakua majareto na hali ya hewa moja kwa moja kwa kiwanja hiki…</string>
+    <string name="plant_cond_hint">Chagua kigawo ili kujaza majareto na hali ya hewa kiotomatiki, au ingiza hapa chini.</string>
+    <string name="plant_cond_fetching">Inapakua majareto na hali ya hewa moja kwa moja kwa kigawo hiki…</string>
     <string name="plant_cond_fetching_short">Inapakua…</string>
     <string name="plant_cond_autofilled">Jareto na hali ya hewa zimejazwa kiotomatiki · gusa kurekebisha</string>
     <string name="plant_cond_autofill_btn">Jaza moja kwa moja</string>
     <string name="plant_sub_conditions_autofilled">Majareto na hali ya hewa zimejazwa · angalia au hariri ndani</string>
-    <string name="plant_cond_select_plot">Chagua kiwanja kwanza ili kupata majareto na hali ya hewa yake</string>
-    <string name="plant_cond_select_plot_short">Chagua kiwanja</string>
+    <string name="plant_cond_select_plot">Chagua kigawo kwanza ili kupata majareto na hali ya hewa yake</string>
+    <string name="plant_cond_select_plot_short">Chagua kigawo</string>
     <string name="plant_cond_unavailable_both">Majareto na hali ya hewa moja kwa moja hazipatikani. Ingiza hali kwa mkono.</string>
     <string name="plant_cond_unavailable_weather">Hali ya hewa haipatikani; majareto yamejazwa. Ingiza hali ya hewa kwa mkono.</string>
     <string name="plant_cond_unavailable_tide">Majareto hayapatikani; hali ya hewa imejazwa. Ingiza majareto kwa mkono.</string>
     <string name="mon_env_autofill">Jaza majareto na hali ya hewa</string>
     <string name="mon_env_fetching">Inapakua majareto na hali ya hewa moja kwa moja…</string>
     <string name="mon_env_added">Majareto na hali ya hewa zimeongezwa kwenye uchunguzi · hariri huru</string>
-    <string name="mon_env_need_location">Chagua kiwanja au chukua kuratibu kwanza ili kupata majareto na hali ya hewa</string>
+    <string name="mon_env_need_location">Chagua kigawo au chukua kuratibu kwanza ili kupata majareto na hali ya hewa</string>
     <string name="mon_env_unavailable">Majareto na hali ya hewa hazikupatikana. Ingiza uchunguzi kwa mkono.</string>
 </resources>
