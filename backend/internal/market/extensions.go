@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"path/filepath"
 	"strings"
 	"time"
@@ -24,7 +25,7 @@ import (
 // ─── Batch Issuance Certificate Upload / Download ─────────────────────────────
 
 func (s *Service) AttachBatchCertificate(userID, batchID string, isAdmin bool, filename, mimeType string, body io.Reader) (models.CreditBatch, error) {
-	if s.evidence == nil {
+	if s.evidence == nil || s.pruner == nil {
 		return models.CreditBatch{}, fmt.Errorf("%w: certificate storage is unavailable", ErrUnavailable)
 	}
 	var batch models.CreditBatch
@@ -61,6 +62,7 @@ func (s *Service) AttachBatchCertificate(userID, batchID string, isAdmin bool, f
 		mimeType = "application/pdf"
 	}
 	now := s.now()
+	previous := batch.CertificateURI
 	updates := map[string]any{
 		"certificate_uri":    uri,
 		"certificate_name":   safeName,
@@ -69,7 +71,18 @@ func (s *Service) AttachBatchCertificate(userID, batchID string, isAdmin bool, f
 		"updated_at":         now,
 	}
 	if err := s.db.Model(&models.CreditBatch{}).Where("id = ?", batch.ID).Updates(updates).Error; err != nil {
+		// No row ever named the new object, so it is unreachable the moment this
+		// returns. Leaving it means every refused upload adds a blob to the store.
+		_ = s.evidence.Delete(uri)
 		return models.CreditBatch{}, err
+	}
+	if previous != "" && previous != uri {
+		// The reference check covers every table that can name a stored object, not
+		// just batches: a certificate path is the evidence store's, and a row in
+		// another table could be pointing at the same file.
+		if err := s.pruner.Release(context.Background(), previous); err != nil {
+			slog.Warn("replaced certificate could not be removed", "error", err)
+		}
 	}
 	if err := s.db.Where("id = ?", batch.ID).First(&batch).Error; err != nil {
 		return models.CreditBatch{}, err

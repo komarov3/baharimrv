@@ -43,6 +43,8 @@ type Service struct {
 	// retryDelay is the pause between attempts at a failed provider call. It is a
 	// field so a test can drive the retry path without waiting out the real one.
 	retryDelay time.Duration
+	// tileRetention is how long an unserved scene keeps its tiles on the volume.
+	tileRetention time.Duration
 }
 
 // Options is what the environment says about imagery. Mode still decides how
@@ -58,10 +60,18 @@ type Options struct {
 	// TileCacheCapacity defaults to DefaultTileCacheEntries when zero. A test
 	// can shrink it to drive the eviction path without a large render.
 	TileCacheCapacity int
+	// TileRetention is how long a scene that no active summary names may keep its
+	// tiles on the shared volume. Zero means DefaultTileRetention; a deployment that
+	// refreshes rarely should raise it so a re-render can reuse the granule.
+	TileRetention time.Duration
 }
 
 func NewService(db *gorm.DB, opts Options) *Service {
-	service := &Service{db: db, mode: opts.Mode, now: time.Now, retryDelay: jobRetryDelay}
+	retention := opts.TileRetention
+	if retention <= 0 {
+		retention = DefaultTileRetention
+	}
+	service := &Service{db: db, mode: opts.Mode, now: time.Now, retryDelay: jobRetryDelay, tileRetention: retention}
 	switch opts.Provider {
 	case ProviderOpenData:
 		service.provider = NewOpenDataStac(opts.WorkerURL, opts.WorkerToken)

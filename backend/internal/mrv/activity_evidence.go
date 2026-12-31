@@ -82,7 +82,14 @@ func (s *Service) UploadActivityEvidence(userID, activityID string, manifest Evi
 			return evidenceError(err)
 		}
 		object = models.ActivityEvidence{ID: id, ActivityID: activityID, Kind: "photo", StorageURI: uri, SHA256: hash, MediaType: mediaType, SizeBytes: size, CreatedAt: s.now().UTC()}
-		return tx.Create(&object).Error
+		if err := tx.Create(&object).Error; err != nil {
+			// The rollback drops the row and leaves the bytes: Put renamed them into
+			// place outside the transaction, so a refused insert is a file nothing
+			// can ever name.
+			_ = s.evidence.Delete(uri)
+			return err
+		}
+		return nil
 	})
 	return object, err
 }

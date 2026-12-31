@@ -56,11 +56,14 @@ var (
 )
 
 type Service struct {
-	db              *gorm.DB
-	projects        *mrv.Service
-	anchors         *provenance.Service
-	stepUp          *auth.StepUp
-	evidence        *evidence.Store
+	db       *gorm.DB
+	projects *mrv.Service
+	anchors  *provenance.Service
+	stepUp   *auth.StepUp
+	evidence *evidence.Store
+	// pruner answers whether a stored object the service has stopped referencing is
+	// still named by any row, which the store alone cannot know.
+	pruner          *evidence.Pruner
 	chainAdapter    chain.Adapter
 	registryAdapter RegistryAdapter
 	paymentAdapter  PaymentAdapter
@@ -82,11 +85,15 @@ func NewService(db *gorm.DB, projects *mrv.Service, anchors *provenance.Service,
 	}
 }
 
-func (s *Service) SetEvidenceStore(store *evidence.Store) { s.evidence = store }
-func (s *Service) SetChainAdapter(adapter chain.Adapter)  { s.chainAdapter = adapter }
-func (s *Service) SetRegistryAdapter(a RegistryAdapter)   { s.registryAdapter = a }
-func (s *Service) SetPaymentAdapter(a PaymentAdapter)     { s.paymentAdapter = a }
-func (s *Service) SetKYCVerifier(v KYCVerifier)           { s.kycVerifier = v }
+// SetEvidenceStore hands the marketplace the content store certificates are written
+// into and the pruner that decides whether a replaced file is still wanted.
+func (s *Service) SetEvidenceStore(store *evidence.Store, pruner *evidence.Pruner) {
+	s.evidence, s.pruner = store, pruner
+}
+func (s *Service) SetChainAdapter(adapter chain.Adapter) { s.chainAdapter = adapter }
+func (s *Service) SetRegistryAdapter(a RegistryAdapter)  { s.registryAdapter = a }
+func (s *Service) SetPaymentAdapter(a PaymentAdapter)    { s.paymentAdapter = a }
+func (s *Service) SetKYCVerifier(v KYCVerifier)          { s.kycVerifier = v }
 
 type RegistryBlock struct {
 	Name      string `json:"name"`

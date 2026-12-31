@@ -15,9 +15,11 @@ package satellite
 
 import (
 	"container/list"
+	"context"
 	"fmt"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // DefaultTileCacheEntries is the number of rendered PNGs kept warm. It is sized
@@ -91,6 +93,28 @@ func (c *TileCache) Get(keyPrefix string, z, x, y int) ([]byte, error) {
 // not mask an absent store; a nil inner keeps the overlay honest about the
 // missing tile base URL.
 func (c *TileCache) Available() bool { return c.inner != nil && c.inner.Available() }
+
+// scenePruner is what an inner store may implement to give up disk it holds for
+// scenes nobody serves any more. Only the shared volume has bytes this process
+// owns: a worker-backed store keeps its tiles on the worker's disk, which the API
+// must not reach into.
+type scenePruner interface {
+	DeleteOlderThan(ctx context.Context, cutoff time.Time, keep func(prefix string) (bool, error)) (int, error)
+}
+
+// PruneScenes drops superseded scene directories from the inner store and reports
+// how many went. A store without a disk answer to this — a worker-backed store,
+// or no store at all — is left alone rather than reported as a failure.
+func (c *TileCache) PruneScenes(ctx context.Context, cutoff time.Time, keep func(prefix string) (bool, error)) (int, error) {
+	if c == nil {
+		return 0, nil
+	}
+	pruner, ok := c.inner.(scenePruner)
+	if !ok {
+		return 0, nil
+	}
+	return pruner.DeleteOlderThan(ctx, cutoff, keep)
+}
 
 // Stats is the pair of counters the admin route prints. They are int64 so the
 // JSON envelope stays a number, not a struct.

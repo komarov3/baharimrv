@@ -2,6 +2,7 @@ package satellite
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -261,5 +262,125 @@ func TestVolumeStoreReadsARealTile(t *testing.T) {
 		if got[i] != want[i] {
 			t.Fatalf("byte %d = %#x, want %#x", i, got[i], want[i])
 		}
+	}
+}
+
+// writeScene lays down one "<project>/<scene>" directory the way the worker does and
+// returns the scene path so the test can age it.
+func writeScene(t *testing.T, root, prefix string, age time.Duration) string {
+	t.Helper()
+	scene := filepath.Join(root, filepath.FromSlash(prefix))
+	tile := filepath.Join(scene, "14", "9012", "7234.png")
+	if err := os.MkdirAll(filepath.Dir(tile), 0o750); err != nil {
+		t.Fatalf("prepare %s: %v", prefix, err)
+	}
+	if err := os.WriteFile(tile, []byte{0x89, 0x50, 0x4e, 0x47}, 0o600); err != nil {
+		t.Fatalf("write tile for %s: %v", prefix, err)
+	}
+	stamp := time.Now().Add(-age)
+	if err := os.Chtimes(tile, stamp, stamp); err != nil {
+		t.Fatalf("age %s: %v", prefix, err)
+	}
+	return scene
+}
+
+func TestVolumeStorePrunesSupersededScenesOnly(t *testing.T) {
+	root := t.TempDir()
+	current := writeScene(t, root, "proj-one/S2_ACTIVE", 60*24*time.Hour)
+	baseline := writeScene(t, root, "proj-one/S2_BASELINE", 60*24*time.Hour)
+	superseded := writeScene(t, root, "proj-one/S2_OLD", 60*24*time.Hour)
+	// A render that is still running writes files as it goes, so a directory holding a
+	// fresh file is left alone even though nothing references its scene yet.
+	inFlight := writeScene(t, root, "proj-two/S2_FRESH", time.Minute)
+	// A directory this layout could not have produced is not the sweep's to remove.
+	foreign := writeScene(t, root, "proj three/S2_OLD", 60*24*time.Hour)
+	empty := filepath.Join(root, "proj-four")
+	if err := os.MkdirAll(empty, 0o750); err != nil {
+		t.Fatalf("prepare empty project: %v", err)
+	}
+
+	asked := make([]string, 0, 4)
+	removed, err := NewVolumeStore(root).DeleteOlderThan(context.Background(),
+		time.Now().UTC().Add(-24*time.Hour), func(prefix string) (bool, error) {
+			asked = append(asked, prefix)
+			return strings.HasSuffix(prefix, "S2_ACTIVE") || strings.HasSuffix(prefix, "S2_BASELINE"), nil
+		})
+	if err != nil {
+		t.Fatalf("prune: %v", err)
+	}
+	if removed != 1 {
+		t.Fatalf("removed %d scenes, want the one superseded one", removed)
+	}
+	if _, err := os.Stat(superseded); !errors.Is(err, os.ErrNotExist) {
+		t.Error("superseded scene survived")
+	}
+	for _, kept := range []string{current, baseline, inFlight, foreign} {
+		if _, err := os.Stat(kept); err != nil {
+			t.Errorf("%s should have survived: %v", kept, err)
+		}
+	}
+	if _, err := os.Stat(empty); !errors.Is(err, os.ErrNotExist) {
+		t.Error("project directory left behind with no scenes in it")
+	}
+	for _, prefix := range asked {
+		if strings.HasPrefix(prefix, "proj three") {
+			t.Fatalf("the sweep asked about a prefix the read path would refuse: %q", prefix)
+		}
+	}
+}
+
+func TestVolumeStorePruneNeedsNoMoreThanARoot(t *testing.T) {
+	ctx := context.Background()
+	var absent *VolumeStore
+	if removed, err := absent.DeleteOlderThan(ctx, time.Now(), nil); removed != 0 || err != nil {
+		t.Fatalf("nil store pruned %d scenes with %v", removed, err)
+	}
+	missing := &VolumeStore{root: filepath.Join(t.TempDir(), "not-mounted")}
+	if removed, err := missing.DeleteOlderThan(ctx, time.Now(), nil); removed != 0 || err != nil {
+		t.Fatalf("unmounted volume pruned %d scenes with %v", removed, err)
+	}
+	store := NewVolumeStore(t.TempDir())
+	writeScene(t, store.root, "proj-any/S2_OLD", 60*24*time.Hour)
+	if _, err := store.DeleteOlderThan(ctx, time.Now(), func(string) (bool, error) {
+		return false, errors.New("summary lookup failed")
+	}); err == nil {
+		t.Fatal("a failing keep predicate must fail the pass")
+	}
+}
+
+// A scene directory is only stale when every file in it is: the walk has to see the
+// newest tile, not just the first one it opens.
+func TestVolumeStoreKeepsASceneWithAnyFreshTile(t *testing.T) {
+	root := t.TempDir()
+	scene := writeScene(t, root, "proj-five/S2_OLD", 60*24*time.Hour)
+	tile := filepath.Join(scene, "14", "9013", "7234.png")
+	if err := os.MkdirAll(filepath.Dir(tile), 0o750); err != nil {
+		t.Fatalf("prepare zoom directory: %v", err)
+	}
+	if err := os.WriteFile(tile, []byte{0x89, 0x50, 0x4e, 0x47}, 0o600); err != nil {
+		t.Fatalf("write fresh tile: %v", err)
+	}
+	removed, err := NewVolumeStore(root).DeleteOlderThan(context.Background(),
+		time.Now().UTC().Add(-24*time.Hour), nil)
+	if err != nil {
+		t.Fatalf("prune: %v", err)
+	}
+	if removed != 0 {
+		t.Fatalf("a scene with a fresh tile was pruned (%d)", removed)
+	}
+}
+
+// The cache layer only prunes what it can reach: a worker-backed store keeps its
+// pixels on the worker's disk, which this process must not delete.
+func TestTileCachePruneLeavesStoresWithoutADiskAlone(t *testing.T) {
+	ctx := context.Background()
+	worker := NewTileCache(NewWorkerTileStore("http://worker.internal:9000", "token"), 4)
+	removed, err := worker.PruneScenes(ctx, time.Now(), func(string) (bool, error) { return false, nil })
+	if err != nil || removed != 0 {
+		t.Fatalf("worker-backed prune = %d, %v", removed, err)
+	}
+	var none *TileCache
+	if removed, err := none.PruneScenes(ctx, time.Now(), nil); removed != 0 || err != nil {
+		t.Fatalf("nil cache prune = %d, %v", removed, err)
 	}
 }

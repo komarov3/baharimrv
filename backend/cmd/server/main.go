@@ -56,6 +56,10 @@ func run() error {
 	// Publishes revocations that never reached the ledger and picks up AnchorRevoked events
 	// emitted outside the platform. Returns at once for an adapter that cannot do either.
 	go built.Provenance.RevocationRunLoop(background, cfg.RevocationInterval)
+	// Unlinks evidence files no row references any more. Uploads that were interrupted
+	// and certificates that were replaced both leave bytes behind, and nothing on the
+	// request path can tell them from a file a proof still needs.
+	go built.Prune.RunLoop(background, cfg.EvidencePruneInterval)
 	serveErrors := make(chan error, 1)
 	go func() {
 		slog.Info("baharimrv api listening", "address", server.Addr, "environment", cfg.Environment,

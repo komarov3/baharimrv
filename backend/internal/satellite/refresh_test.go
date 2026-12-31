@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +13,7 @@ import (
 	"github.com/baharilink/baharimrv/internal/domain"
 	"github.com/baharilink/baharimrv/internal/models"
 	"github.com/google/uuid"
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
 
@@ -272,5 +275,91 @@ func TestTheLoopStopsWhenItsContextIsCancelled(t *testing.T) {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatalf("the loop ignored its cancellation")
+	}
+}
+
+// A refresh appends a summary row and the volume keeps the pixels of every scene the
+// project has ever shown. Nothing else removes them, so the sweep is the only thing
+// standing between a long-running deployment and a disk full of granules no client can
+// ask for.
+func TestPruneTileScenesKeepsOnlyTheActiveSummary(t *testing.T) {
+	db, projectID, _ := openAOIDatabase(t)
+	root := t.TempDir()
+	service := NewService(db, Options{TilesRoot: root, TileRetention: 72 * time.Hour})
+
+	summarize := func(current, baseline string, endsAt time.Time) {
+		row := models.ProjectNdviSummary{
+			ID: uuid.NewString(), ProjectID: projectID,
+			PeriodStart: endsAt.Add(-DefaultWindow), PeriodEnd: endsAt,
+			CurrentSceneID: current, BaselineSceneID: baseline,
+			CoveragePct: 88, PlotCount: 1, Quality: QualityComplete, AdapterMode: ModeLive,
+			Provider: ProviderOpenData, Result: datatypes.JSON([]byte(`{}`)),
+			ResultHash: "sha256:prune", ProcessingVersion: LiveProcessingVersion,
+			ComputedAt: endsAt, CreatedAt: endsAt,
+		}
+		if err := db.Create(&row).Error; err != nil {
+			t.Fatalf("seed summary for %s: %v", current, err)
+		}
+	}
+	older := time.Now().UTC().Add(-40 * 24 * time.Hour)
+	newer := time.Now().UTC().Add(-10 * 24 * time.Hour)
+	summarize("S2_FIRST", "S2_BASELINE", older)
+	summarize("S2_SECOND", "S2_BASELINE", newer)
+
+	// Every directory is older than the retention window; only the database decides
+	// which of them the project still serves.
+	served := writeScene(t, root, projectID+"/S2_SECOND", 20*24*time.Hour)
+	baseline := writeScene(t, root, projectID+"/S2_BASELINE", 20*24*time.Hour)
+	superseded := writeScene(t, root, projectID+"/S2_FIRST", 20*24*time.Hour)
+	painted := writeScene(t, root, projectID+"/S2_JUST_PAINTED", time.Hour)
+	unsummarised := writeScene(t, root, uuid.NewString()+"/S2_ORPHAN", 20*24*time.Hour)
+
+	removed, err := service.PruneTileScenes(context.Background())
+	if err != nil {
+		t.Fatalf("prune: %v", err)
+	}
+	if removed != 2 {
+		t.Fatalf("pruned %d scenes, want the superseded one and the project with no summary", removed)
+	}
+	for _, kept := range []string{served, baseline, painted} {
+		if _, err := os.Stat(kept); err != nil {
+			t.Errorf("%s should still be on the volume: %v", kept, err)
+		}
+	}
+	for _, gone := range []string{superseded, unsummarised} {
+		if _, err := os.Stat(gone); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s survived the sweep", gone)
+		}
+	}
+}
+
+// The sweep runs inside the refresh loop, so its failure mode has to be a log line: a
+// volume that is not mounted, or a keep query that cannot run, must not stop queued
+// imagery computations.
+func TestRunTilePruneReclaimsASupersededSceneAndKeepsQuietVolumesAlone(t *testing.T) {
+	db, projectID, _ := openAOIDatabase(t)
+	root := t.TempDir()
+	service := NewService(db, Options{TilesRoot: root, TileRetention: 24 * time.Hour})
+	seedSummary(t, service, projectID, "S2_NOW", ModeLive, intPtr(13), intPtr(15))
+	served := writeScene(t, root, projectID+"/S2_NOW", time.Hour)
+	dead := writeScene(t, root, projectID+"/S2_THEN", 48*time.Hour)
+
+	service.runTilePrune(context.Background())
+	if _, err := os.Stat(dead); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("the loop's sweep left a superseded scene behind")
+	}
+	if _, err := os.Stat(served); err != nil {
+		t.Fatalf("the loop's sweep removed the scene still being served: %v", err)
+	}
+
+	// Same call with no volume: logged and forgotten, because the worker owns those
+	// pixels and this process has nothing to delete.
+	absent := NewService(db, Options{TilesRoot: filepath.Join(t.TempDir(), "not-mounted")})
+	absent.runTilePrune(context.Background())
+	// A worker-backed cache answers no-op as well rather than an error the loop would
+	// log every interval.
+	remote := NewService(db, Options{Provider: ProviderOpenData, WorkerURL: "http://worker:9000", WorkerToken: "token"})
+	if removed, err := remote.PruneTileScenes(context.Background()); removed != 0 || err != nil {
+		t.Fatalf("worker-backed sweep = %d, %v", removed, err)
 	}
 }

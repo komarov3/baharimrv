@@ -70,6 +70,16 @@ type Config struct {
 	StripeConnectCountry     string
 
 	EvidenceRoot string
+	// EvidenceRetention is how long a stored evidence object survives without a row
+	// pointing at it. It has to stay above the gap between an upload landing on disk
+	// and its row committing, or the sweep deletes a photo mid-request.
+	EvidenceRetention time.Duration
+	// EvidencePruneInterval is how often the sweep walks the evidence root.
+	EvidencePruneInterval time.Duration
+	// SatelliteTileRetention is how long a scene keeps its rendered tiles after the
+	// project's active summary stops naming it. Tiles are derived pixels the worker
+	// repaints, so this only bounds wasted disk.
+	SatelliteTileRetention time.Duration
 	// ExportsRoot holds rendered admin CSV artefacts until their download window closes.
 	ExportsRoot        string
 	RevocationInterval time.Duration
@@ -220,27 +230,30 @@ func Load() (Config, error) {
 		StripeConnectReturnURL:   value("STRIPE_CONNECT_RETURN_URL", webAppURL+"/app/wallet?stripe=return"),
 		StripeConnectCountry:     value("STRIPE_CONNECT_COUNTRY", "US"),
 
-		EvidenceRoot:        value("EVIDENCE_ROOT", "data/evidence"),
-		ExportsRoot:         value("EXPORTS_ROOT", "data/exports"),
-		RevocationInterval:  duration("REVOCATION_INTERVAL", 15*time.Minute),
-		IOTAExplorerURL:     os.Getenv("IOTA_EXPLORER_URL"),
-		IOTASponsorAddress:  os.Getenv("IOTA_SPONSOR_ADDRESS"),
-		IOTAGasThreshold:    uint64Value("IOTA_GAS_THRESHOLD", 100000000),
-		GasExecutorURL:      os.Getenv("GAS_EXECUTOR_URL"),
-		OIDCIssuer:          value("OIDC_ISSUER", strings.TrimRight(publicURL, "/")),
-		OIDCSigningKeyPEM:   os.Getenv("OIDC_SIGNING_PRIVATE_KEY"),
-		OIDCSigningKeyID:    value("OIDC_SIGNING_KID", "baharimrv-local-development"),
-		FederationClients:   federationClients(os.Getenv("FEDERATION_CLIENTS")),
-		AuthRatePerMinute:   integer("AUTH_RATE_PER_MINUTE", 10),
-		PublicRatePerMinute: integer("PUBLIC_RATE_PER_MINUTE", 30),
-		MaxRequestBytes:     int64(integer("MAX_REQUEST_BYTES", 2*1024*1024)),
-		SeedDemoData:        boolean("SEED_DEMO_DATA", false),
-		DemoSeedPassword:    os.Getenv("DEMO_SEED_PASSWORD"),
-		JahaziEnabled:       boolean("JAHAZI_ENABLED", false),
-		JahaziWebhookURL:    value("JAHAZI_WEBHOOK_URL", ""),
-		JahaziWebhookSecret: os.Getenv("JAHAZI_WEBHOOK_SECRET"),
-		BahariLinkHubURL:    os.Getenv("BAHARILINK_HUB_URL"),
-		BahariLinkAPIKey:    os.Getenv("BAHARILINK_API_KEY"),
+		EvidenceRoot:           value("EVIDENCE_ROOT", "data/evidence"),
+		EvidenceRetention:      duration("EVIDENCE_RETENTION", 24*time.Hour),
+		EvidencePruneInterval:  duration("EVIDENCE_PRUNE_INTERVAL", 6*time.Hour),
+		SatelliteTileRetention: duration("SATELLITE_TILE_RETENTION", 30*24*time.Hour),
+		ExportsRoot:            value("EXPORTS_ROOT", "data/exports"),
+		RevocationInterval:     duration("REVOCATION_INTERVAL", 15*time.Minute),
+		IOTAExplorerURL:        os.Getenv("IOTA_EXPLORER_URL"),
+		IOTASponsorAddress:     os.Getenv("IOTA_SPONSOR_ADDRESS"),
+		IOTAGasThreshold:       uint64Value("IOTA_GAS_THRESHOLD", 100000000),
+		GasExecutorURL:         os.Getenv("GAS_EXECUTOR_URL"),
+		OIDCIssuer:             value("OIDC_ISSUER", strings.TrimRight(publicURL, "/")),
+		OIDCSigningKeyPEM:      os.Getenv("OIDC_SIGNING_PRIVATE_KEY"),
+		OIDCSigningKeyID:       value("OIDC_SIGNING_KID", "baharimrv-local-development"),
+		FederationClients:      federationClients(os.Getenv("FEDERATION_CLIENTS")),
+		AuthRatePerMinute:      integer("AUTH_RATE_PER_MINUTE", 10),
+		PublicRatePerMinute:    integer("PUBLIC_RATE_PER_MINUTE", 30),
+		MaxRequestBytes:        int64(integer("MAX_REQUEST_BYTES", 2*1024*1024)),
+		SeedDemoData:           boolean("SEED_DEMO_DATA", false),
+		DemoSeedPassword:       os.Getenv("DEMO_SEED_PASSWORD"),
+		JahaziEnabled:          boolean("JAHAZI_ENABLED", false),
+		JahaziWebhookURL:       value("JAHAZI_WEBHOOK_URL", ""),
+		JahaziWebhookSecret:    os.Getenv("JAHAZI_WEBHOOK_SECRET"),
+		BahariLinkHubURL:       os.Getenv("BAHARILINK_HUB_URL"),
+		BahariLinkAPIKey:       os.Getenv("BAHARILINK_API_KEY"),
 	}, nil
 }
 

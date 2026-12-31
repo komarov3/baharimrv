@@ -39,6 +39,7 @@ type App struct {
 	Handler    http.Handler
 	DB         *gorm.DB
 	Evidence   *evidence.Store
+	Prune      *evidence.Pruner
 	Satellite  *satellite.Service
 	Market     *market.Service
 	Exports    *exports.Service
@@ -62,6 +63,7 @@ func Build(cfg config.Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
+	pruner := evidence.NewPruner(store, db, cfg.EvidenceRetention)
 	custody, err := identity.NewEnvelopeCustody(cfg.KMSKEK)
 	if err != nil {
 		return nil, err
@@ -80,7 +82,7 @@ func Build(cfg config.Config) (*App, error) {
 	imagery := satellite.NewService(db, satellite.Options{
 		Mode: cfg.SatelliteMode, Provider: cfg.SatelliteProvider,
 		WorkerURL: cfg.S2WorkerURL, WorkerToken: cfg.S2WorkerToken,
-		TilesRoot: cfg.SatelliteTilesRoot,
+		TilesRoot: cfg.SatelliteTilesRoot, TileRetention: cfg.SatelliteTileRetention,
 	})
 	projects := mrv.NewService(db, identities, anchors, imagery, store)
 
@@ -94,7 +96,7 @@ func Build(cfg config.Config) (*App, error) {
 	federation := auth.NewFederationService(db, auth.NewRemoteValidator(cfg.FederationClients), identities, sessions)
 	verifications := verification.NewService(db, identities, anchors, projects, stepUp)
 	marketplace := market.NewService(db, projects, anchors, stepUp, cfg.RegistryMode, cfg.PaymentMode)
-	marketplace.SetEvidenceStore(store)
+	marketplace.SetEvidenceStore(store, pruner)
 	marketplace.SetChainAdapter(adapter)
 	mpesaCertPEM := cfg.MpesaB2CCertPEM
 	if mpesaCertPEM == "" && cfg.MpesaB2CCertPath != "" {
@@ -166,8 +168,8 @@ func Build(cfg config.Config) (*App, error) {
 			JahaziChain:   jahaziChain,
 			Notifications: notifier,
 		}),
-		DB: db, Evidence: store, Satellite: imagery, Market: marketplace, Exports: exportSvc,
-		Provenance: anchors,
+		DB: db, Evidence: store, Prune: pruner, Satellite: imagery, Market: marketplace,
+		Exports: exportSvc, Provenance: anchors,
 	}, nil
 }
 

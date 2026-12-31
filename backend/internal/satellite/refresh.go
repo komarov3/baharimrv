@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/baharilink/baharimrv/internal/domain"
@@ -46,6 +47,11 @@ const (
 	// because a process that died mid-run would otherwise hold the single-flight lock
 	// forever and lock the project out of refresh.
 	stuckJobAfter = 40 * time.Minute
+
+	// tilePruneInterval is how often the refresh loop looks at the tile volume. It is
+	// deliberately far slower than the job poll: a sweep walks a directory tree, and
+	// tiles left behind are wasted disk rather than a wrong figure.
+	tilePruneInterval = 6 * time.Hour
 )
 
 // openJobPredicate is the arbiter for the partial unique index. It is written as
@@ -203,16 +209,27 @@ func (s *Service) RefreshJob(projectID, jobID string) (RefreshView, error) {
 
 // RunRefreshLoop drains the queue until ctx is cancelled. It runs one pass immediately
 // so jobs queued before a restart are not left waiting for the first tick.
+//
+// The volume sweep rides the same goroutine because it is the only loop that knows
+// what imagery is current: scenes stop being served when a refresh lands, so the
+// process that lands them is the one that can say which ones are dead.
 func (s *Service) RunRefreshLoop(ctx context.Context) {
 	ticker := time.NewTicker(refreshPoll)
 	defer ticker.Stop()
+	prune := time.NewTicker(tilePruneInterval)
+	defer prune.Stop()
 	for {
 		if _, err := s.ProcessRefreshJobs(ctx); err != nil && ctx.Err() == nil {
 			slog.Error("satellite refresh pass failed", "error", err)
 		}
+		// One sweep starts at boot so a volume orphaned while the process was down
+		// does not wait out a whole interval after a restart.
+		s.runTilePrune(ctx)
 		select {
 		case <-ctx.Done():
 			return
+		case <-prune.C:
+			s.runTilePrune(ctx)
 		case <-ticker.C:
 		}
 	}
@@ -404,4 +421,60 @@ func (s *Service) HealthJobs() (HealthJobs, error) {
 	return HealthJobs{
 		Waiting: int(waiting), Queued: int(queued), Running: int(running), Stuck: int(stuck), FailedLastDay: int(failed),
 	}, nil
+}
+
+// PruneTileScenes removes tile scenes the projects no longer serve and that have
+// been idle for the retention window. Nothing on the read path deletes them: a
+// refresh appends a summary row naming a new scene, ReadTile starts serving that
+// scene, and every PNG rendered for an earlier one stays on the volume with no
+// address that can reach it. A worker-backed store keeps no local files, so this is
+// a no-op there rather than a failure.
+func (s *Service) PruneTileScenes(ctx context.Context) (int, error) {
+	if s.tiles == nil {
+		return 0, nil
+	}
+	retention := s.tileRetention
+	if retention <= 0 {
+		retention = DefaultTileRetention
+	}
+	return s.tiles.PruneScenes(ctx, s.now().UTC().Add(-retention), s.keepScene)
+}
+
+// keepScene answers for one "<project>/<scene>" directory. A scene survives while the
+// project's newest summary still names it, in either half of the comparison: the
+// current one is what ReadTile serves, and the baseline one is the granule the
+// published change figure was measured on, so dropping it would leave a number on
+// screen with no pixels behind it until the catalog surfaced that pass again.
+func (s *Service) keepScene(prefix string) (bool, error) {
+	parts := strings.SplitN(prefix, "/", 2)
+	if len(parts) != 2 {
+		return false, nil
+	}
+	var summary models.ProjectNdviSummary
+	err := s.db.Where("project_id = ?", parts[0]).
+		Order("period_end desc").Order("computed_at desc").Order("id desc").
+		First(&summary).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return parts[1] == summary.CurrentSceneID || parts[1] == summary.BaselineSceneID, nil
+}
+
+// runTilePrune sweeps the volume and logs what it gave back. A failure is logged and
+// left alone: the tiles are still there for the next pass, and a deployment whose
+// volume is not mounted would otherwise fail the refresh loop it rides in on.
+func (s *Service) runTilePrune(ctx context.Context) {
+	removed, err := s.PruneTileScenes(ctx)
+	if err != nil {
+		if ctx.Err() == nil {
+			slog.Warn("satellite tile prune pass failed", "error", err)
+		}
+		return
+	}
+	if removed > 0 {
+		slog.Info("satellite tiles pruned", "scenes", removed)
+	}
 }

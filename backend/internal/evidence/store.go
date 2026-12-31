@@ -26,6 +26,10 @@ type Store struct {
 	maxBytes int64
 }
 
+// uriScheme is what Put hands back and what every row stores, so a stored value
+// can be recognised as belonging to this store without another config lookup.
+const uriScheme = "file://"
+
 func NewStore(root string, maxBytes int64) (*Store, error) {
 	absolute, err := filepath.Abs(root)
 	if err != nil {
@@ -83,17 +87,13 @@ func (s *Store) Put(scope, fileID, declaredSHA string, reader io.Reader) (string
 	if err := os.Rename(temporary.Name(), target); err != nil {
 		return "", "", 0, fmt.Errorf("store evidence file: %w", err)
 	}
-	return "file://" + target, actual, written, nil
+	return s.uri(target), actual, written, nil
 }
 
 // Open returns the stored file. Stored URIs are resolved strictly inside the root.
 func (s *Store) Open(uri string) (io.ReadCloser, int64, error) {
-	if !strings.HasPrefix(uri, "file://") {
-		return nil, 0, ErrUnknownFile
-	}
-	target := filepath.Clean(strings.TrimPrefix(uri, "file://"))
-	root := filepath.Clean(s.root)
-	if target != root && !strings.HasPrefix(target, root+string(os.PathSeparator)) {
+	target, ok := s.resolve(uri)
+	if !ok {
 		return nil, 0, ErrUnknownFile
 	}
 	info, err := os.Stat(target)
@@ -108,14 +108,11 @@ func (s *Store) Open(uri string) (io.ReadCloser, int64, error) {
 }
 
 // Delete removes a stored blob resolved strictly inside the evidence root. It is
-// used to clean up an orphaned blob when persisting its metadata row fails.
+// used to clean up an orphaned blob when persisting its metadata row fails, and by
+// the sweep that removes objects no row references any more.
 func (s *Store) Delete(uri string) error {
-	if !strings.HasPrefix(uri, "file://") {
-		return ErrUnknownFile
-	}
-	target := filepath.Clean(strings.TrimPrefix(uri, "file://"))
-	root := filepath.Clean(s.root)
-	if target == root || !strings.HasPrefix(target, root+string(os.PathSeparator)) {
+	target, ok := s.resolve(uri)
+	if !ok {
 		return ErrUnknownFile
 	}
 	if err := os.Remove(target); err != nil && !os.IsNotExist(err) {
@@ -123,6 +120,24 @@ func (s *Store) Delete(uri string) error {
 	}
 	return nil
 }
+
+// resolve turns a stored URI into the path it names, and reports false for
+// anything that is not a file below the root. Every read and every removal goes
+// through it, so a hand-edited row cannot point the store at the filesystem.
+func (s *Store) resolve(uri string) (string, bool) {
+	if !strings.HasPrefix(uri, uriScheme) {
+		return "", false
+	}
+	target := filepath.Clean(strings.TrimPrefix(uri, uriScheme))
+	root := filepath.Clean(s.root)
+	if target == root || !strings.HasPrefix(target, root+string(os.PathSeparator)) {
+		return "", false
+	}
+	return target, true
+}
+
+// uri is the reference Put hands back for a path the store owns.
+func (s *Store) uri(path string) string { return uriScheme + filepath.Clean(path) }
 
 func normaliseDigest(value string) (string, error) {
 	value = strings.ToLower(strings.TrimSpace(value))

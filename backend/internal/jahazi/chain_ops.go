@@ -10,10 +10,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"sort"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/baharilink/baharimrv/internal/chain"
 	"github.com/baharilink/baharimrv/internal/models"
+	"github.com/baharilink/baharimrv/internal/money"
 	"gorm.io/gorm"
 )
 
@@ -128,9 +132,22 @@ func (c *ChainOps) AnchorRestorationClaim(ctx context.Context, req *models.Resto
 		locationHash = hex.EncodeToString(h[:])
 	}
 
-	// ContributorMerkleRoot: placeholder until Jahazi sends it in the claim payload.
-	// The real Merkle root should come from the RestorationRequest.ContributorJSON.
-	merkleRoot := contributorMerkleRoot(req)
+	// A claim with nothing to commit to has no root, and the on-chain anchor
+	// refuses an empty one (EEmptyMerkleRoot). Refusing here keeps the reason in
+	// this service's log rather than in a Move assert code nobody can read.
+	leaves := contributorLeaves(req)
+	merkleRoot := merkleRootOf(leaves)
+	if merkleRoot == "" {
+		return "", fmt.Errorf("claim %s carries no usable contributorBreakdown: %d contributors declared",
+			req.JahaziClaimID, req.ContributorCount)
+	}
+	// The anchor publishes contributor_count and the root side by side, so a
+	// breakdown shorter than the declared count is a claim about tourists the
+	// root cannot prove. Anchoring anyway would make the mismatch permanent.
+	if len(leaves) != req.ContributorCount {
+		c.logger.Warn("contributor count disagrees with the breakdown being committed",
+			"claimId", req.JahaziClaimID, "declared", req.ContributorCount, "leaves", len(leaves))
+	}
 
 	res, err := c.adapter.AnchorRestorationClaim(ctx, chain.RestorationClaimRequest{
 		JahaziClaimID:         req.JahaziClaimID,
@@ -327,23 +344,84 @@ func (c *ChainOps) managerCapFor(userID string) string {
 	return provision.RoleCapObjectID
 }
 
-func contributorMerkleRoot(req *models.RestorationRequest) string {
-	// Hash the contributor JSON as a placeholder Merkle root.
-	// A proper implementation would build a full Merkle tree.
-	raw, _ := json.Marshal(req.ContributorJSON)
-	h := sha256.Sum256(raw)
-	return hex.EncodeToString(h[:])
+// contributorLeaves builds the tree's leaf set: one SHA-256 per entry in the
+// claim's contributor breakdown, over the preimage chain/CHAIN_SPEC.md §8 and
+// conservation_chain's restoration::anchor_restoration_claim both document.
+// A breakdown that is not a JSON array of contributor objects yields no leaves,
+// so the claim is never anchored against a root Jahazi cannot produce proofs for.
+func contributorLeaves(req *models.RestorationRequest) []string {
+	if len(req.ContributorJSON) == 0 {
+		return nil
+	}
+	var entries []models.JahaziContribution
+	if err := json.Unmarshal(req.ContributorJSON, &entries); err != nil {
+		return nil
+	}
+	leaves := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		// A leaf that names no tourist commits to nothing anyone could prove
+		// inclusion in, so one blank DID voids the whole breakdown rather than
+		// quietly shrinking the set Jahazi counted. Trimming keeps the preimage
+		// canonical: an inclusion proof is checked against these exact bytes.
+		did := strings.TrimSpace(entry.TouristDID)
+		if did == "" {
+			return nil
+		}
+		// Jahazi sends a nonce per contribution; when one is absent the claim's own
+		// nonce keeps two claims over the same tourist distinct.
+		nonce := strings.TrimSpace(entry.Nonce)
+		if nonce == "" {
+			nonce = strings.TrimSpace(req.Nonce)
+		}
+		preimage := did + ":" + strconv.FormatInt(costToCents(entry.AmountUsd), 10) +
+			":" + strconv.Itoa(entry.SeedlingsEquivalent) + ":" + nonce
+		sum := sha256.Sum256([]byte(preimage))
+		leaves = append(leaves, hex.EncodeToString(sum[:]))
+	}
+	return leaves
+}
+
+// merkleRootOf folds the leaf set into one hex digest, or "" when there is
+// nothing to commit to. Leaves are sorted first so the root is a property of the
+// contributor set rather than of the order Jahazi serialised it in; a level with
+// an odd count pairs its last node with a copy of itself.
+//
+// Anchors made while this was a placeholder carry sha256 of the raw
+// contributor_breakdown bytes instead. Nothing reads a claim anchor back —
+// restoration_requests stores only chain_anchor_object_id, and proof
+// verification re-reads provenance anchors — so an old root can never fail a
+// re-check; it is simply weaker than the tree it should have been.
+func merkleRootOf(leaves []string) string {
+	if len(leaves) == 0 {
+		return ""
+	}
+	level := append([]string(nil), leaves...)
+	sort.Strings(level)
+	for len(level) > 1 {
+		parents := make([]string, 0, (len(level)+1)/2)
+		for index := 0; index < len(level); index += 2 {
+			right := level[index]
+			if index+1 < len(level) {
+				right = level[index+1]
+			}
+			parents = append(parents, branchHash(level[index], right))
+		}
+		level = parents
+	}
+	return level[0]
+}
+
+func branchHash(left, right string) string {
+	sum := sha256.Sum256([]byte(left + right))
+	return hex.EncodeToString(sum[:])
 }
 
 func costToCents(cost string) int64 {
-	// Parse a decimal USD string like "45.00" to cents (4500).
-	var dollars, cents int64
-	n, _ := fmt.Sscanf(cost, "%d.%d", &dollars, &cents)
-	if n < 2 {
-		fmt.Sscanf(cost, "%d", &dollars)
-		return dollars * 100
+	amount, err := money.ParseMoney(cost)
+	if err != nil {
+		return 0
 	}
-	return dollars*100 + cents
+	return amount.Mul(money.Hundred).IntPart()
 }
 
 func int64Extract(m map[string]any, key string) int64 {
