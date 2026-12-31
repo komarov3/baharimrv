@@ -11,11 +11,13 @@ import ke.co.baharilink.baharimrv.data.remote.DashboardDto
 import ke.co.baharilink.baharimrv.data.remote.NdviChangeDto
 import ke.co.baharilink.baharimrv.data.remote.ProjectsResponse
 import ke.co.baharilink.baharimrv.data.remote.WalletDto
+import ke.co.baharilink.baharimrv.data.repository.NotificationRepository
 import ke.co.baharilink.baharimrv.data.repository.ProjectRepository
 import ke.co.baharilink.baharimrv.ui.components.LoadState
 import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.ui.UiText
 import ke.co.baharilink.baharimrv.ui.components.readableMessageText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,11 +33,15 @@ data class HomeUiState(
     val satelliteChange: LoadState<NdviChangeDto?> = LoadState.Success(null),
     val choosing: Boolean = false,
     val canCreateProjects: Boolean = false,
+
+    /** Unacknowledged rows in the in-app feed, counted by the server rather than this page. */
+    val unreadNotifications: Int = 0,
 )
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val repository: ProjectRepository,
+    private val notifications: NotificationRepository,
     private val selection: ProjectSelectionStore,
     private val metadataStore: SessionMetadataStore,
 ) : ViewModel() {
@@ -58,6 +64,7 @@ class HomeViewModel @Inject constructor(
             }
         }
         loadProjects()
+        refreshUnreadNotifications()
     }
 
     fun updateProjectId(value: String) = _state.update { it.copy(projectId = value) }
@@ -125,6 +132,24 @@ class HomeViewModel @Inject constructor(
                 _state.update { it.copy(wallet = LoadState.Success(repository.wallet(projectId))) }
             } catch (error: Exception) {
                 _state.update { it.copy(wallet = LoadState.Error(error.readableMessageText())) }
+            }
+        }
+    }
+
+    /**
+     * Badge only, re-read whenever the dashboard becomes visible again — including on the way back
+     * from the feed, where rows may have been acknowledged. A failure keeps the last count rather than
+     * dropping to zero, which would claim there is nothing to read when the read itself is what
+     * failed; opening the feed reports the same fault with a retry.
+     */
+    fun refreshUnreadNotifications() {
+        viewModelScope.launch {
+            try {
+                _state.update { it.copy(unreadNotifications = notifications.unreadCount()) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Best-effort: the bell stays tappable and the feed states its own error.
             }
         }
     }

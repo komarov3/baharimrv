@@ -1703,4 +1703,37 @@
     <string name="mon_env_added">Live tide &amp; weather added to observations · edit freely</string>
     <string name="mon_env_need_location">Select a plot or capture coordinates first to fetch tide &amp; weather</string>
     <string name="mon_env_unavailable">Live tide &amp; weather could not be fetched. Enter observations manually.</string>
+
+    <!-- In-app alert feed (GET /api/v1/notifications). The server's own title and body are
+         prose it wrote and are rendered verbatim; only the kind label, the read state and the
+         badges are this app's copy. -->
+    <string name="notif_title">Notifications</string>
+    <string name="notif_loading">Loading notifications…</string>
+    <string name="notif_cd_reload">Reload notifications</string>
+    <string name="notif_action_mark_all">Mark all read</string>
+    <string name="notif_working_marking_all">Marking every alert…</string>
+    <string name="notif_group_feed">Alerts · %1$s</string>
+    <string name="notif_subtitle_loading">Reading the alert feed…</string>
+    <string name="notif_subtitle_empty">The server returned no alerts for this account</string>
+    <string name="notif_subtitle_clear">Newest %1$s alerts · all read</string>
+    <string name="notif_subtitle_unread">Newest %2$s alerts · %1$s unread</string>
+    <string name="notif_empty_title">No notifications yet</string>
+    <string name="notif_empty_detail">The server returned an empty alert feed for this account.</string>
+    <string name="notif_state_unread">Unread</string>
+    <string name="notif_state_read">Read</string>
+    <string name="notif_badge_count">%1$s</string>
+    <string name="notif_type_planting_anchored">Planting anchored</string>
+    <string name="notif_type_verification_decision">Verification decision</string>
+    <string name="notif_type_verification_approved">Verification approved</string>
+    <string name="notif_type_verification_rejected">Verification rejected</string>
+    <string name="notif_type_verification_corrections">Corrections requested</string>
+    <string name="notif_type_restoration_claim">Restoration claim</string>
+    <string name="notif_type_restoration_matched">Restoration matched</string>
+    <string name="notif_type_certificate_issued">Certificate issued</string>
+    <string name="notif_type_anchor_revoked">Anchor revoked</string>
+    <string name="notif_type_anchor_revoked_unpublished">Revoked, not recorded on the ledger</string>
+    <string name="notif_type_general">Update</string>
+    <string name="home_notif_cd_unread">Notifications, %1$s unread</string>
+    <string name="home_notif_cd_all_read">Open notifications, none unread</string>
+    <string name="repo_err_notification_ids_required">No notification id was given to mark as read.</string>
 </resources>

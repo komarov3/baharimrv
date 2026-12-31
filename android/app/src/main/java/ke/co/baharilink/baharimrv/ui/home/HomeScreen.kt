@@ -12,13 +12,15 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Circle
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -52,9 +54,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ke.co.baharilink.baharimrv.data.remote.AlertDto
 import ke.co.baharilink.baharimrv.data.remote.DashboardDto
@@ -90,6 +97,8 @@ import ke.co.baharilink.baharimrv.ui.components.groupThousands
 import ke.co.baharilink.baharimrv.ui.components.hairlineTop
 import ke.co.baharilink.baharimrv.ui.components.sheetRow
 import ke.co.baharilink.baharimrv.ui.components.stateTone
+import ke.co.baharilink.baharimrv.ui.notifications.homeBellDescription
+import ke.co.baharilink.baharimrv.ui.notifications.homeUnreadBadge
 import ke.co.baharilink.baharimrv.ui.satellite.PlotMarker
 import ke.co.baharilink.baharimrv.ui.satellite.ndviPlotMarker
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -114,6 +123,7 @@ fun HomeScreen(
     onProjects: () -> Unit,
     onPlanting: (String) -> Unit,
     onSatellite: (String) -> Unit,
+    onNotifications: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -128,21 +138,30 @@ fun HomeScreen(
             ?.firstOrNull { it.id == state.projectId }
             ?.name
 
+    // The feed is account-wide, so its badge is re-read whenever the dashboard is looked at again —
+    // including on the way back from the feed, where rows may just have been acknowledged.
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshUnreadNotifications()
+        onPauseOrDispose { }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
-        if (projectName != null) {
-            BahariAppBar(
-                title = projectName,
-                subtitle = dashboard?.let { stringResource(R.string.home_bar_subtitle_sites, it.project.siteCount) },
-                actions = {
-                    if (dashboard != null) {
-                        TextButton(onClick = viewModel::chooseProject, modifier = Modifier.height(48.dp)) { Text(stringResource(R.string.home_action_change)) }
-                        IconButton(onClick = { showAlerts = true }) {
-                            Icon(Icons.Default.Notifications, contentDescription = stringResource(R.string.home_cd_open_alerts))
-                        }
+        BahariAppBar(
+            // No project resolved yet still needs the bar: it is where the alert feed is entered.
+            title = projectName ?: stringResource(R.string.app_name),
+            subtitle = dashboard?.let { stringResource(R.string.home_bar_subtitle_sites, it.project.siteCount) },
+            actions = {
+                NotificationsBell(unread = state.unreadNotifications, onOpen = onNotifications)
+                if (dashboard != null) {
+                    TextButton(onClick = viewModel::chooseProject, modifier = Modifier.height(48.dp)) { Text(stringResource(R.string.home_action_change)) }
+                    IconButton(onClick = { showAlerts = true }) {
+                        // Outlined, and no count: the filled bell to its left is the account alert feed.
+                        // Two identical bells in one bar read as one control that does two things.
+                        Icon(Icons.Outlined.Notifications, contentDescription = stringResource(R.string.home_cd_open_alerts))
                     }
-                },
-            )
-        }
+                }
+            },
+        )
 
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f),
@@ -185,6 +204,40 @@ fun HomeScreen(
             ) {
                 ContextHeader(stringResource(R.string.home_alerts_sheet_title), stringResource(R.string.home_alerts_sheet_subtitle))
                 AlertList(dashboardState.data.alerts)
+            }
+        }
+    }
+}
+
+/**
+ * The alert feed's entry point. The count is drawn as ink over the glyph, which a screen reader
+ * cannot read, so the number lives in the button's own description instead and the drawn text is
+ * cleared from the node to avoid saying it twice. No badge at zero: a bell that announces "0 unread"
+ * is a claim, not a cue.
+ */
+@Composable
+private fun NotificationsBell(unread: Int, onOpen: () -> Unit) {
+    val bellDescription = homeBellDescription(unread).resolve()
+    IconButton(
+        onClick = onOpen,
+        modifier = Modifier.semantics { contentDescription = bellDescription },
+    ) {
+        Box(contentAlignment = Alignment.TopEnd) {
+            Icon(painterResource(R.drawable.ic_bell), contentDescription = null)
+            homeUnreadBadge(unread)?.let { label ->
+                Text(
+                    label.resolve(),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onError,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clearAndSetSemantics { }
+                        .offset(x = 3.dp, y = (-3).dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.error)
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                )
             }
         }
     }

@@ -1685,4 +1685,34 @@
     <string name="mon_env_added">Majareto na hali ya hewa zimeongezwa kwenye uchunguzi · hariri huru</string>
     <string name="mon_env_need_location">Chagua kigawo au chukua kuratibu kwanza ili kupata majareto na hali ya hewa</string>
     <string name="mon_env_unavailable">Majareto na hali ya hewa hazikupatikana. Ingiza uchunguzi kwa mkono.</string>
+
+    <string name="notif_title">Araha</string>
+    <string name="notif_loading">Inapakia araha…</string>
+    <string name="notif_cd_reload">Pakua upya araha</string>
+    <string name="notif_action_mark_all">Weka alama zote zimesomwa</string>
+    <string name="notif_working_marking_all">Inaweka alama kwenye araha zote…</string>
+    <string name="notif_group_feed">Araha · %1$s</string>
+    <string name="notif_subtitle_loading">Inasoma orodha ya araha…</string>
+    <string name="notif_subtitle_empty">Seva hairudishi araha yoyote kwa akaunti hii</string>
+    <string name="notif_subtitle_clear">Araha %1$s za hivi karibuni · zote zimesomwa</string>
+    <string name="notif_subtitle_unread">Araha %2$s za hivi karibuni · %1$s hazijasomwa</string>
+    <string name="notif_empty_title">Hakuna araha bado</string>
+    <string name="notif_empty_detail">Seva imerudisha orodha tupu ya araha kwa akaunti hii.</string>
+    <string name="notif_state_unread">Haijasomwa</string>
+    <string name="notif_state_read">Imesomwa</string>
+    <string name="notif_badge_count">%1$s</string>
+    <string name="notif_type_planting_anchored">Upandaji umeandikwa kwenye mnyororo</string>
+    <string name="notif_type_verification_decision">Uamuzi wa uthibitisho</string>
+    <string name="notif_type_verification_approved">Uthibitisho umeidhinishwa</string>
+    <string name="notif_type_verification_rejected">Uthibitisho umekataliwa</string>
+    <string name="notif_type_verification_corrections">Maarekeo yameombwa</string>
+    <string name="notif_type_restoration_claim">Dai la urejeshaji</string>
+    <string name="notif_type_restoration_matched">Urejeshaji umeolingana</string>
+    <string name="notif_type_certificate_issued">Cheti imetolewa</string>
+    <string name="notif_type_anchor_revoked">Urekodi wa mnyororo umeghairiwa</string>
+    <string name="notif_type_anchor_revoked_unpublished">Umeghairiwa, haujarekodiwa kwenye mnyororo</string>
+    <string name="notif_type_general">Taarifa</string>
+    <string name="home_notif_cd_unread">Araha, %1$s hazijasomwa</string>
+    <string name="home_notif_cd_all_read">Fungua araha, hakuna ambazo hazijasomwa</string>
+    <string name="repo_err_notification_ids_required">Hakuna kitambulisho cha araha kilichotolewa cha kuweka alama ya kusomwa.</string>
 </resources>

@@ -68,6 +68,7 @@ import ke.co.baharilink.baharimrv.ui.credits.CreditsScreen
 import ke.co.baharilink.baharimrv.ui.home.HomeScreen
 import ke.co.baharilink.baharimrv.ui.marketplace.MarketplaceScreen
 import ke.co.baharilink.baharimrv.ui.moduleentry.ModuleEntryScreen
+import ke.co.baharilink.baharimrv.ui.notifications.NotificationsScreen
 import ke.co.baharilink.baharimrv.ui.monitor.MonitorScreen
 import ke.co.baharilink.baharimrv.ui.monitor.SubmissionHistoryScreen
 import ke.co.baharilink.baharimrv.ui.onboarding.OnboardingScreen
@@ -112,6 +113,7 @@ private object Routes {
     const val MANAGE_MONITORS = "manageMonitors/{projectId}/{plotId}"
     const val SUBMISSION_HISTORY = "submissionHistory"
     const val MARKETPLACE = "marketplace"
+    const val NOTIFICATIONS = "notifications"
     const val VERIFIER_QUEUE = "verifierQueue"
 
     fun verification(activityId: String = "") = "verification?activityId=${Uri.encode(activityId)}"
@@ -291,6 +293,15 @@ private fun AuthenticatedShell(
                             onProjects = { navController.navigate(Routes.PROJECTS) },
                             onPlanting = { navController.navigate(Routes.PLANTING) },
                             onSatellite = { navController.navigate(Routes.satellite(selection)) },
+                            onNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
+                        )
+                    }
+                    bahariScreen(Routes.NOTIFICATIONS) {
+                        NotificationsScreen(
+                            onBack = { navController.popBackStack() },
+                            // A row that names an activity opens the surface that reads that id, the
+                            // same route the verifier queue and the marketplace use for it.
+                            onOpenActivity = { navController.navigate(Routes.verification(it)) },
                         )
                     }
                     bahariScreen(Routes.MODULE_ENTRY) {

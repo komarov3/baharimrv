@@ -998,6 +998,51 @@ data class DisputeDto(
     val createdAt: String? = null,
 )
 
+// ── notification feed ─────────────────────────────────────────────────────
+
+/**
+ * One row of the in-app feed. `data` is a JSON document the producing service wrote,
+ * not an object the API embeds, so it stays a raw string and each feature reads the
+ * keys it owns. The server marks it `omitempty`, so an empty payload is absent.
+ */
+data class NotificationDto(
+    val id: String,
+    val userId: String? = null,
+    val title: String,
+    val body: String,
+    val type: String,
+    val data: String? = null,
+    val isRead: Boolean = false,
+    val createdAt: String? = null,
+)
+
+data class NotificationsResponse(
+    val items: List<NotificationDto> = emptyList(),
+    val unread: Int = 0,
+    val limit: Int = 0,
+)
+
+/**
+ * Ids and `all` are alternatives on the server, which checks `all` first and answers 422
+ * `ids_required` when neither is usable. A null `ids` is dropped by the JSON writer, so an
+ * "all" request never arrives looking like an empty id list.
+ */
+data class MarkNotificationsReadRequest(
+    val ids: List<String>? = null,
+    val all: Boolean = false,
+)
+
+/**
+ * One route answers two shapes — `{"marked":[…],"unread":n}` for ids and `{"updated":n}` for
+ * `all` — so nothing here can be a non-null default. Ids that were not the caller's, or were
+ * already read, are skipped silently: `marked` can come back empty.
+ */
+data class MarkNotificationsReadResponse(
+    val marked: List<String>? = null,
+    val unread: Int? = null,
+    val updated: Int? = null,
+)
+
 // ── API ───────────────────────────────────────────────────────────────────
 data class SatellitePassDto(
     val id: String,
@@ -1733,6 +1778,12 @@ interface BahariMrvApi {
 
     @POST("api/v1/public/proofs/{id}/verify")
     suspend fun verifyPublicProof(@Path("id") proofId: String): JsonElement
+
+    @GET("api/v1/notifications")
+    suspend fun listNotifications(@Query("limit") limit: Int): NotificationsResponse
+
+    @POST("api/v1/notifications/read")
+    suspend fun markNotificationsRead(@Body request: MarkNotificationsReadRequest): MarkNotificationsReadResponse
 }
 
 // ── Jahazi federation ─────────────────────────────────────────────────────
