@@ -1,7 +1,6 @@
 package api
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -548,15 +547,7 @@ func TestAdminDisableEndsTheSessionAndRefusesUnknownAccounts(t *testing.T) {
 	}
 }
 
-// invokeNamed is invoke for a handler that reads a path parameter.
+// invokeNamed is invoke for a POST handler that reads a path parameter.
 func invokeNamed(handler gin.HandlerFunc, path, userID string, body any, params gin.Params) *httptest.ResponseRecorder {
-	raw, _ := json.Marshal(body)
-	recorder := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(recorder)
-	c.Request = httptest.NewRequest(http.MethodPost, path, bytes.NewReader(raw))
-	c.Request.Header.Set("Content-Type", "application/json")
-	c.Set("user_id", userID)
-	c.Params = params
-	handler(c)
-	return recorder
+	return invokeNamedMethod(handler, http.MethodPost, path, userID, body, params)
 }

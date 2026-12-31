@@ -272,11 +272,25 @@ func (r *router) adminRetryAnchor(c *gin.Context) {
 		httpx.Error(c, http.StatusForbidden, "step_up_failed", "Recent password confirmation is required.")
 		return
 	}
+	if _, err := r.loadAnchorAttempt(c, c.Param("id")); err != nil {
+		return
+	}
 	if err := r.db.Model(&models.AnchorAttempt{}).Where("id = ?", c.Param("id")).Update("status", "pending").Error; err != nil {
 		fail(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "pending"})
+}
+
+// loadAnchorAttempt exists for the same reason as loadTargetUser: retry is an UPDATE, and
+// an UPDATE whose WHERE clause matches nothing is indistinguishable from a success.
+func (r *router) loadAnchorAttempt(c *gin.Context, id string) (models.AnchorAttempt, error) {
+	var attempt models.AnchorAttempt
+	if err := r.db.First(&attempt, "id = ?", id).Error; err != nil {
+		fail(c, err)
+		return attempt, err
+	}
+	return attempt, nil
 }
 
 func (r *router) adminGetConfig(c *gin.Context) {
@@ -300,11 +314,23 @@ func (r *router) adminPatchConfig(c *gin.Context) {
 		httpx.Error(c, http.StatusForbidden, "step_up_failed", "Recent password confirmation is required.")
 		return
 	}
-	if err := r.db.Model(&models.SystemConfig{}).Where("key = ?", c.Param("key")).Update("value", body.Value).Error; err != nil {
+	// Loaded before the write because an UPDATE that matches nothing still answered 200
+	// "updated": a typo'd key looked like an applied change, and nothing here creates keys.
+	var existing models.SystemConfig
+	if err := r.db.First(&existing, "key = ?", c.Param("key")).Error; err != nil {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"status": "updated"})
+	now := time.Now().UTC()
+	if err := r.db.Model(&models.SystemConfig{}).Where("key = ?", existing.Key).
+		Updates(map[string]any{"value": body.Value, "updated_by": c.GetString("user_id"), "updated_at": now}).Error; err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"key": existing.Key, "value": body.Value, "previousValue": existing.Value,
+		"updatedBy": c.GetString("user_id"), "updatedAt": now, "status": "updated",
+	})
 }
 
 func (r *router) adminAlerts(c *gin.Context) {
@@ -328,11 +354,19 @@ func (r *router) adminPatchAlert(c *gin.Context) {
 		httpx.Error(c, http.StatusForbidden, "step_up_failed", "Recent password confirmation is required.")
 		return
 	}
-	if err := r.db.Model(&models.Alert{}).Where("id = ?", c.Param("id")).Update("status", body.Status).Error; err != nil {
+	// Same reason as the config key above: a bare UPDATE answers 200 whether or not an
+	// alert with that id exists, and acknowledging an alert nobody can see is worse than
+	// admitting the id is not there.
+	var existing models.Alert
+	if lookup := r.db.First(&existing, "id = ?", c.Param("id")).Error; lookup != nil {
+		fail(c, lookup)
+		return
+	}
+	if err := r.db.Model(&models.Alert{}).Where("id = ?", existing.ID).Update("status", body.Status).Error; err != nil {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"status": body.Status})
+	c.JSON(http.StatusOK, gin.H{"id": existing.ID, "status": body.Status})
 }
 
 // adminProvenanceRow carries the names an operator scans for and, more importantly, the
