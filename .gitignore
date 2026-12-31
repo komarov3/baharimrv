@@ -1,4 +1,14 @@
 node_modules/
+# Finder duplicated web/'s dependencies as "node_modules 5.56.17 AM", where the
+# gap before "AM" is a narrow no-break space (U+202F). Line 1 above cannot match
+# it, and ~1,093 of its files are already tracked in git. A glob is used instead
+# of the literal name on purpose: git wildmatch treats "?" as one byte, so the
+# three-byte U+202F defeats "web/node_modules?5.56.17?AM/", and embedding an
+# invisible character in this file is unreviewable. Verified with
+# `git check-ignore -v` against a path inside the directory.
+# Untracking the already-committed copy is a separate step:
+#   git rm -r --cached "web/node_modules 5.56.17 AM"
+web/node_modules*/
 dist/
 build/
 .env
