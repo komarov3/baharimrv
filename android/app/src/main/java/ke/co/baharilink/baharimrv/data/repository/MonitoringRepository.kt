@@ -26,6 +26,7 @@ import ke.co.baharilink.baharimrv.data.local.UNOWNED_USER_ID
 import ke.co.baharilink.baharimrv.data.local.UserScope
 import ke.co.baharilink.baharimrv.data.remote.BahariMrvApi
 import ke.co.baharilink.baharimrv.data.remote.EvidenceUploadResponse
+import ke.co.baharilink.baharimrv.domain.CacheClaim
 import ke.co.baharilink.baharimrv.domain.CanonicalMonitoring
 import ke.co.baharilink.baharimrv.domain.EVIDENCE_UPLOAD_LIMIT_PER_RUN
 import ke.co.baharilink.baharimrv.domain.EvidenceAttemptResult
@@ -63,10 +64,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flattenConcat
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -130,6 +135,7 @@ class MonitoringRepository @Inject constructor(
 ) {
     init {
         authRepository.localCachePurge = ::purgeUserCache
+        authRepository.orphanClaim = ::claimOrphanedCaptures
     }
 
     /**
@@ -149,6 +155,45 @@ class MonitoringRepository @Inject constructor(
         }
         // Media lives in filesDir/evidence/<recordClientId>, which is the same id the row keyed on.
         recordIds.forEach { runCatching { File(context.filesDir, "evidence/$it").deleteRecursively() } }
+    }
+
+    private val _recoveredCaptures = MutableStateFlow<CacheClaim?>(null)
+
+    /**
+     * The one-shot recovery notice. It lives on the singleton repository rather than a ViewModel so a
+     * sign-in that happened on the settings tab is still explained when this screen is next opened,
+     * and [acknowledgeRecoveredCaptures] clears it for good.
+     */
+    val recoveredCaptures: StateFlow<CacheClaim?> = _recoveredCaptures.asStateFlow()
+
+    /**
+     * Gives the account that just signed in the captures the v2 to v3 migration left unowned. Both
+     * tables move in one transaction, since the queue joins a record to its evidence on the owner
+     * matching in both: claiming the record alone would hide its media instead of recovering it.
+     *
+     * `updatedAtEpochMs` stays untouched — that stamp records sync activity, and a claim is neither
+     * an edit to a capture nor a reason to re-upload one. A claim that moved anything does owe a
+     * sync: these rows are often the only copy of unsynced field work, and once they belong to an
+     * account they leave with it on sign-out, so uploading them is what makes this safe.
+     */
+    internal suspend fun claimOrphanedCaptures(userId: UserScope) {
+        val owner = userId?.takeIf { it.isNotBlank() } ?: return
+        var claim = CacheClaim(0, 0)
+        database.withTransaction {
+            claim = CacheClaim(
+                records = monitoringDao.claimUnowned(owner, UNOWNED_USER_ID),
+                evidenceFiles = evidenceDao.claimUnowned(owner, UNOWNED_USER_ID),
+            )
+        }
+        if (claim.total > 0) {
+            _recoveredCaptures.update { claim }
+            scheduler.schedule()
+        }
+    }
+
+    /** The person has read what was recovered; the banner is not shown again this session. */
+    fun acknowledgeRecoveredCaptures() {
+        _recoveredCaptures.value = null
     }
 
     /** The account whose rows a call may touch; null means nobody is signed in, so nothing matches. */

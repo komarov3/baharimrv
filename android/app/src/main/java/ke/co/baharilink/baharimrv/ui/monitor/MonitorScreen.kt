@@ -387,6 +387,22 @@ fun MonitorScreen(
                 }
             }
 
+            // Records the person did not just capture appear in this queue after a claim, which is
+            // only explainable in the place they show up.
+            state.recoveredCaptures?.notice()?.let { recovered ->
+                item(key = "recovered-captures") {
+                    GroupSheet {
+                        Column(modifier = Modifier.sheetRow(divider = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Default.Check, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                                Text(recovered.resolve(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            }
+                            TextButton(onClick = viewModel::acknowledgeRecoveredCaptures, modifier = Modifier.height(48.dp)) { Text(stringResource(R.string.mon_action_ack_recovered)) }
+                        }
+                    }
+                }
+            }
+
             item(key = "counts") {
                 MonitorGroup(stringResource(R.string.onboarding_check_survival)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

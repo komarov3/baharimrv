@@ -602,6 +602,8 @@
     <string name="mon_msg_sync_retry">Some items still pending — retry queued</string>
     <string name="mon_msg_sync_failure">Some items could not sync — review failed records</string>
     <string name="mon_msg_saved_on_device">Saved on device as %1$s. Sync will run when the network is available.</string>
+    <string name="mon_msg_orphans_claimed">%1$d monitoring records and %2$d evidence files were stored on this device with no account. They are now filed under your account.</string>
+    <string name="mon_action_ack_recovered">Understood</string>
     <string name="mon_text_raw">%1$s</string>
     <string name="plant_list_title">Planting activities</string>
     <string name="plant_activity_new">New planting activity</string>

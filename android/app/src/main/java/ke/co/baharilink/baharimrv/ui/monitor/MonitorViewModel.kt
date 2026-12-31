@@ -25,6 +25,7 @@ import ke.co.baharilink.baharimrv.domain.COORDINATE_SOURCE_GPS
 import ke.co.baharilink.baharimrv.domain.COORDINATE_SOURCE_MANUAL
 import ke.co.baharilink.baharimrv.domain.COORDINATE_SOURCE_NETWORK
 import ke.co.baharilink.baharimrv.domain.COORDINATE_SOURCE_UNRECORDED
+import ke.co.baharilink.baharimrv.domain.CacheClaim
 import ke.co.baharilink.baharimrv.domain.validateCaptureGeometry
 import ke.co.baharilink.baharimrv.location.DeviceLocationRepository
 import ke.co.baharilink.baharimrv.location.cleanupOldCaptureTempFiles
@@ -106,6 +107,7 @@ data class MonitorUiState(
     val conflictCount: Int = 0,
     val failedCount: Int = 0,
     val offlineNotice: List<UiText>? = null,
+    val recoveredCaptures: CacheClaim? = null,
     val locating: Boolean = false,
     val saving: Boolean = false,
     val recording: Boolean = false,
@@ -146,6 +148,12 @@ class MonitorViewModel @Inject constructor(
             sessionMetadata.session.collect { session ->
                 _state.update { it.copy(canCapture = session.capabilities.canCapture) }
             }
+        }
+        // A sign-in can hand this account captures it never recorded, so the recovery is said out
+        // loud above the queue rather than toasted once: the records are still there when the person
+        // looks back, and so is the reason.
+        viewModelScope.launch {
+            repository.recoveredCaptures.collect { claim -> _state.update { it.copy(recoveredCaptures = claim) } }
         }
         viewModelScope.launch { repository.records.collect { records -> _state.update { it.copy(records = records) } } }
         viewModelScope.launch {
@@ -207,6 +215,8 @@ class MonitorViewModel @Inject constructor(
         val projectId = _state.value.projectId
         if (projectId.isNotBlank()) loadPlotsAndActivities(projectId, force = true)
     }
+
+    fun acknowledgeRecoveredCaptures() = repository.acknowledgeRecoveredCaptures()
 
     private fun loadProjects() {
         _state.update { it.copy(projectsLoading = true) }

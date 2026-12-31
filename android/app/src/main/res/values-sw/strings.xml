@@ -584,6 +584,8 @@
     <string name="mon_msg_sync_retry">Baadhi bado zinasubiri — jaribio jipya limekoja</string>
     <string name="mon_msg_sync_failure">Baadhi hazikusawazishwa — angalia rekodi zilizoshindwa</string>
     <string name="mon_msg_saved_on_device">Imehifadhiwa kwenye kifaa kama %1$s. Usawazishaji utafanywa mtandao ukipatikana.</string>
+    <string name="mon_msg_orphans_claimed">Rekodi %1$d za ufuatiliaji na faili %2$d za ushahidi zilihifadhiwa kwenye kifaa hiki bila akaunti. Sasa ziko chini ya akaunti yako.</string>
+    <string name="mon_action_ack_recovered">Nimeelewa</string>
     <string name="mon_text_raw">%1$s</string>
     <string name="plant_list_title">Shughuli za kupanda</string>
     <string name="plant_activity_new">Shughuli mpya ya kupanda</string>

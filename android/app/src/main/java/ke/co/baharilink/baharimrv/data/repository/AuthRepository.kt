@@ -78,6 +78,13 @@ class AuthRepository @Inject constructor(
      */
     internal var localCachePurge: (suspend (UserScope) -> Unit)? = null
 
+    /**
+     * Set by [MonitoringRepository] so the first account to sign in on an upgraded handset takes over
+     * the cached rows the v2 to v3 migration left unowned. The same dependency cycle that makes
+     * [localCachePurge] a seam makes this one too. Null in unit tests that never sign in.
+     */
+    internal var orphanClaim: (suspend (UserScope) -> Unit)? = null
+
     /** Synchronous check for surfaces that outlive the session, like toasts. */
     override fun hasLocalSession(): Boolean = secureStore.accessToken() != null
 
@@ -160,6 +167,10 @@ class AuthRepository @Inject constructor(
      */
     override suspend fun refreshSession() {
         if (secureStore.accessToken() == null) return
+        // Claimed from the id this device already believes it signed in as, before anything is
+        // fetched: the handset that most needs the recovered rows is the one opening offline, and a
+        // row is only ever orphaned once, so a second pass reports nothing and stays silent.
+        session.firstOrNull()?.subject?.takeIf { it.isNotBlank() }?.let { orphanClaim?.invoke(it) }
         try {
             val me = api.me()
             val current = session.firstOrNull()?.takeIf { it.isAuthenticated } ?: return
@@ -238,6 +249,10 @@ class AuthRepository @Inject constructor(
                 establishedAtEpochMs = System.currentTimeMillis(),
             ),
         )
+        // After the session is published, so the scoped flows republish over the claimed rows
+        // rather than underneath them. Covers password sign-in, registration, and a first Jahazi
+        // exchange: the three ways this device can learn an account exists.
+        if (response.user.id.isNotBlank()) orphanClaim?.invoke(response.user.id)
     }
 
     private fun federatedIssuer(): String {

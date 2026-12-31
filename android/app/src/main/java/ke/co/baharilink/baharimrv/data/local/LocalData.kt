@@ -37,8 +37,8 @@ enum class EvidenceKind { PHOTO, VOICE }
 enum class EvidenceUploadState { PENDING, UPLOADING, UPLOADED, FAILED }
 
 /**
- * Owner column for every cached row. A scoped read never asks for this value, so an
- * unowned legacy row stays invisible instead of surfacing for whoever signs in next.
+ * Owner column for every cached row. A scoped read never asks for this value, so an unowned row stays
+ * invisible until a sign-in retags it — `claimUnowned` (TODO.md item 18) files it under that account.
  */
 const val UNOWNED_USER_ID = "__unowned__"
 
@@ -217,6 +217,14 @@ interface MonitoringDao {
 
     @Query("SELECT DISTINCT userId FROM monitoring_records")
     suspend fun ownerIds(): List<String>
+
+    /**
+     * Retags the rows the v2 to v3 migration could not attribute to anyone. An update rather than
+     * a migration because only a sign-in knows which account exists, and `userId` sits outside both
+     * content commitments, so no record's fingerprint moves with it.
+     */
+    @Query("UPDATE monitoring_records SET userId = :owner WHERE userId = :sentinel")
+    suspend fun claimUnowned(owner: String, sentinel: String): Int
 }
 
 @Dao
@@ -284,6 +292,10 @@ interface EvidenceDao {
 
     @Query("DELETE FROM evidence_objects WHERE userId = :userId")
     suspend fun deleteForUser(userId: String)
+
+    /** Moves with [MonitoringDao.claimUnowned]: the queue hides a record whose evidence disagrees about the owner. */
+    @Query("UPDATE evidence_objects SET userId = :owner WHERE userId = :sentinel")
+    suspend fun claimUnowned(owner: String, sentinel: String): Int
 }
 
 @Dao
