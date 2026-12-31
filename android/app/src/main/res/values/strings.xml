@@ -959,7 +959,6 @@
     <string name="entry_heading_shared_identity">Shared identity</string>
     <string name="entry_join_monitor">Join as a community monitor</string>
     <string name="entry_label_network">Network</string>
-    <string name="entry_ledger_sandbox">IOTA Testnet · Sandbox until provider selected</string>
     <string name="entry_module_name">Mikoko</string>
     <string name="entry_open_dashboard">Open dashboard</string>
     <string name="entry_same_account">Same account as Nanga &amp; Jahazi</string>

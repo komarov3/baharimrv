@@ -185,7 +185,7 @@ fun ModuleEntryScreen(
                         // The role pill is the one line here that stays raw: it prints the wire code
                         // ("independent_verifier") through session.role.replaceFirstChar { it.uppercase() },
                         // and role codes are protocol values, not copy. The ledger line beside it is the
-                        // app's own sentence and now comes from entry_ledger_sandbox.
+                        // app's own sentence and renders through chainNetworkLabel.
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
