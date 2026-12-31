@@ -8,6 +8,7 @@ import (
 
 	"github.com/baharilink/baharimrv/internal/auth"
 	"github.com/baharilink/baharimrv/internal/config"
+	"github.com/baharilink/baharimrv/internal/environment"
 	"github.com/baharilink/baharimrv/internal/evidence"
 	"github.com/baharilink/baharimrv/internal/httpx"
 	"github.com/baharilink/baharimrv/internal/identity"
@@ -50,6 +51,7 @@ type Dependencies struct {
 	Evidence            *evidence.Store
 	Jahazi              *jahazi.Service
 	JahaziChain         *jahazi.ChainOps
+	Environment         *environment.Service
 }
 
 type router struct {
@@ -68,6 +70,7 @@ type router struct {
 	verification *verification.Service
 	jahazi       *jahazi.Service
 	jahaziChain  *jahazi.ChainOps
+	environment  *environment.Service
 }
 
 func New(deps Dependencies) http.Handler {
@@ -76,12 +79,17 @@ func New(deps Dependencies) http.Handler {
 	production := deps.Config.Environment == "production"
 	engine.Use(httpx.RequestID(), httpx.Recovery(), httpx.SecurityHeaders(production), httpx.CORS(deps.Config.CORSOrigins))
 
+	envSvc := deps.Environment
+	if envSvc == nil {
+		envSvc = environment.NewServiceFromEnv()
+	}
 	r := &router{
 		config: deps.Config, db: deps.DB, auth: deps.Auth, identities: deps.Identities, anchors: deps.Anchors,
 		satellite: deps.Satellite, links: deps.Federation, projects: deps.Projects, market: deps.Market, proof: deps.Proof,
 		evidence: deps.Evidence, stepUp: deps.StepUp, verification: deps.VerificationService,
 		jahazi:      deps.Jahazi,
 		jahaziChain: deps.JahaziChain,
+		environment: envSvc,
 	}
 
 	authLimit := httpx.NewIPRateLimiter(deps.Config.AuthRatePerMinute).Middleware()
@@ -148,6 +156,7 @@ func New(deps Dependencies) http.Handler {
 		session.GET("/projects/:id/activities", r.listActivities)
 		session.GET("/projects/:id/weather", r.projectWeather)
 		session.GET("/projects/:id/salinity", r.projectSalinity)
+		session.GET("/projects/:id/conditions", r.projectConditions)
 		session.GET("/monitors", r.listMonitors)
 		session.PATCH("/projects/:id/plots/:plotId", bodyLimit, r.updatePlot)
 		session.GET("/methodologies", r.methodologies)

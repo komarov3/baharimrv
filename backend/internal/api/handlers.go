@@ -1074,20 +1074,6 @@ func (r *router) projectSatelliteLatest(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"pass": pass})
 }
 
-func (r *router) projectWeather(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{
-		"source": "sandbox", "temperatureC": 27.4, "humidityPct": 72,
-		"windKph": 12.5, "note": "Sandbox weather; not a live forecast.",
-	})
-}
-
-func (r *router) projectSalinity(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{
-		"source": "sandbox", "salinityPpt": 34.2,
-		"note": "Sandbox salinity; not a live measurement.",
-	})
-}
-
 func (r *router) listActivities(c *gin.Context) {
 	if err := r.projects.AssertProjectAccess(c.GetString("user_id"), c.Param("id")); err != nil {
 		fail(c, err)
