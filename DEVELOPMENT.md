@@ -516,7 +516,8 @@ backend/
 │   ├── notifications/   # in-app feed + SMS/email log stubs (TODO item 7)
 │   ├── exports/         # CSV artefact jobs (rendered off the request path)
 │   ├── jahazi/ geo/ canon/ domain/ environment/ httpx/ seed/
-└── tmp-mrv-server       # 26 MB Mach-O build artifact, still tracked (see TODO item 19)
+└── tmp-mrv-server       # 26 MB Mach-O build artifact; untracked in `a5002e0`, now
+#                      ignored by `.gitignore:26` — the blob is still in history (item 19)
 ```
 
 Migration SQL lives under `internal/database/migrations/{postgres,sqlite}` and is compiled into the

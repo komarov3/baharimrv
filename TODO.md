@@ -1,6 +1,6 @@
 # BahariMRV TODO & Enhancement Tracker
 
-**Last verified:** 2026-12-31 against commit `7afef3a feat(notifications): persist the in-app feed and expose it over the API`, re-read the same day against `159fa51`, again against `8e74ba5`, and again against `9e26523` — the current `main` head. Items 14, 16 and 18 were re-measured at `9e26523` rather than carried forward, and the `DEVELOPMENT.md` claims this file makes about that document were re-checked against the document itself, and the test counts in this file are counts from that tree with the command that produced them, not from the December 2024 revision this document replaced.
+**Last verified:** 2026-12-31 against commit `7afef3a feat(notifications): persist the in-app feed and expose it over the API`, re-read the same day against `159fa51`, again against `8e74ba5`, again against `9e26523`, and again against `a5002e0` — the current `main` head. Items 14, 16, 18 and 19 were re-measured at `a5002e0` rather than carried forward, and the `DEVELOPMENT.md` claims this file makes about that document were re-checked against the document itself, and the test counts in this file are counts from that tree with the command that produced them, not from the December 2024 revision this document replaced.
 
 **Landed after the review below** (each was committed with the checks it could actually run):
 `07a5501` export jobs render into downloadable CSV artefacts · `5208e33` disputes and
@@ -20,7 +20,7 @@ evidence/tile pruning · `d09dc1e` Android caches scoped per account and purged 
 for real and the console grew its action column · `f8a105f` this file's own gofmt and CI claims
 corrected against the workflow files · `2ef1248` the Android detail screen reads anchor state from
 the server's `readback` instead of a stored flag · `9fa640e` the chain docs describe the eight modules
-that exist · `e18c8bc` the deployment status quotes the live ledger instead of guessing · `9e26523` items 16 and 18 restated from measurements taken on that tree.
+that exist · `e18c8bc` the deployment status quotes the live ledger instead of guessing · `9e26523` items 16 and 18 restated from measurements taken on that tree · `4d86945` `DEVELOPMENT.md` rewritten against the server's measured behaviour instead of remembered defaults · `a5002e0` the tracked 26 MB build binary untracked (item 19).
 
 **Supersedes:** the December 2024 revision, which was materially wrong (it described "2 test files" for Android and "4 test files" for the backend; the tree has 42 Android unit-test files (`find android/app/src/test -name '*Test.kt'`) and 51 Go test files (`git ls-files 'backend/***_test.go'`), and it claimed a Google Maps API key was wired into `build.gradle.kts` when no Maps dependency, manifest placeholder, or `GOOGLE_MAPS_API_KEY` reference exists anywhere under `android/`).
 
@@ -168,7 +168,7 @@ The Go suite is sqlite-self-contained (`backend/internal/database/migrations/sql
 
 ### 15. Android coverage stops at the JVM
 **Priority:** Medium · **Component:** Android · **Status:** [partial]
-42 unit-test files under `android/app/src/test/` (JUnit4 + Robolectric 4.14.1, Room, WorkManager) run in `testDebugUnitTest` — measured at `2ef1248`, the last commit that touched Kotlin: 44 test classes, 307 tests, 0 failures, 0 errors, 0 skipped (`9fa640e` and `e18c8bc` change no `.kt`). There is **no** `android/app/src/androidTest` source set at all — re-checked at `e18c8bc`, `ls android/app/src/androidTest` → No such file or directory — despite `testInstrumentationRunner` being configured (`app/build.gradle.kts:34`). No emulator step was added to CI because there would be nothing for it to execute. The `DEVELOPMENT.md` instruction to run `./gradlew connectedAndroidTest` is gone (the next commit after `9e26523`); the document now says plainly not to run it, why, and what the real gate is. Item 15 is still open because the source set itself does not exist.
+42 unit-test files under `android/app/src/test/` (JUnit4 + Robolectric 4.14.1, Room, WorkManager) run in `testDebugUnitTest` — measured at `2ef1248`, the last commit that touched Kotlin: 44 test classes, 307 tests, 0 failures, 0 errors, 0 skipped (`9fa640e` and `e18c8bc` change no `.kt`). There is **no** `android/app/src/androidTest` source set at all — re-checked at `e18c8bc`, `ls android/app/src/androidTest` → No such file or directory — despite `testInstrumentationRunner` being configured (`app/build.gradle.kts:34`). No emulator step was added to CI because there would be nothing for it to execute. The `DEVELOPMENT.md` instruction to run `./gradlew connectedAndroidTest` is gone (removed in `4d86945`); the document now says plainly not to run it, why, and what the real gate is. Item 15 is still open because the source set itself does not exist.
 Also open: `isMinifyEnabled = false` for release (`app/build.gradle.kts:63`), so the ProGuard rules are untested, and no release build/signing is exercised anywhere (no keystore in the repo; `*.keystore`/`*.jks` are gitignored).
 
 ### 16. Chain documentation contradicts the package — CLOSED
@@ -195,19 +195,18 @@ Related Tier-3 gaps in the same app, still open: batch pickers, lat/lng range va
 Account deletion is no longer on that list in the backend or on the web: `f8f3ec6` adds `GET /users/me/export` and `POST /users/me/close` (pseudonymisation, not deletion, because anchored claims must keep resolving) and `0a8e615` puts both on the profile page. **Android still has no screen for either** — grepping `android/app/src` for `users/me/close`, `users/me/export`, `closeAccount` or `downloadMyData` matches nothing, so a monitor can only close their account from a browser.
 `d09dc1e` did land the local half: caches are keyed per account and purged on sign-out, so a shared device no longer shows the previous person's records. The same commit moved the cache schema v2→v3 (`data/local/LocalData.kt:317`), and that has a release consequence: the migration adds `userId` with the sentinel `UNOWNED_USER_ID = "__unowned__"` (`LocalData.kt:43`, used at `:324` and `:328`) and keeps the rows rather than deleting them, so nothing is lost on upgrade — but every scoped query filters by owner, and outside its declaration those are the only matches under `android/app/src` — no production path re-claims them. A capture that was still unsynced when a device upgrades is therefore invisible **and** unsynced, quietly. Before an APK ships with this, a claim-on-first-login step is needed: retag rows where `userId = UNOWNED_USER_ID` to the account that signs in, and say so on screen so the person knows what was recovered. Not device-verified: no emulator and no attached phone here.
 
-### 19. A 26 MB build binary has been tracked since the initial commit
-**Priority:** Medium · **Component:** Repo hygiene · **Status:** [open]
+### 19. A 26 MB build binary was tracked since the initial commit — CLOSED
+**Priority:** Medium · **Component:** Repo hygiene · **Status:** [done, in `a5002e0`]
 `backend/tmp-mrv-server` is 26,056,434 bytes of Mach-O arm64 — a local `go build` output, from a
 toolchain reporting `go1.26.1` while `backend/go.mod:3` declares `go 1.25`, so it is not even the
 binary the pinned toolchain would produce. It was added by `cb40752 chore: initial commit`, last
-touched by `58f3f53`, and its working copy is byte-identical to `HEAD` — it is not a stray local file,
-it is what the repository carries. `.gitignore:26` lists `backend/tmp-mrv-server` and
+touched by `58f3f53`, and its working copy was byte-identical to that commit's `HEAD` — it was not a stray local file, it is what the repository carried. `.gitignore:26` lists `backend/tmp-mrv-server` and
 `backend/.dockerignore:27` lists `tmp-mrv-server`, which is why nobody noticed: the ignore rules that
 were written for it describe a file git is already tracking, so they silently do nothing. That is the
 general lesson worth keeping — an ignore entry for a path that is already tracked is not a fix, and
 nothing in `git status` will ever say so.
-Nothing needs it: `git grep tmp-mrv-server` matches only those two ignore files and a historical
-review note under `.agents/`. A narrow string scan of the blob itself (PEM markers, `AKIA…`, `ghp_…`,
+Nothing needs it: at `9e26523`, `git grep -l tmp-mrv-server` matched only those two ignore files
+and a historical review note under `.agents/` (at `a5002e0` it also matches these two documents). A narrow string scan of the blob itself (PEM markers, `AKIA…`, `ghp_…`,
 `BEGIN … KEY`) is clean — the four matches are Go standard-library constants (`-----BEGIN PKCS7`, the
 `crypto/tls` "did find a private key" error text, the x509 PEM prefix), not key material, and there is
 no base64 blob adjacent to any of them.
@@ -218,11 +217,17 @@ root — which is what `DEVELOPMENT.md` §4 tells you to do — writes uploaded 
 `git add -A` after a local run would have committed real photographs and the PII attached to them.
 This commit adds `/data/evidence/` to `.gitignore:31`, proven with
 `git check-ignore -v data/evidence/probe.txt`.
-The fix for the binary is `git rm --cached backend/tmp-mrv-server`, which keeps the file on disk and
-makes the existing ignore rule finally bite. It does not shrink what anyone who clones or has already cloned
-this repository downloads: the blob stays in history, and removing it from history needs
-`git filter-repo` plus a force-push to every consumer — the same decision already open on item 17,
-with none of the urgency, because nothing secret is in this file.
+Done in `a5002e0`: `git rm --cached backend/tmp-mrv-server`, index-only. Checked in the same shell
+as the removal — the working copy is untouched (sha256 `7f5b96d6fb90c59f…`, still 26,056,434 bytes on
+disk, byte-identical to the blob `7937ae26066e447d3d9008eed13a59066608d758` in the commit before it),
+`git ls-files backend/tmp-mrv-server` is empty, and `git check-ignore -v backend/tmp-mrv-server` now
+resolves to `.gitignore:26` where before it returned nothing. That last one is the point: a future
+`go build -o backend/tmp-mrv-server` is ignored instead of appearing as a modification.
+It does not shrink what anyone who has already cloned this repository downloads: the blob stays in
+history at `7937ae26…`, and removing it from history needs `git filter-repo` plus a force-push to every
+consumer — the same decision already open on item 17, with none of the urgency, because nothing secret
+is in this file. Not measured here: no clone-size comparison before and after, and no rebuild against
+the pinned Go 1.25 toolchain.
 
 ---
 
