@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
 import java.io.File
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.remote.ProjectActivityDto
+import ke.co.baharilink.baharimrv.util.LocalePreferences
 
 /** Case-insensitive match across the summary fields shown on the list cards. */
 internal fun matchesQuery(activity: ProjectActivityDto, query: String): Boolean {
@@ -47,6 +49,7 @@ private fun csvField(value: String): String {
 
 /** Writes the filtered activities to a cache CSV and opens the system share sheet. */
 internal fun shareActivitiesCsv(context: Context, items: List<ProjectActivityDto>) {
+    val appCopy = LocalePreferences.wrapContext(context).resources
     val dir = File(context.cacheDir, "exports").apply { mkdirs() }
     val file = File(dir, "planting-activities-${System.currentTimeMillis()}.csv")
     file.writeText(activitiesToCsv(items))
@@ -54,8 +57,8 @@ internal fun shareActivitiesCsv(context: Context, items: List<ProjectActivityDto
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/csv"
         putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, "Planting activities export")
+        putExtra(Intent.EXTRA_SUBJECT, appCopy.getString(R.string.plant_export_subject))
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(send, "Export planting activities"))
+    context.startActivity(Intent.createChooser(send, appCopy.getString(R.string.plant_export_chooser)))
 }

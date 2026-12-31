@@ -2,10 +2,13 @@ package ke.co.baharilink.baharimrv.location
 
 import java.io.File
 import java.nio.file.Files
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.domain.coordinateSourceLabel
+import ke.co.baharilink.baharimrv.ui.UiText
 import ke.co.baharilink.baharimrv.domain.CoordinateSourceTone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -65,18 +68,19 @@ class FieldCaptureFilesTest {
     @Test
     fun coordinateLabelsNeverCallManualOrNetworkSatelliteGps() {
         val gps = coordinateSourceLabel("gps", "4.0")
-        assertEquals("GPS ±4.0 m", gps.text)
+        assertEquals(UiText(R.string.coord_label_gps, listOf("4.0")), gps.text)
         assertEquals(CoordinateSourceTone.VERIFIED_GPS, gps.tone)
 
         val network = coordinateSourceLabel("network", "12")
-        assertEquals("Network location ±12 m · not satellite GPS", network.text)
-        assertFalse(network.text.startsWith("GPS ±"))
+        assertEquals(UiText(R.string.coord_label_network, listOf("12")), network.text)
+        assertNotEquals(R.string.coord_label_gps, network.text.id)
 
         val manual = coordinateSourceLabel("manual", "5")
-        assertEquals("Manual coords · unverified", manual.text)
-        assertFalse(manual.text.contains("GPS ±"))
+        assertEquals(UiText(R.string.coord_label_manual), manual.text)
+        assertNotEquals(R.string.coord_label_gps, manual.text.id)
 
         val unrecorded = coordinateSourceLabel("unrecorded", null)
-        assertFalse(unrecorded.text.contains("GPS ±"))
+        assertEquals(UiText(R.string.coord_label_unrecorded), unrecorded.text)
+        assertNotEquals(R.string.coord_label_gps, unrecorded.text.id)
     }
 }

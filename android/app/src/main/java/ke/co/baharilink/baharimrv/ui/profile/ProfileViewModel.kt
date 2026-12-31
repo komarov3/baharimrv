@@ -1,5 +1,6 @@
 package ke.co.baharilink.baharimrv.ui.profile
 
+import ke.co.baharilink.baharimrv.ui.components.readableMessageText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.gson.JsonParser
@@ -9,10 +10,11 @@ import ke.co.baharilink.baharimrv.data.remote.BahariMrvApi
 import ke.co.baharilink.baharimrv.data.remote.IdentityProfileDto
 import ke.co.baharilink.baharimrv.data.remote.LinkedPlatformDto
 import ke.co.baharilink.baharimrv.data.remote.SetPasswordRequest
-import ke.co.baharilink.baharimrv.data.repository.AuthRepository
+import ke.co.baharilink.baharimrv.data.repository.AuthGateway
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.repository.ProjectRepository
+import ke.co.baharilink.baharimrv.ui.UiText
 import ke.co.baharilink.baharimrv.ui.components.LoadState
-import ke.co.baharilink.baharimrv.ui.components.readableMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -23,16 +25,18 @@ data class ProfileUiState(
     val identity: LoadState<IdentityProfileDto>? = null,
     val links: LoadState<List<LinkedPlatformDto>>? = null,
     val working: Boolean = false,
-    val message: String? = null,
-    val warning: String? = null,
-    val error: String? = null,
+    // Named copy, not baked English: the surface resolves these, so switching language
+    // re-renders an alert that was raised before the switch.
+    val message: UiText? = null,
+    val warning: UiText? = null,
+    val error: UiText? = null,
 )
 
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     private val repository: ProjectRepository,
     private val api: BahariMrvApi,
-    authRepository: AuthRepository,
+    authRepository: AuthGateway,
 ) : ViewModel() {
     val session = authRepository.session
 
@@ -63,7 +67,7 @@ class ProfileViewModel @Inject constructor(
             val profile = repository.identity()
             _state.update { it.copy(identity = LoadState.Success(profile)) }
         } catch (error: Exception) {
-            _state.update { it.copy(identity = LoadState.Error(profileServerMessage(error))) }
+            _state.update { it.copy(identity = LoadState.Error(profileServerMessageUi(error))) }
         }
     }
 
@@ -72,7 +76,7 @@ class ProfileViewModel @Inject constructor(
             val links = repository.links().links
             _state.update { it.copy(links = LoadState.Success(links)) }
         } catch (error: Exception) {
-            _state.update { it.copy(links = LoadState.Error(profileServerMessage(error))) }
+            _state.update { it.copy(links = LoadState.Error(profileServerMessageUi(error))) }
         }
     }
 
@@ -86,18 +90,24 @@ class ProfileViewModel @Inject constructor(
                     it.copy(
                         working = false,
                         identity = LoadState.Success(profile),
-                        message = "Provisioning state is now ${profile.status}.",
+                        message = UiText(R.string.prof_msg_provisioning_state, listOf(profile.status)),
                     )
                 }
             } catch (error: Exception) {
-                _state.update { it.copy(working = false, error = profileServerMessage(error)) }
+                _state.update { it.copy(working = false, error = profileServerMessageUi(error)) }
             }
         }
     }
 
     fun unlinkPlatform(link: LinkedPlatformDto) {
         if (link.status.equals("revoked", ignoreCase = true) || link.status.equals("unlinked", ignoreCase = true)) {
-            _state.update { it.copy(warning = "${link.platform} is already marked ${link.status}.", message = null, error = null) }
+            _state.update {
+                it.copy(
+                    warning = UiText(R.string.prof_warn_already_marked, listOf(link.platform, link.status)),
+                    message = null,
+                    error = null,
+                )
+            }
             refreshLinks()
             return
         }
@@ -105,7 +115,7 @@ class ProfileViewModel @Inject constructor(
         if (linkId.isEmpty()) {
             _state.update {
                 it.copy(
-                    error = "Server link ID is unavailable for ${link.platform}; refreshing links from the server.",
+                    error = UiText(R.string.prof_err_link_id_unavailable, listOf(link.platform)),
                     message = null,
                     warning = null,
                 )
@@ -118,16 +128,24 @@ class ProfileViewModel @Inject constructor(
             _state.update { it.copy(working = true, error = null, message = null, warning = null) }
             try {
                 api.unlinkPlatform(linkId).close()
-                _state.update { it.copy(working = false, message = "Unlinked ${link.platform}.") }
+                _state.update {
+                    it.copy(working = false, message = UiText(R.string.prof_msg_unlinked, listOf(link.platform)))
+                }
                 fetchLinks()
                 fetchIdentity()
             } catch (error: Exception) {
                 if (error is HttpException && error.code() == 404) {
-                    _state.update { it.copy(working = false, message = "Link is already unlinked or not found", error = null) }
+                    _state.update {
+                        it.copy(
+                            working = false,
+                            message = UiText(R.string.prof_msg_link_already_unlinked),
+                            error = null,
+                        )
+                    }
                     fetchLinks()
                     fetchIdentity()
                 } else {
-                    _state.update { it.copy(working = false, error = profileServerMessage(error)) }
+                    _state.update { it.copy(working = false, error = profileServerMessageUi(error)) }
                 }
             }
         }
@@ -139,7 +157,13 @@ class ProfileViewModel @Inject constructor(
      */
     fun recoverIdentity(password: String) {
         if (password.isBlank()) {
-            _state.update { it.copy(error = "Enter your local confirmation password to recover identity.", message = null, warning = null) }
+            _state.update {
+                it.copy(
+                    error = UiText(R.string.prof_err_recovery_password_required),
+                    message = null,
+                    warning = null,
+                )
+            }
             return
         }
         viewModelScope.launch {
@@ -160,19 +184,22 @@ class ProfileViewModel @Inject constructor(
                         serverMessage != null -> current.copy(
                             working = false,
                             identity = nextIdentity,
-                            warning = "Recovery not yet complete: $serverMessage",
+                            warning = UiText(R.string.prof_warn_recovery_incomplete, listOf(serverMessage)),
                             message = null,
                         )
                         freshStatus.equals("active", ignoreCase = true) -> current.copy(
                             working = false,
                             identity = nextIdentity,
-                            message = "Identity is active",
+                            message = UiText(R.string.prof_msg_identity_active),
                             warning = null,
                         )
                         else -> current.copy(
                             working = false,
                             identity = nextIdentity,
-                            message = "Recovery requested; server identity state is ${freshStatus ?: "unknown"}.",
+                            message = UiText(
+                                R.string.prof_msg_recovery_requested,
+                                listOf(freshStatus ?: "unknown"),
+                            ),
                             warning = null,
                         )
                     }
@@ -185,11 +212,11 @@ class ProfileViewModel @Inject constructor(
                     it.copy(
                         working = false,
                         error = if (isStepUpFailure) {
-                            "Password confirmation failed — check your local password"
+                            UiText(R.string.prof_err_step_up_failed)
                         } else if (httpDetails != null) {
-                            formatProfileHttpError(httpDetails.first, httpDetails.second, httpDetails.third)
+                            profileHttpErrorUi(httpDetails.first, httpDetails.second, httpDetails.third)
                         } else {
-                            profileServerMessage(error)
+                            profileServerMessageUi(error)
                         },
                         message = null,
                         warning = null,
@@ -201,7 +228,13 @@ class ProfileViewModel @Inject constructor(
 
     fun setConfirmationPassword(currentPassword: String, newPassword: String) {
         if (newPassword.length !in 12..128) {
-            _state.update { it.copy(error = "New password must be 12 to 128 characters.", message = null, warning = null) }
+            _state.update {
+                it.copy(
+                    error = UiText(R.string.prof_err_password_length),
+                    message = null,
+                    warning = null,
+                )
+            }
             return
         }
         viewModelScope.launch {
@@ -211,11 +244,11 @@ class ProfileViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         working = false,
-                        message = "Local confirmation password saved. You can now confirm sensitive actions with it.",
+                        message = UiText(R.string.prof_msg_password_saved),
                     )
                 }
             } catch (error: Exception) {
-                _state.update { it.copy(working = false, error = profileServerMessage(error)) }
+                _state.update { it.copy(working = false, error = profileServerMessageUi(error)) }
             }
         }
     }
@@ -234,20 +267,31 @@ private fun readProfileHttpError(error: HttpException): Triple<Int, String?, Str
     return Triple(error.code(), code, message)
 }
 
-private fun formatProfileHttpError(status: Int, code: String?, message: String?): String {
-    if (!message.isNullOrBlank()) return if (!code.isNullOrBlank()) "$message ($code)" else message
-    return when (status) {
-        400 -> "The server rejected the request as invalid (HTTP 400)."
-        403 -> "The server refused this action (HTTP 403)."
-        404 -> "The requested record was not found on the server (HTTP 404)."
-        else -> "Server request failed (HTTP $status). No success state has been assumed."
+/**
+ * A failed request named by resource rather than baked as English, so the load failures and the
+ * alerts under the certificate re-render after a language switch. A message the server wrote is passed
+ * through untouched: it is data, not the app's copy, and reads the same either way.
+ */
+private fun profileHttpErrorUi(status: Int, code: String?, message: String?): UiText =
+    if (!message.isNullOrBlank()) {
+        if (!code.isNullOrBlank()) {
+            UiText(R.string.common_server_message_with_code, listOf(message, code))
+        } else {
+            UiText(R.string.mon_text_raw, listOf(message))
+        }
+    } else {
+        when (status) {
+            400 -> UiText(R.string.prof_err_http_400)
+            403 -> UiText(R.string.prof_err_http_403)
+            404 -> UiText(R.string.prof_err_http_404)
+            else -> UiText(R.string.prof_err_http_generic, listOf(status))
+        }
     }
-}
 
-internal fun profileServerMessage(error: Throwable): String {
+private fun profileServerMessageUi(error: Throwable): UiText =
     if (error is HttpException) {
         val (status, code, message) = readProfileHttpError(error)
-        return formatProfileHttpError(status, code, message)
+        profileHttpErrorUi(status, code, message)
+    } else {
+        UiText(R.string.mon_text_raw, listOf(error.readableMessageText()))
     }
-    return error.readableMessage()
-}

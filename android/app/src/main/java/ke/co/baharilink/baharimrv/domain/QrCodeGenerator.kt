@@ -1,5 +1,8 @@
 package ke.co.baharilink.baharimrv.domain
 
+import ke.co.baharilink.baharimrv.ui.components.CopyFailure
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.R
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -27,8 +30,8 @@ data class QrPixelGrid(
 }
 
 fun encodeQrMatrix(content: String, sizePx: Int = DEFAULT_QR_SIZE_PX): QrPixelGrid {
-    require(content.isNotBlank()) { "QR content must not be blank" }
-    require(sizePx in 32..4096) { "QR size out of range" }
+    if (!(content.isNotBlank())) throw CopyFailure(UiText(R.string.qr_err_content_blank))
+    if (!(sizePx in 32..4096)) throw CopyFailure(UiText(R.string.qr_err_size_range))
     val matrix = QRCodeWriter().encode(
         content,
         BarcodeFormat.QR_CODE,

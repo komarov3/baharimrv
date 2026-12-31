@@ -5,13 +5,17 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import ke.co.baharilink.baharimrv.data.local.ProjectSelectionStore
+import ke.co.baharilink.baharimrv.data.local.SessionMetadataStore
+import ke.co.baharilink.baharimrv.data.local.capabilities
 import ke.co.baharilink.baharimrv.data.remote.DashboardDto
 import ke.co.baharilink.baharimrv.data.remote.NdviChangeDto
 import ke.co.baharilink.baharimrv.data.remote.ProjectsResponse
 import ke.co.baharilink.baharimrv.data.remote.WalletDto
 import ke.co.baharilink.baharimrv.data.repository.ProjectRepository
 import ke.co.baharilink.baharimrv.ui.components.LoadState
-import ke.co.baharilink.baharimrv.ui.components.readableMessage
+import ke.co.baharilink.baharimrv.R
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.ui.components.readableMessageText
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,17 +30,24 @@ data class HomeUiState(
     val wallet: LoadState<WalletDto>? = null,
     val satelliteChange: LoadState<NdviChangeDto?> = LoadState.Success(null),
     val choosing: Boolean = false,
+    val canCreateProjects: Boolean = false,
 )
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val repository: ProjectRepository,
     private val selection: ProjectSelectionStore,
+    private val metadataStore: SessionMetadataStore,
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeUiState())
     val state = _state.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            metadataStore.session.collect { session ->
+                _state.update { it.copy(canCreateProjects = session.capabilities.canCreateProjects) }
+            }
+        }
         viewModelScope.launch {
             selection.selectedProjectId.collect { id ->
                 val current = _state.value
@@ -66,7 +77,7 @@ class HomeViewModel @Inject constructor(
             try {
                 _state.update { it.copy(projects = LoadState.Success(repository.projects())) }
             } catch (error: Exception) {
-                _state.update { it.copy(projects = LoadState.Error(error.readableMessage())) }
+                _state.update { it.copy(projects = LoadState.Error(error.readableMessageText())) }
             }
         }
     }
@@ -74,7 +85,7 @@ class HomeViewModel @Inject constructor(
     fun load() {
         val id = _state.value.projectId.trim()
         if (id.isBlank()) {
-            _state.update { it.copy(dashboard = LoadState.Error("Select a project to load its dashboard.")) }
+            _state.update { it.copy(dashboard = LoadState.Error(UiText(R.string.home_err_no_project_selected))) }
             return
         }
         _state.update { it.copy(dashboard = LoadState.Loading) }
@@ -95,11 +106,11 @@ class HomeViewModel @Inject constructor(
                             )
                         }
                     }.onFailure { error ->
-                        _state.update { it.copy(dashboard = LoadState.Error(error.readableMessage())) }
+                        _state.update { it.copy(dashboard = LoadState.Error(error.readableMessageText())) }
                     }
                 }
             } catch (error: Exception) {
-                _state.update { it.copy(dashboard = LoadState.Error(error.readableMessage())) }
+                _state.update { it.copy(dashboard = LoadState.Error(error.readableMessageText())) }
             }
         }
     }
@@ -113,7 +124,7 @@ class HomeViewModel @Inject constructor(
             try {
                 _state.update { it.copy(wallet = LoadState.Success(repository.wallet(projectId))) }
             } catch (error: Exception) {
-                _state.update { it.copy(wallet = LoadState.Error(error.readableMessage())) }
+                _state.update { it.copy(wallet = LoadState.Error(error.readableMessageText())) }
             }
         }
     }

@@ -1,10 +1,16 @@
 package ke.co.baharilink.baharimrv.ui.projects
 
 import androidx.lifecycle.ViewModel
+import ke.co.baharilink.baharimrv.R
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.ui.uiLiteral
+import ke.co.baharilink.baharimrv.ui.components.readableMessageText
 import androidx.lifecycle.viewModelScope
 import com.google.gson.JsonParser
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import ke.co.baharilink.baharimrv.data.local.SessionMetadataStore
+import ke.co.baharilink.baharimrv.data.local.capabilities
 import ke.co.baharilink.baharimrv.data.remote.CreatePlotRequestDto
 import ke.co.baharilink.baharimrv.data.remote.MethodologyDto
 import ke.co.baharilink.baharimrv.data.remote.ProjectRowDto
@@ -15,7 +21,6 @@ import ke.co.baharilink.baharimrv.domain.parseProjectSiteNames
 import ke.co.baharilink.baharimrv.domain.reconcileMethodologySelection
 import ke.co.baharilink.baharimrv.domain.validateProjectForm
 import ke.co.baharilink.baharimrv.ui.components.LoadState
-import ke.co.baharilink.baharimrv.ui.components.readableMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -27,21 +32,29 @@ data class ProjectsUiState(
     val methodologies: List<MethodologyDto> = emptyList(),
     val methodologiesLoaded: Boolean = false,
     val createForm: CreateProjectFormState = CreateProjectFormState(),
+    val canCreateProjects: Boolean = false,
     val createTouchedFields: Set<String> = emptySet(),
     val createSubmitAttempted: Boolean = false,
     val creating: Boolean = false,
-    val createError: String? = null,
+    val createError: UiText? = null,
     val createdProjectId: String? = null,
 )
 
 @HiltViewModel
 class ProjectsViewModel @Inject constructor(
     private val repository: ProjectRepository,
+    private val metadataStore: SessionMetadataStore,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ProjectsUiState())
     val state = _state.asStateFlow()
 
     init {
+        // project.go refuses a create from any role but manager or admin, so the form follows that rule.
+        viewModelScope.launch {
+            metadataStore.session.collect { session ->
+                _state.update { it.copy(canCreateProjects = session.capabilities.canCreateProjects) }
+            }
+        }
         load()
         loadMethodologies()
     }
@@ -52,7 +65,7 @@ class ProjectsViewModel @Inject constructor(
             try {
                 _state.update { it.copy(projects = LoadState.Success(repository.projects().rows)) }
             } catch (error: Exception) {
-                _state.update { it.copy(projects = LoadState.Error(projectServerMessage(error))) }
+                _state.update { it.copy(projects = LoadState.Error(projectServerMessageText(error))) }
             }
         }
     }
@@ -77,7 +90,7 @@ class ProjectsViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         methodologiesLoaded = false,
-                        createError = "Could not load methodologies: ${projectServerMessage(e)}",
+                        createError = UiText(R.string.proj_err_methodologies_detail, listOf(projectServerMessageText(e))),
                     )
                 }
             }
@@ -104,14 +117,14 @@ class ProjectsViewModel @Inject constructor(
         val errors = validateProjectForm(form, methodologyIds).toMutableMap()
         if (!current.methodologiesLoaded) {
             errors[ke.co.baharilink.baharimrv.domain.PROJECT_FIELD_METHODOLOGY] =
-                "Methodologies are still loading; wait for them to load before creating a project."
+                UiText(R.string.proj_err_methodologies_loading)
         }
         if (errors.isNotEmpty()) {
             _state.update {
                 it.copy(
                     createSubmitAttempted = true,
                     createTouchedFields = it.createTouchedFields + errors.keys,
-                    createError = "Complete the required project fields before submitting.",
+                    createError = UiText(R.string.proj_err_fields_incomplete),
                 )
             }
             return
@@ -160,7 +173,7 @@ class ProjectsViewModel @Inject constructor(
                 load()
             } catch (error: Exception) {
                 _state.update {
-                    it.copy(creating = false, createError = projectServerMessage(error))
+                    it.copy(creating = false, createError = projectServerMessageText(error))
                 }
             }
         }
@@ -169,25 +182,33 @@ class ProjectsViewModel @Inject constructor(
     fun clearCreated() = _state.update { it.copy(createdProjectId = null) }
 }
 
-internal fun projectServerMessage(error: Throwable): String {
-    if (error is HttpException) {
-        val raw = runCatching { error.response()?.errorBody()?.string() }.getOrNull()
-        val serverMessage = raw?.let { body ->
-            runCatching {
-                val root = JsonParser.parseString(body).asJsonObject
-                val errorObject = root.get("error")?.takeIf { it.isJsonObject }?.asJsonObject
-                val message = (errorObject?.get("message") ?: root.get("message"))
-                    ?.takeIf { it.isJsonPrimitive }?.asString
-                val code = (errorObject?.get("code") ?: root.get("code"))
-                    ?.takeIf { it.isJsonPrimitive }?.asString
-                when {
-                    !message.isNullOrBlank() && !code.isNullOrBlank() -> "$message ($code)"
-                    !message.isNullOrBlank() -> message
-                    else -> null
-                }
-            }.getOrNull()
+/** The message the API body carried, composed the way the surface has always shown it, or null. */
+private fun serverStatedProjectError(error: HttpException): String? {
+    val raw = runCatching { error.response()?.errorBody()?.string() }.getOrNull() ?: return null
+    val serverMessage = runCatching {
+        val root = JsonParser.parseString(raw).asJsonObject
+        val errorObject = root.get("error")?.takeIf { it.isJsonObject }?.asJsonObject
+        val message = (errorObject?.get("message") ?: root.get("message"))
+            ?.takeIf { it.isJsonPrimitive }?.asString
+        val code = (errorObject?.get("code") ?: root.get("code"))
+            ?.takeIf { it.isJsonPrimitive }?.asString
+        when {
+            !message.isNullOrBlank() && !code.isNullOrBlank() -> "$message ($code)"
+            !message.isNullOrBlank() -> message
+            else -> null
         }
-        if (!serverMessage.isNullOrBlank()) return serverMessage
+    }.getOrNull()
+    return serverMessage?.takeIf { it.isNotBlank() }
+}
+
+/**
+ * What the server stated rides through verbatim; the sentences this app chose name resources so a
+ * language switch re-renders them.
+ */
+internal fun projectServerMessageText(error: Throwable): UiText {
+    if (error is HttpException) {
+        return serverStatedProjectError(error)?.let { uiLiteral(it) }
+            ?: UiText(R.string.common_err_http, listOf(error.code()))
     }
-    return error.readableMessage()
+    return error.readableMessageText()
 }

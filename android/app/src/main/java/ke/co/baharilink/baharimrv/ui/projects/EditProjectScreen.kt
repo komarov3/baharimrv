@@ -1,6 +1,8 @@
 package ke.co.baharilink.baharimrv.ui.projects
 
 import androidx.compose.foundation.layout.Arrangement
+import ke.co.baharilink.baharimrv.ui.resolve
+import ke.co.baharilink.baharimrv.ui.components.readableMessageText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -30,6 +33,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import java.util.Locale
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.remote.DashboardDto
 import ke.co.baharilink.baharimrv.data.remote.UpdateProjectRequest
 import ke.co.baharilink.baharimrv.data.repository.ProjectRepository
@@ -38,14 +42,16 @@ import ke.co.baharilink.baharimrv.domain.boundaryPolygon
 import ke.co.baharilink.baharimrv.domain.closeRing
 import ke.co.baharilink.baharimrv.domain.isValidBoundary
 import ke.co.baharilink.baharimrv.domain.ringAreaHectares
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.ui.components.BahariAppBar
 import ke.co.baharilink.baharimrv.ui.components.BahariButton
 import ke.co.baharilink.baharimrv.ui.components.BahariButtonVariant
-import ke.co.baharilink.baharimrv.ui.components.BahariCard
 import ke.co.baharilink.baharimrv.ui.components.BoundaryCaptureMap
 import ke.co.baharilink.baharimrv.ui.components.ErrorState
+import ke.co.baharilink.baharimrv.ui.components.GroupHeading
 import ke.co.baharilink.baharimrv.ui.components.LoadState
 import ke.co.baharilink.baharimrv.ui.components.LoadingState
-import ke.co.baharilink.baharimrv.ui.components.readableMessage
+import ke.co.baharilink.baharimrv.ui.components.StickyFooter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -54,7 +60,7 @@ import kotlinx.coroutines.launch
 data class EditProjectUiState(
     val dashboard: LoadState<DashboardDto> = LoadState.Loading,
     val saving: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     val saved: Boolean = false,
 )
 
@@ -71,7 +77,7 @@ class EditProjectViewModel @Inject constructor(
             try {
                 _state.update { it.copy(dashboard = LoadState.Success(repository.dashboard(projectId))) }
             } catch (error: Exception) {
-                _state.update { it.copy(dashboard = LoadState.Error(error.readableMessage())) }
+                _state.update { it.copy(dashboard = LoadState.Error(error.readableMessageText())) }
             }
         }
     }
@@ -83,7 +89,7 @@ class EditProjectViewModel @Inject constructor(
                 repository.updateProject(projectId, request)
                 _state.update { it.copy(saving = false, saved = true) }
             } catch (error: Exception) {
-                _state.update { it.copy(saving = false, error = error.readableMessage()) }
+                _state.update { it.copy(saving = false, error = error.readableMessageText()) }
             }
         }
     }
@@ -105,125 +111,165 @@ fun EditProjectScreen(
     var conservationType by remember { mutableStateOf<String?>(null) }
     var shareBps by remember { mutableStateOf<String?>(null) }
     val vertices = remember { mutableStateListOf<Pair<Double, Double>>() }
-    var message by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<UiText?>(null) }
 
     LaunchedEffect(projectId) { viewModel.load(projectId) }
     LaunchedEffect(state.saved) {
         if (state.saved) onSaved()
     }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("Edit project", style = MaterialTheme.typography.titleLarge)
+    val project = ((state.dashboard as? LoadState.Success<*>)?.data as? DashboardDto)?.project
+    val ring = remember(vertices.toList()) { closeRing(vertices.toList()) }
+    val surveyed = vertices.size >= 3 && isValidBoundary(ring)
 
-        when (val d = state.dashboard) {
-            is LoadState.Loading -> {
-                LoadingState("Loading project…")
-            }
-            is LoadState.Error -> {
-                ErrorState(d.message) { viewModel.load(projectId) }
-            }
-            is LoadState.Success<*> -> {
-                val project = (d.data as DashboardDto).project
-                if (name == null) {
-                    name = project.name
-                    communityGroup = project.communityGroup ?: ""
-                    county = project.county ?: ""
-                    region = project.region ?: ""
-                    species = project.species ?: ""
-                    conservationType = project.conservationType ?: ""
-                    shareBps = (project.communityShareBasisPoints ?: 0).toString()
-                    vertices.addAll(ringVertices(project.boundary))
+    // Same sentences, same rule, each one now printed under the field it indicts.
+    val nameMessage = message.takeIf { it == UiText(R.string.proj_err_project_name_required) }
+    val shareMessage =
+        message.takeIf { it == UiText(R.string.proj_err_share_bps) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        BahariAppBar(title = stringResource(R.string.proj_action_edit_project), subtitle = project?.name ?: projectId, onBack = onBack)
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when (val d = state.dashboard) {
+                is LoadState.Loading -> {
+                    LoadingState(stringResource(R.string.proj_loading_project))
                 }
-                val ring = remember(vertices.toList()) { closeRing(vertices.toList()) }
-                val surveyed = vertices.size >= 3 && isValidBoundary(ring)
-
-                if (project.status == "archived") {
-                    Text(
-                        "This project is archived. Restore it from the project page before editing.",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                is LoadState.Error -> {
+                    ErrorState(d.text) { viewModel.load(projectId) }
                 }
-
-                BahariCard {
-                    Text("Basics", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "The methodology stays as created; it defines how results are measured and cannot change.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    OutlinedTextField(value = name ?: "", onValueChange = { name = it }, label = { Text("Project name") }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = communityGroup ?: "", onValueChange = { communityGroup = it }, label = { Text("Community group") }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = county ?: "", onValueChange = { county = it }, label = { Text("County") }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = region ?: "", onValueChange = { region = it }, label = { Text("Region / country") }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = species ?: "", onValueChange = { species = it }, label = { Text("Species") }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = conservationType ?: "", onValueChange = { conservationType = it }, label = { Text("Conservation type") }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = shareBps ?: "", onValueChange = { shareBps = it }, label = { Text("Community share (basis points)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-                }
-
-                BahariCard {
-                    Text("Project outline", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        if (project.boundary != null)
-                            "Existing outline loaded. Tap the map to redraw it corner by corner; plots must stay inside."
-                        else
-                            "Optional. Tap the map to draw the project outline; plots' centroids must fall inside it.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    BoundaryCaptureMap(
-                        vertices = vertices,
-                        tapEnabled = { true },
-                        onVertex = { lon, lat -> vertices.add(lon to lat) },
-                        modifier = Modifier.fillMaxWidth().height(260.dp),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BahariButton(onClick = { if (vertices.isNotEmpty()) vertices.removeAt(vertices.size - 1) }, variant = BahariButtonVariant.OUTLINED, small = true, enabled = vertices.isNotEmpty()) { Text("Undo") }
-                        BahariButton(onClick = { vertices.clear() }, variant = BahariButtonVariant.GHOST, small = true, enabled = vertices.isNotEmpty()) { Text("Clear") }
+                is LoadState.Success<*> -> {
+                    val loaded = d.data as DashboardDto
+                    if (name == null) {
+                        name = loaded.project.name
+                        communityGroup = loaded.project.communityGroup ?: ""
+                        county = loaded.project.county ?: ""
+                        region = loaded.project.region ?: ""
+                        species = loaded.project.species ?: ""
+                        conservationType = loaded.project.conservationType ?: ""
+                        shareBps = (loaded.project.communityShareBasisPoints ?: 0).toString()
+                        vertices.addAll(ringVertices(loaded.project.boundary))
                     }
-                    if (surveyed) {
+
+                    if (loaded.project.status == "archived") {
                         Text(
-                            "Outline set · ${String.format(Locale.US, "%.2f", ringAreaHectares(ring))} ha",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            stringResource(R.string.proj_edit_archived_notice),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
                         )
-                    } else if (vertices.isNotEmpty()) {
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GroupHeading(stringResource(R.string.proj_group_basics))
                         Text(
-                            "Drop at least three corners for a valid outline.",
+                            stringResource(R.string.proj_methodology_locked_note),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    }
-                    if (!surveyed && project.boundary != null && vertices.isEmpty()) {
-                        Text(
-                            "Clearing leaves the stored outline in place; draw a new one to replace it.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
+                        OutlinedTextField(
+                            value = name ?: "",
+                            onValueChange = { name = it },
+                            label = { Text(stringResource(R.string.proj_field_project_name)) },
+                            singleLine = true,
+                            isError = nameMessage != null,
+                            supportingText = { nameMessage?.let { Text(it.resolve()) } },
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.fillMaxWidth(),
                         )
+                        OutlinedTextField(value = communityGroup ?: "", onValueChange = { communityGroup = it }, label = { Text(stringResource(R.string.proj_field_community_group)) }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedTextField(value = county ?: "", onValueChange = { county = it }, label = { Text(stringResource(R.string.proj_field_county)) }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.weight(1f))
+                            OutlinedTextField(value = region ?: "", onValueChange = { region = it }, label = { Text(stringResource(R.string.proj_field_region_country)) }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.weight(1f))
+                        }
+                        OutlinedTextField(value = species ?: "", onValueChange = { species = it }, label = { Text(stringResource(R.string.proj_field_species)) }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedTextField(value = conservationType ?: "", onValueChange = { conservationType = it }, label = { Text(stringResource(R.string.proj_field_conservation_type)) }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.weight(1f))
+                            OutlinedTextField(
+                                value = shareBps ?: "",
+                                onValueChange = { shareBps = it },
+                                label = { Text(stringResource(R.string.proj_field_community_share_bps)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                isError = shareMessage != null,
+                                supportingText = { shareMessage?.let { Text(it.resolve()) } },
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GroupHeading(stringResource(R.string.proj_group_project_outline))
+                        Text(
+                            if (loaded.project.boundary != null)
+                                stringResource(R.string.proj_edit_project_outline_existing)
+                            else
+                                stringResource(R.string.proj_edit_project_outline_optional),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        BoundaryCaptureMap(
+                            vertices = vertices,
+                            tapEnabled = { true },
+                            onVertex = { lon, lat -> vertices.add(lon to lat) },
+                            modifier = Modifier.fillMaxWidth().height(260.dp),
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BahariButton(onClick = { if (vertices.isNotEmpty()) vertices.removeAt(vertices.size - 1) }, variant = BahariButtonVariant.OUTLINED, small = true, enabled = vertices.isNotEmpty()) { Text(stringResource(R.string.proj_action_undo)) }
+                            BahariButton(onClick = { vertices.clear() }, variant = BahariButtonVariant.GHOST, small = true, enabled = vertices.isNotEmpty()) { Text(stringResource(R.string.proj_action_clear)) }
+                        }
+                        if (surveyed) {
+                            Text(
+                                stringResource(
+                                    R.string.proj_outline_set_ha,
+                                    String.format(Locale.US, "%.2f", ringAreaHectares(ring)),
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        } else if (vertices.isNotEmpty()) {
+                            Text(
+                                stringResource(R.string.proj_drop_three_corners),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (!surveyed && loaded.project.boundary != null && vertices.isEmpty()) {
+                            Text(
+                                stringResource(R.string.proj_clearing_keeps_project_outline),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+
+                    state.error?.let {
+                        Text(it.resolve(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                 }
+            }
+        }
 
-                if (message.isNotBlank()) {
-                    Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-                state.error?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-
+        if (project != null) {
+            StickyFooter {
                 BahariButton(
                     onClick = {
-                        message = ""
+                        message = null
                         val currentName = name?.trim().orEmpty()
                         if (currentName.isEmpty()) {
-                            message = "A project name is required."
+                            message = UiText(R.string.proj_err_project_name_required)
                             return@BahariButton
                         }
                         val share = shareBps?.trim()?.toIntOrNull()
                         if (shareBps?.isNotBlank() == true && share == null) {
-                            message = "Community share must be a whole number of basis points."
+                            message = UiText(R.string.proj_err_share_bps)
                             return@BahariButton
                         }
                         viewModel.save(
@@ -243,8 +289,8 @@ fun EditProjectScreen(
                     variant = BahariButtonVariant.GREEN,
                     enabled = !state.saving && project.status != "archived",
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (state.saving) "Saving…" else "Save changes") }
-                BahariButton(onClick = onBack, variant = BahariButtonVariant.OUTLINED, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+                ) { Text(if (state.saving) stringResource(R.string.plant_saving) else stringResource(R.string.proj_action_save_changes)) }
+                BahariButton(onClick = onBack, variant = BahariButtonVariant.OUTLINED, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.common_back)) }
             }
         }
     }

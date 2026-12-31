@@ -1,6 +1,7 @@
 package ke.co.baharilink.baharimrv.ui.auth
 
 import androidx.compose.foundation.BorderStroke
+import ke.co.baharilink.baharimrv.ui.resolve
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,41 +47,70 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.ui.components.BahariMrvLogo
+import ke.co.baharilink.baharimrv.ui.components.GroupHeading
 import ke.co.baharilink.baharimrv.ui.components.LedgerCard
+import ke.co.baharilink.baharimrv.ui.components.SelectChip
 
-/** Registration roles are sent as the codes the server validates; the short names are labels only. */
+/**
+ * Registration roles are sent as the codes the server validates; only the short names are labels,
+ * and they are resource ids so the language switch can translate them. The codes stay literal.
+ */
 private val registrationRoles = listOf(
-    "field_monitor" to "Monitor",
-    "project_manager" to "Manager",
-    "independent_verifier" to "Verifier",
-    "carbon_buyer" to "Buyer",
+    "field_monitor" to R.string.onboarding_role_monitor,
+    "project_manager" to R.string.onboarding_role_manager,
+    "independent_verifier" to R.string.onboarding_role_verifier,
+    "carbon_buyer" to R.string.onboarding_role_buyer,
+)
+
+/**
+ * The screen's original `surface → surfaceVariant.copy(alpha = .3)` ramp, blended once per scheme
+ * into two opaque stops. The ramp itself is untouched; only the second stop's translucency moves into
+ * the colour, so a card sitting on the backdrop keeps one hairline instead of a translucent fill
+ * stacking on top of a translucent gradient.
+ */
+@Composable
+private fun authBackdropBrush(): Brush {
+    val scheme = MaterialTheme.colorScheme
+    return remember(scheme.surface, scheme.surfaceVariant) {
+        Brush.verticalGradient(
+            colors = listOf(scheme.surface, blendOver(scheme.surface, scheme.surfaceVariant, 0.3f)),
+        )
+    }
+}
+
+/** Opaque `top` painted at [alpha] over an opaque `base`, i.e. the compositing the gradient used to leave to the renderer. */
+private fun blendOver(base: Color, top: Color, alpha: Float): Color = Color(
+    red = base.red + (top.red - base.red) * alpha,
+    green = base.green + (top.green - base.green) * alpha,
+    blue = base.blue + (top.blue - base.blue) * alpha,
+    alpha = 1f,
 )
 
 @Composable
 fun AuthScreen(viewModel: AuthViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.surface,
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                    )
-                )
-            )
+            .background(authBackdropBrush())
     ) {
         Column(
             modifier = Modifier
@@ -102,14 +132,14 @@ fun AuthScreen(viewModel: AuthViewModel) {
             Spacer(modifier = Modifier.height(16.dp))
             
             Text(
-                "BahariMRV",
+                stringResource(R.string.app_name),
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
             
             Text(
-                "Conservation operations & verification",
+                stringResource(R.string.auth_subtitle),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Medium,
@@ -124,7 +154,7 @@ fun AuthScreen(viewModel: AuthViewModel) {
                 shape = MaterialTheme.shapes.small,
             ) {
                 Text(
-                    "Field evidence · Independent verification · IOTA testnet",
+                    stringResource(R.string.auth_tagline),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -136,11 +166,11 @@ fun AuthScreen(viewModel: AuthViewModel) {
             
             // Alert messages
             state.error?.let {
-                AlertCard(message = it, isError = true)
+                AlertCard(message = it.resolve(), isError = true)
                 Spacer(modifier = Modifier.height(12.dp))
             }
             state.message?.let {
-                AlertCard(message = it, isError = false)
+                AlertCard(message = it.resolve(), isError = false)
                 Spacer(modifier = Modifier.height(12.dp))
             }
             
@@ -150,31 +180,9 @@ fun AuthScreen(viewModel: AuthViewModel) {
             Spacer(modifier = Modifier.height(24.dp))
             
             // Security notice
-            Card(
-                shape = MaterialTheme.shapes.medium,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                ),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        "Identity provisioning on IOTA testnet is verified by the server. A pending or failed identity is never shown as active.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            AuthNotice(
+                stringResource(R.string.auth_notice_identity),
+            )
             
             Spacer(modifier = Modifier.height(16.dp))
             
@@ -185,7 +193,7 @@ fun AuthScreen(viewModel: AuthViewModel) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "Powered by ",
+                    stringResource(R.string.common_powered_by) + " ",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -225,7 +233,7 @@ private fun AlertCard(message: String, isError: Boolean) {
         ) {
             Icon(
                 imageVector = if (isError) Icons.Default.Info else Icons.Default.CheckCircle,
-                contentDescription = if (isError) "Error" else "Notice",
+                contentDescription = if (isError) stringResource(R.string.auth_cd_error) else stringResource(R.string.auth_cd_notice),
                 modifier = Modifier.size(20.dp),
                 tint = if (isError)
                     MaterialTheme.colorScheme.onErrorContainer
@@ -262,12 +270,12 @@ private fun SignInForm(state: AuthUiState, viewModel: AuthViewModel) {
             // Header
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    "Sign in to your account",
+                    stringResource(R.string.auth_signin_title),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "Access your conservation projects and field records",
+                    stringResource(R.string.auth_signin_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -300,7 +308,7 @@ private fun SignInForm(state: AuthUiState, viewModel: AuthViewModel) {
                             contentDescription = null,
                             modifier = Modifier.size(20.dp)
                         )
-                        Text("Sign in", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.auth_sign_in), fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -313,7 +321,7 @@ private fun SignInForm(state: AuthUiState, viewModel: AuthViewModel) {
             ) {
                 HorizontalDivider(modifier = Modifier.weight(1f))
                 Text(
-                    "OR",
+                    stringResource(R.string.auth_or),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -330,14 +338,14 @@ private fun SignInForm(state: AuthUiState, viewModel: AuthViewModel) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "Don't have an account?",
+                    stringResource(R.string.auth_no_account),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 TextButton(
                     onClick = { viewModel.update { it.copy(registering = true, error = null, message = null) } }
                 ) {
-                    Text("Create account", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.auth_create_account), fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -363,46 +371,27 @@ private fun RegisterForm(state: AuthUiState, viewModel: AuthViewModel) {
             // Header
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    "Create your account",
+                    stringResource(R.string.auth_register_title),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "Join the field evidence and conservation verification platform",
+                    stringResource(R.string.auth_register_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             
             // Identity provisioning notice
-            Surface(
-                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                shape = MaterialTheme.shapes.small,
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                    Text(
-                        "Your IOTA identity is provisioned during registration. Activation may take a moment.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                }
-            }
+            AuthNotice(
+                stringResource(R.string.auth_notice_provisioning),
+            )
             
             // Form fields
             OutlinedTextField(
                 value = state.displayName,
                 onValueChange = { value -> viewModel.update { it.copy(displayName = value) } },
-                label = { Text("Full name") },
+                label = { Text(stringResource(R.string.auth_field_full_name)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.medium
@@ -413,7 +402,7 @@ private fun RegisterForm(state: AuthUiState, viewModel: AuthViewModel) {
             OutlinedTextField(
                 value = state.county,
                 onValueChange = { value -> viewModel.update { it.copy(county = value) } },
-                label = { Text("County (optional)") },
+                label = { Text(stringResource(R.string.auth_field_county)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.medium,
@@ -421,7 +410,7 @@ private fun RegisterForm(state: AuthUiState, viewModel: AuthViewModel) {
             OutlinedTextField(
                 value = state.region,
                 onValueChange = { value -> viewModel.update { it.copy(region = value) } },
-                label = { Text("Region / country (optional)") },
+                label = { Text(stringResource(R.string.auth_field_region)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.medium,
@@ -430,36 +419,46 @@ private fun RegisterForm(state: AuthUiState, viewModel: AuthViewModel) {
             
             // Role selection
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    "Select your role",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
+                GroupHeading(stringResource(R.string.auth_role_heading))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    registrationRoles.forEach { (code, label) ->
-                        RoleChip(
-                            label = label,
+                    registrationRoles.forEach { (code, labelRes) ->
+                        SelectChip(
+                            label = stringResource(labelRes),
                             selected = state.role == code,
-                            onSelect = { viewModel.update { it.copy(role = code) } },
+                            onClick = { viewModel.update { it.copy(role = code) } },
                         )
                     }
                 }
-                val selectedRole = registrationRoles.firstOrNull { it.first == state.role }?.second ?: state.role
+                // Names the code that goes on the wire, so the label above cannot be mistaken for it.
+                val sentRole = state.role
+                // buildAnnotatedString takes a plain lambda, so the copy is resolved in the composition
+                // above it. The spaces the shipped literals carried are re-added here, so the rendered
+                // sentence is unchanged.
+                val sendsLabel = stringResource(
+                    if (sentRole.isBlank()) R.string.auth_role_hint_prefix_required else R.string.auth_role_hint_prefix,
+                )
+                val codeNote = stringResource(R.string.auth_role_hint_suffix)
                 Text(
-                    "Selected: $selectedRole",
+                    buildAnnotatedString {
+                        append("$sendsLabel ")
+                        withStyle(SpanStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)) {
+                            append(sentRole)
+                        }
+                        append(" $codeNote")
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Medium
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             
             // Register button
             Button(
                 onClick = viewModel::register,
-                enabled = !state.loading && state.email.isNotBlank() && state.password.length >= 12 && state.displayName.isNotBlank(),
+                enabled = !state.loading && state.email.isNotBlank() && state.password.length >= 12 &&
+                    state.displayName.isNotBlank() && state.role.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = MaterialTheme.shapes.medium
             ) {
@@ -470,7 +469,7 @@ private fun RegisterForm(state: AuthUiState, viewModel: AuthViewModel) {
                         strokeWidth = 2.dp
                     )
                 } else {
-                    Text("Create account", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.auth_create_account), fontWeight = FontWeight.SemiBold)
                 }
             }
             
@@ -481,14 +480,14 @@ private fun RegisterForm(state: AuthUiState, viewModel: AuthViewModel) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "Already have an account?",
+                    stringResource(R.string.auth_have_account),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 TextButton(
                     onClick = { viewModel.update { it.copy(registering = false, error = null, message = null) } }
                 ) {
-                    Text("Sign in", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.auth_sign_in), fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -500,7 +499,7 @@ private fun EmailField(state: AuthUiState, viewModel: AuthViewModel) {
     OutlinedTextField(
         value = state.email,
         onValueChange = { value -> viewModel.update { it.copy(email = value) } },
-        label = { Text("Email") },
+        label = { Text(stringResource(R.string.auth_field_email)) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
         modifier = Modifier.fillMaxWidth(),
@@ -511,12 +510,15 @@ private fun EmailField(state: AuthUiState, viewModel: AuthViewModel) {
 @Composable
 private fun PasswordField(state: AuthUiState, viewModel: AuthViewModel) {
     var passwordVisible by remember { mutableStateOf(false) }
-    
+
+    // Filed finding, reproduced on purpose: this supporting text is rendered by both forms but only
+    // register gates on `password.length >= 12`; sign in gates on `isNotBlank()`. Profile's
+    // confirmation-password dialog enforces 12–128 with inline errors. The rules stay divergent here.
     OutlinedTextField(
         value = state.password,
         onValueChange = { value -> viewModel.update { it.copy(password = value) } },
-        label = { Text("Password") },
-        supportingText = { Text("At least 12 characters") },
+        label = { Text(stringResource(R.string.market_field_password)) },
+        supportingText = { Text(stringResource(R.string.auth_password_hint)) },
         singleLine = true,
         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -524,7 +526,7 @@ private fun PasswordField(state: AuthUiState, viewModel: AuthViewModel) {
             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                 Icon(
                     imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                    contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                    contentDescription = if (passwordVisible) stringResource(R.string.auth_cd_hide_password) else stringResource(R.string.auth_cd_show_password),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -539,7 +541,7 @@ private fun PhoneField(state: AuthUiState, viewModel: AuthViewModel) {
     OutlinedTextField(
         value = state.phone,
         onValueChange = { value -> viewModel.update { it.copy(phone = value) } },
-        label = { Text("Phone (optional)") },
+        label = { Text(stringResource(R.string.auth_field_phone)) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
         modifier = Modifier.fillMaxWidth(),
@@ -562,7 +564,7 @@ private fun JahaziRow(state: AuthUiState, viewModel: AuthViewModel) {
                 Spacer(modifier = Modifier.width(8.dp))
             }
             Text(
-                if (state.loading) "Connecting…" else "Continue with Jahazi",
+                if (state.loading) stringResource(R.string.auth_jahazi_connecting) else stringResource(R.string.auth_jahazi_continue),
                 fontWeight = FontWeight.Medium
             )
         }
@@ -573,7 +575,7 @@ private fun JahaziRow(state: AuthUiState, viewModel: AuthViewModel) {
                 shape = MaterialTheme.shapes.small,
             ) {
                 Text(
-                    "Jahazi SSO not configured. Set API URL, issuer, client ID and callback in local.properties.",
+                    stringResource(R.string.auth_jahazi_unconfigured),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(8.dp)
@@ -583,30 +585,39 @@ private fun JahaziRow(state: AuthUiState, viewModel: AuthViewModel) {
     }
 }
 
+/**
+ * The tour's `HintNote` shape, reused here so both screens say "read this before you act" the same
+ * way: a flat surface with a tertiary rail rather than a second translucent fill on the gradient.
+ * Every sentence it carries is the one the screen already printed.
+ */
 @Composable
-private fun RoleChip(label: String, selected: Boolean, onSelect: () -> Unit) {
-    if (selected) {
-        Button(
-            onClick = onSelect,
-            modifier = Modifier.height(48.dp),
-            shape = MaterialTheme.shapes.small
-        ) {
-            Icon(
-                imageVector = Icons.Default.CheckCircle,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(label, fontWeight = FontWeight.SemiBold)
-        }
-    } else {
-        OutlinedButton(
-            onClick = onSelect,
-            modifier = Modifier.height(48.dp),
-            shape = MaterialTheme.shapes.small,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-        ) {
-            Text(label)
-        }
+private fun AuthNotice(text: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .height(34.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(MaterialTheme.colorScheme.tertiary),
+        )
+        Icon(
+            imageVector = Icons.Default.Info,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.tertiary,
+        )
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

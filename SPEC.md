@@ -64,6 +64,10 @@ Every registered BahariMRV user must receive a working IOTA testnet identity. Ba
 
 Role checks apply in the backend and, where applicable, through IOTA role capabilities. Hiding a button is not authorization.
 
+The Android client mirrors the backend gates only to decide which tabs and controls to offer; every mirrored flag keeps its server check behind it. The client mirrors: project creation to project manager or platform administrator, monitoring capture to project manager, platform administrator, or the monitor assigned to the plot, credit-batch and listing management to project manager or platform administrator, purchase to a KYC-cleared carbon buyer, and verification decisions to an active independent verifier. Credit retirement is deliberately not mirrored as a role capability because the server gates it on custody holdings rather than on role.
+
+Self-registration accepts only the four codes `project_manager`, `field_monitor`, `independent_verifier`, and `carbon_buyer`; `finance_operator` and `platform_administrator` are provisioned by seeding or administration. The registration form therefore starts with no role selected and cannot be submitted until one is chosen.
+
 ## 5. Wireframe-driven experience
 
 ### 5.1 C1 Project Dashboard
@@ -77,7 +81,7 @@ The project dashboard retains the wireframe's structure and information hierarch
 - Project wallet showing tourism contributions, carbon-credit sales, and community share.
 - Alert cards such as survival below threshold, missing evidence, failed anchors, overdue monitoring, and registry mismatches.
 - Primary actions for Field Visit and Reports.
-- Mobile navigation: Home, Monitor, Credits, Wallet, Profile.
+- Mobile navigation is filtered by the signed-in role, so no tab leads to a screen whose primary action the server would refuse. Project manager and platform administrator: Home, Projects, Credits, Wallet, Profile. Field monitor: Home, Monitor, History, Profile. Independent verifier: Review, Profile. Carbon buyer: Marketplace, Profile. Finance or custody operator: Wallet, Profile. An unrecognised or not-yet-hydrated role gets Home and Profile only. Profile is reachable for every role, and a role's first tab is its signed-in start destination.
 
 The 60 percent community share in the wireframe is a project-configurable rule, not a universal hardcoded constant. Every displayed split must show its effective rule and calculated amounts.
 

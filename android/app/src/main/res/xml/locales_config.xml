@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lets Android 13+ offer Kiswahili/English for this app in system Settings; the in-app switch
+     (Profile > Language) still wins unless the user picks "Follow system". -->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="en" />
+    <locale android:name="sw" />
+</locale-config>

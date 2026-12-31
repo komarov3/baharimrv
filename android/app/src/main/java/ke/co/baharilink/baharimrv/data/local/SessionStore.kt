@@ -24,7 +24,6 @@ data class SessionMetadata(
     val establishedAtEpochMs: Long = 0L,
 ) {
     val isAuthenticated: Boolean get() = issuer.isNotBlank() && subject.isNotBlank()
-    val isVerifier: Boolean get() = role.equals("independent_verifier", ignoreCase = true)
 }
 
 data class TokenSet(
@@ -40,6 +39,18 @@ interface TokenStore {
     fun saveTokens(tokens: TokenSet)
 }
 
+/**
+ * Everything the auth flow does with the encrypted store. A port rather than
+ * [SecureSessionStore] itself because EncryptedSharedPreferences needs a live
+ * AndroidKeyStore, so the class cannot be constructed in a JVM test.
+ */
+interface SessionSecrets : TokenStore {
+    fun pendingAuthorization(): PendingAuthorization?
+    fun savePendingAuthorization(pending: PendingAuthorization)
+    fun clearPendingAuthorization()
+    fun clearTokens()
+}
+
 data class PendingAuthorization(
     val state: String,
     val verifier: String,
@@ -48,7 +59,7 @@ data class PendingAuthorization(
 )
 
 @Singleton
-class SecureSessionStore @Inject constructor(@ApplicationContext context: Context) : TokenStore {
+class SecureSessionStore @Inject constructor(@ApplicationContext context: Context) : SessionSecrets {
     private val masterKey = MasterKey.Builder(context)
         .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
         .build()
@@ -75,7 +86,7 @@ class SecureSessionStore @Inject constructor(@ApplicationContext context: Contex
             .apply()
     }
 
-    fun savePendingAuthorization(pending: PendingAuthorization) {
+    override fun savePendingAuthorization(pending: PendingAuthorization) {
         secrets.edit()
             .putString("pending_state", pending.state)
             .putString("pending_verifier", pending.verifier)
@@ -84,7 +95,7 @@ class SecureSessionStore @Inject constructor(@ApplicationContext context: Contex
             .apply()
     }
 
-    fun pendingAuthorization(): PendingAuthorization? {
+    override fun pendingAuthorization(): PendingAuthorization? {
         val state = secrets.getString("pending_state", null)
         val verifier = secrets.getString("pending_verifier", null)
         val nonce = secrets.getString("pending_nonce", null)
@@ -93,7 +104,7 @@ class SecureSessionStore @Inject constructor(@ApplicationContext context: Contex
         else PendingAuthorization(state, verifier, nonce, mode)
     }
 
-    fun clearPendingAuthorization() {
+    override fun clearPendingAuthorization() {
         secrets.edit()
             .remove("pending_state")
             .remove("pending_verifier")
@@ -102,7 +113,7 @@ class SecureSessionStore @Inject constructor(@ApplicationContext context: Contex
             .apply()
     }
 
-    fun clearTokens() {
+    override fun clearTokens() {
         secrets.edit()
             .remove("access_token")
             .remove("refresh_token")
@@ -112,8 +123,16 @@ class SecureSessionStore @Inject constructor(@ApplicationContext context: Contex
     }
 }
 
+/** The non-secret half of the session: who is signed in, in what role. */
+interface SessionMetadataSource {
+    val session: Flow<SessionMetadata>
+    suspend fun save(session: SessionMetadata)
+    suspend fun clear()
+}
+
 @Singleton
-class SessionMetadataStore @Inject constructor(@ApplicationContext private val context: Context) {
+class SessionMetadataStore @Inject constructor(@ApplicationContext private val context: Context) :
+    SessionMetadataSource {
     private object Keys {
         val issuer = stringPreferencesKey("issuer")
         val subject = stringPreferencesKey("subject")
@@ -122,7 +141,7 @@ class SessionMetadataStore @Inject constructor(@ApplicationContext private val c
         val establishedAt = longPreferencesKey("established_at")
     }
 
-    val session: Flow<SessionMetadata> = context.sessionDataStore.data.map { values ->
+    override val session: Flow<SessionMetadata> = context.sessionDataStore.data.map { values ->
         SessionMetadata(
             issuer = values[Keys.issuer].orEmpty(),
             subject = values[Keys.subject].orEmpty(),
@@ -132,7 +151,7 @@ class SessionMetadataStore @Inject constructor(@ApplicationContext private val c
         )
     }
 
-    suspend fun save(session: SessionMetadata) {
+    override suspend fun save(session: SessionMetadata) {
         context.sessionDataStore.edit { values ->
             values[Keys.issuer] = session.issuer
             values[Keys.subject] = session.subject
@@ -142,7 +161,7 @@ class SessionMetadataStore @Inject constructor(@ApplicationContext private val c
         }
     }
 
-    suspend fun clear() {
+    override suspend fun clear() {
         context.sessionDataStore.edit { it.clear() }
     }
 }

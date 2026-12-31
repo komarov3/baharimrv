@@ -1,6 +1,7 @@
 package ke.co.baharilink.baharimrv.data.repository
 
 import android.content.Context
+import android.content.res.Resources
 import android.net.Uri
 import androidx.room.withTransaction
 import com.google.gson.JsonParser
@@ -11,6 +12,7 @@ import java.security.MessageDigest
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.local.BahariMrvDatabase
 import ke.co.baharilink.baharimrv.data.local.EvidenceDao
 import ke.co.baharilink.baharimrv.data.local.EvidenceEntity
@@ -27,6 +29,7 @@ import ke.co.baharilink.baharimrv.domain.EvidenceAttemptResult
 import ke.co.baharilink.baharimrv.domain.EvidenceSyncRunner
 import ke.co.baharilink.baharimrv.domain.EvidenceUploadStats
 import ke.co.baharilink.baharimrv.domain.EvidenceUploadTarget
+import ke.co.baharilink.baharimrv.domain.SyncCopy
 import ke.co.baharilink.baharimrv.domain.SyncOutcomeKind
 import ke.co.baharilink.baharimrv.domain.SyncPayloadFactory
 import ke.co.baharilink.baharimrv.domain.VALID_COORDINATE_SOURCES
@@ -42,12 +45,16 @@ import ke.co.baharilink.baharimrv.domain.isAutoSyncCandidate
 import ke.co.baharilink.baharimrv.domain.isEvidenceEligibleForRecord
 import ke.co.baharilink.baharimrv.domain.isEvidenceHttpRetryable
 import ke.co.baharilink.baharimrv.domain.mergeServerHistoryRows
+import ke.co.baharilink.baharimrv.util.LocalePreferences
 import ke.co.baharilink.baharimrv.domain.normalizeCoordinateSource
 import ke.co.baharilink.baharimrv.domain.planSyncBatches
 import ke.co.baharilink.baharimrv.domain.resolveSyncOutcomeKind
 import ke.co.baharilink.baharimrv.domain.safeSyncErrorText
 import ke.co.baharilink.baharimrv.domain.toSyncRecord
 import ke.co.baharilink.baharimrv.sync.SyncScheduler
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.ui.components.CopyFailure
+import ke.co.baharilink.baharimrv.ui.render
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -220,6 +227,7 @@ class MonitoringRepository @Inject constructor(
                 }
             }
 
+            val copy = syncCopy
             try {
                 val response = api.syncBatch(SyncPayloadFactory.create(toSend))
                 processedAnyRecord = true
@@ -229,6 +237,7 @@ class MonitoringRepository @Inject constructor(
                     val decision = applySyncItemResult(
                         current = sent.record,
                         result = resultsByClientId[sent.record.clientId],
+                        copy = copy,
                         nowEpochMs = receiptNow,
                     )
                     monitoringDao.update(decision.record)
@@ -242,7 +251,7 @@ class MonitoringRepository @Inject constructor(
                 throw cancelled
             } catch (error: HttpException) {
                 val bodyText = runCatching { error.response()?.errorBody()?.string() }.getOrNull()
-                val decision = batchHttpFailureDecision(error.code(), extractHttpErrorMessage(bodyText))
+                val decision = batchHttpFailureDecision(error.code(), copy, extractHttpErrorMessage(bodyText))
                 val failedUpdates = applyBatchHttpFailure(toSend.map { it.record }, decision, System.currentTimeMillis())
                 failedUpdates.forEach { monitoringDao.update(it) }
                 processedAnyRecord = true
@@ -254,15 +263,17 @@ class MonitoringRepository @Inject constructor(
             } catch (io: IOException) {
                 val failedUpdates = applyNetworkFailure(
                     records = toSend.map { it.record },
+                    copy = copy,
                     nowEpochMs = System.currentTimeMillis(),
                 )
                 failedUpdates.forEach { monitoringDao.update(it) }
                 sawRecordRetry = true
                 break // no network: further chunks in this run would only burn timeouts
             } catch (unexpected: Exception) {
-                val message = safeSyncErrorText(unexpected.message) ?: "Unexpected sync error; retrying"
+                val message = unexpected.syncReason(context.appCopy, R.string.sync_err_unexpected)
                 val failedUpdates = applyNetworkFailure(
                     records = toSend.map { it.record },
+                    copy = copy,
                     message = message,
                     nowEpochMs = System.currentTimeMillis(),
                 )
@@ -306,11 +317,34 @@ class MonitoringRepository @Inject constructor(
      * Retries failed items individually, persists a readable lastError and never
      * aborts remaining files when one upload fails.
      */
+    /**
+     * The sync layer's own failure sentences, in the language the user has picked. Read at write time:
+     * the reason travels with the record into Room, so a later switch cannot re-render rows already stored.
+     */
+    private val syncCopy: SyncCopy
+        get() {
+            val res = context.appCopy
+            return SyncCopy(
+                noServerResult = res.getString(R.string.sync_err_no_result),
+                conflictFallback = res.getString(R.string.sync_err_conflict),
+                serverRejected = res.getString(R.string.sync_err_rejected),
+                offline = res.getString(R.string.sync_err_offline),
+                offlineFallback = res.getString(R.string.sync_err_offline_short),
+                evidenceUnavailable = res.getString(R.string.sync_err_evidence_unavailable),
+                evidenceUploadFailed = res.getString(R.string.sync_err_upload_failed),
+                evidenceHashMismatch = res.getString(R.string.sync_err_hash_mismatch),
+                blank = res.getString(R.string.sync_err_blank),
+                unsupportedState = { state -> res.getString(R.string.sync_err_unsupported_state, state) },
+                httpFailed = { code, suffix -> res.getString(R.string.sync_err_http, code, suffix) },
+            )
+        }
+
     suspend fun uploadPendingEvidence(limit: Int = EVIDENCE_UPLOAD_LIMIT_PER_RUN): Int =
         uploadPendingEvidenceStats(limit).uploaded
 
     suspend fun uploadPendingEvidenceStats(limit: Int = EVIDENCE_UPLOAD_LIMIT_PER_RUN): EvidenceUploadStats =
         withContext(Dispatchers.IO) {
+            val copy = syncCopy
             val runner = EvidenceSyncRunner(
                 loadCandidates = { pageSize -> evidenceDao.pendingUploads(pageSize.coerceIn(1, 50)) },
                 targetForRecord = { recordClientId ->
@@ -326,13 +360,16 @@ class MonitoringRepository @Inject constructor(
                 markUploading = { evidenceDao.markUploading(it) },
                 markUploaded = { clientId, serverId -> evidenceDao.markUploaded(clientId, serverId) },
                 markFailed = { clientId, message, retryable -> evidenceDao.markFailed(clientId, message, retryable) },
+                copy = copy,
                 upload = { item, target -> performEvidenceUpload(item, target.serverRecordId) },
             )
             runner.runOnce(limit)
         }
 
     private suspend fun performEvidenceUpload(item: EvidenceEntity, serverRecordId: String): EvidenceAttemptResult {
-        val file = localFileFor(item) ?: return EvidenceAttemptResult.Failure("Local evidence file is missing", false)
+        val file = localFileFor(item) ?: return EvidenceAttemptResult.Failure(
+            context.appCopy.getString(R.string.sync_err_evidence_missing), false,
+        )
         val body = MultipartBody.Part.createFormData(
             "file",
             item.originalFileName,
@@ -357,28 +394,31 @@ class MonitoringRepository @Inject constructor(
             val bodyText = runCatching { error.response()?.errorBody()?.string() }.getOrNull()
             val detail = extractHttpErrorMessage(bodyText)?.let { ": $it" }.orEmpty()
             EvidenceAttemptResult.Failure(
-                message = "Evidence upload failed (HTTP ${error.code()})$detail",
+                message = context.appCopy.getString(R.string.sync_err_evidence_http, error.code(), detail),
                 retryable = isEvidenceHttpRetryable(error.code()),
             )
         } catch (io: IOException) {
-            EvidenceAttemptResult.Failure("Evidence upload paused: no network connection", retryable = true)
+            EvidenceAttemptResult.Failure(
+                context.appCopy.getString(R.string.sync_err_evidence_offline), retryable = true,
+            )
         } catch (unexpected: Exception) {
             EvidenceAttemptResult.Failure(
-                message = safeSyncErrorText(unexpected.message) ?: "Unexpected evidence upload error",
+                message = unexpected.syncReason(context.appCopy, R.string.sync_err_evidence_unexpected),
                 retryable = false,
             )
         }
     }
 
     private fun localEvidenceProblem(item: EvidenceEntity): String? {
-        val file = localFileFor(item) ?: return "Local evidence file is missing"
-        if (!file.isFile) return "Local evidence file is missing"
+                val missing = context.appCopy.getString(R.string.sync_err_evidence_missing)
+        val file = localFileFor(item) ?: return missing
+        if (!file.isFile) return missing
         if (item.sizeBytes <= 0L || file.length() != item.sizeBytes) {
-            return "Local evidence size differs from the saved hash manifest"
+            return context.appCopy.getString(R.string.sync_err_evidence_size)
         }
         val digest = sha256Of(file)
         if (!digest.equals(item.sha256, ignoreCase = true)) {
-            return "Local evidence sha256 differs from the recorded hash"
+            return context.appCopy.getString(R.string.sync_err_evidence_hash)
         }
         return null
     }
@@ -408,16 +448,17 @@ class MonitoringRepository @Inject constructor(
      */
     suspend fun copyAsNewDraft(clientId: String): String = withContext(Dispatchers.IO) {
         val original = monitoringDao.get(clientId)
-            ?: throw IllegalArgumentException("Local record was not found")
-        require(canCopyAsNewDraft(original.record.syncState)) {
-            "Only failed or conflicted records can be resubmitted as a new draft"
+            ?: throw CopyFailure(UiText(R.string.repo_err_local_record_missing))
+        if (!(canCopyAsNewDraft(original.record.syncState))) {
+            throw CopyFailure(UiText(R.string.repo_err_resubmit_state))
         }
         val newRecordId = UUID.randomUUID().toString()
         val targetDir = File(context.filesDir, "evidence/$newRecordId").apply { mkdirs() }
         try {
             val seeds = original.evidence.map { old ->
-                val source = localFileFor(old) ?: throw IOException("Original evidence file is missing")
-                if (!source.isFile) throw IOException("Original evidence file is missing")
+                                val missingOriginal = context.appCopy.getString(R.string.repo_err_original_evidence_missing)
+                val source = localFileFor(old) ?: throw IOException(missingOriginal)
+                if (!source.isFile) throw IOException(missingOriginal)
                 val newEvidenceId = UUID.randomUUID().toString()
                 val destination = File(targetDir, newEvidenceId)
                 val digest = MessageDigest.getInstance("SHA-256")
@@ -434,7 +475,7 @@ class MonitoringRepository @Inject constructor(
                         }
                     }
                 }
-                require(copied > 0L) { "Evidence files cannot be empty" }
+                if (!(copied > 0L)) throw CopyFailure(UiText(R.string.repo_err_evidence_empty))
                 ke.co.baharilink.baharimrv.domain.DraftCopyEvidenceFile(
                     sourceEvidenceId = old.clientId,
                     newEvidenceId = newEvidenceId,
@@ -467,8 +508,8 @@ class MonitoringRepository @Inject constructor(
      */
     suspend fun discardUnsyncedDraft(clientId: String): Boolean = withContext(Dispatchers.IO) {
         val existing = monitoringDao.get(clientId) ?: return@withContext false
-        require(canDiscardLocalDraft(existing.record.syncState)) {
-            "Records already submitted to the server cannot be discarded locally"
+        if (!(canDiscardLocalDraft(existing.record.syncState))) {
+            throw CopyFailure(UiText(R.string.repo_err_discard_submitted))
         }
         runCatching { File(context.filesDir, "evidence/$clientId").deleteRecursively() }
         monitoringDao.delete(clientId)
@@ -546,8 +587,8 @@ class MonitoringRepository @Inject constructor(
                     size += count
                 }
             }
-        } ?: throw IOException("Evidence could not be opened")
-        require(size > 0) { "Evidence files cannot be empty" }
+        } ?: throw IOException(context.appCopy.getString(R.string.repo_err_evidence_open))
+        if (!(size > 0)) throw CopyFailure(UiText(R.string.repo_err_evidence_empty))
         return EvidenceEntity(
             clientId = evidenceId,
             recordClientId = recordId,
@@ -578,24 +619,24 @@ class MonitoringRepository @Inject constructor(
     }
 
     private fun validate(input: CaptureInput) {
-        require(input.attested) { "Confirm the monitor attestation before saving" }
-        require(input.projectId.isNotBlank() && input.plotId.isNotBlank() && input.activityId.isNotBlank()) {
-            "Project, plot, and activity IDs are required"
+        if (!input.attested) throw CopyFailure(UiText(R.string.repo_err_attestation_confirm))
+        if (!(input.projectId.isNotBlank() && input.plotId.isNotBlank() && input.activityId.isNotBlank())) {
+            throw CopyFailure(UiText(R.string.repo_err_record_ids_required))
         }
-        require(input.species.isNotBlank() && input.methodologyVersion.isNotBlank()) {
-            "Species and methodology version are required"
+        if (!(input.species.isNotBlank() && input.methodologyVersion.isNotBlank())) {
+            throw CopyFailure(UiText(R.string.repo_err_species_version_required))
         }
-        require(input.latitude in -90.0..90.0 && input.longitude in -180.0..180.0) { "Coordinates are out of range" }
-        require(input.gpsAccuracyMeters.isFinite() && input.gpsAccuracyMeters > 0) { "Location accuracy must be greater than zero" }
-        require(input.plantedCount > 0 && input.aliveCount >= 0 && input.aliveCount <= input.plantedCount) {
-            "Alive count must be between zero and the planted count"
+        if (!(input.latitude in -90.0..90.0 && input.longitude in -180.0..180.0)) throw CopyFailure(UiText(R.string.repo_err_coordinates_range))
+        if (!(input.gpsAccuracyMeters.isFinite() && input.gpsAccuracyMeters > 0)) throw CopyFailure(UiText(R.string.repo_err_accuracy_positive))
+        if (!(input.plantedCount > 0 && input.aliveCount >= 0 && input.aliveCount <= input.plantedCount)) {
+            throw CopyFailure(UiText(R.string.repo_err_alive_count_range))
         }
-        require(input.averageHeightMeters.isFinite() && input.averageHeightMeters > 0) { "Average height must be greater than zero" }
-        require(input.observations.length <= MAX_OBSERVATIONS_LENGTH) {
-            "Field observations must be $MAX_OBSERVATIONS_LENGTH characters or fewer"
+        if (!(input.averageHeightMeters.isFinite() && input.averageHeightMeters > 0)) throw CopyFailure(UiText(R.string.repo_err_height_positive))
+        if (!(input.observations.length <= MAX_OBSERVATIONS_LENGTH)) {
+            throw CopyFailure(UiText(R.string.repo_err_observations_length, listOf(MAX_OBSERVATIONS_LENGTH)))
         }
-        require(input.coordinateSource.trim().lowercase() in VALID_COORDINATE_SOURCES) {
-            "Unsupported coordinate source"
+        if (!(input.coordinateSource.trim().lowercase() in VALID_COORDINATE_SOURCES)) {
+            throw CopyFailure(UiText(R.string.repo_err_coordinate_source))
         }
     }
 
@@ -634,3 +675,18 @@ internal fun extractHttpErrorMessage(raw: String?): String? {
     }.getOrNull()
     return safeSyncErrorText(fromJson ?: if (trimmed.startsWith("<")) null else trimmed)
 }
+
+/**
+ * Why a failed record shows the sentence it does: a guard's own copy when it carried one, the throwable's
+ * message when a library supplied it, the caller's copy otherwise — in the language picked now, because the
+ * result is written into the row.
+ */
+private fun Throwable.syncReason(
+    resources: Resources,
+    @androidx.annotation.StringRes fallback: Int,
+): String = (this as? CopyFailure)?.text?.render(resources)
+    ?: safeSyncErrorText(message)
+    ?: resources.getString(fallback)
+
+private val Context.appCopy: Resources
+    get() = LocalePreferences.wrapContext(this).resources

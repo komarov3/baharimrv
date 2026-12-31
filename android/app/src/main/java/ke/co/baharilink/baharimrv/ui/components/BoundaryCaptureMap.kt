@@ -4,11 +4,15 @@ import android.content.Context
 import android.graphics.Color
 import android.location.Location
 import android.location.LocationManager
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -71,28 +75,34 @@ fun BoundaryCaptureMap(
             mapView.onDetach()
         }
     }
-    AndroidView(
-        factory = { mapView },
-        modifier = modifier,
-        update = { mv ->
-            while (mv.overlays.size > 1) mv.overlays.removeAt(mv.overlays.size - 1)
-            if (vertices.size >= 2) {
-                val polygon = Polygon().apply {
-                    points = vertices.map { GeoPoint(it.second, it.first) }
-                    fillColor = Color.argb(48, 0, 128, 0)
-                    strokeColor = Color.GREEN
-                    strokeWidth = 3f
+    // The tiles are MAPNIK from OpenStreetMap, so the licence credit is drawn over them
+    // rather than below them: it stays inside the viewport and never scrolls away with the
+    // map's own content. Centring is unchanged — the fix below is read for its position only.
+    Box(modifier = modifier) {
+        AndroidView(
+            factory = { mapView },
+            modifier = Modifier.matchParentSize(),
+            update = { mv ->
+                while (mv.overlays.size > 1) mv.overlays.removeAt(mv.overlays.size - 1)
+                if (vertices.size >= 2) {
+                    val polygon = Polygon().apply {
+                        points = vertices.map { GeoPoint(it.second, it.first) }
+                        fillColor = Color.argb(48, 0, 128, 0)
+                        strokeColor = Color.GREEN
+                        strokeWidth = 3f
+                    }
+                    mv.overlays.add(polygon)
                 }
-                mv.overlays.add(polygon)
-            }
-            vertices.forEach { vertex ->
-                val marker = Marker(mv).apply {
-                    position = GeoPoint(vertex.second, vertex.first)
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                vertices.forEach { vertex ->
+                    val marker = Marker(mv).apply {
+                        position = GeoPoint(vertex.second, vertex.first)
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                    }
+                    mv.overlays.add(marker)
                 }
-                mv.overlays.add(marker)
-            }
-            mv.invalidate()
-        },
-    )
+                mv.invalidate()
+            },
+        )
+        MapAttribution(modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp))
+    }
 }

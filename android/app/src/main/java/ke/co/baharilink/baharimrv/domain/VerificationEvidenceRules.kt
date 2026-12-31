@@ -1,13 +1,17 @@
 package ke.co.baharilink.baharimrv.domain
 
+import ke.co.baharilink.baharimrv.ui.components.CopyFailure
 import com.google.gson.JsonParser
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.Locale
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.remote.ActivityEvidenceDto
 import ke.co.baharilink.baharimrv.data.remote.DocumentDto
 import ke.co.baharilink.baharimrv.data.remote.MonitoringRecordViewDto
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.ui.uiLiteral
 import okhttp3.ResponseBody
 import retrofit2.HttpException
 
@@ -34,17 +38,19 @@ fun survivalPercentLabel(aliveCount: Int, plantedCount: Int): String {
     return String.format(Locale.US, "%.1f%%", percent)
 }
 
-fun verificationCoordinateSourceLabel(source: String?): String = when (source?.trim()?.lowercase()) {
-    "gps" -> "Satellite GPS"
-    "network" -> "Network location (not satellite GPS)"
-    "manual" -> "Manual coordinates"
-    else -> "Coordinate source not recorded"
+/** Chip text for where a record's coordinates came from; only "gps" may claim satellite GPS. */
+fun verificationCoordinateSourceText(source: String?): UiText = when (source?.trim()?.lowercase()) {
+    "gps" -> UiText(R.string.ver_coord_satellite_gps)
+    "network" -> UiText(R.string.ver_coord_network)
+    "manual" -> UiText(R.string.ver_coord_manual)
+    else -> UiText(R.string.ver_coord_unrecorded)
 }
 
 fun coordinateSourceIsSatellite(source: String?): Boolean = source?.trim()?.equals("gps", ignoreCase = true) == true
 
-fun attestationBadgeLabel(signed: Boolean): String =
-    if (signed) "Signed monitor attestation" else "Unsigned record"
+/** The attestation state a proof row is stamped with. */
+fun attestationBadgeText(signed: Boolean): UiText =
+    if (signed) UiText(R.string.ver_badge_signed) else UiText(R.string.ver_badge_unsigned)
 
 fun coordinateSourceIsNonSatellite(source: String?): Boolean = !coordinateSourceIsSatellite(source)
 
@@ -151,7 +157,7 @@ sealed interface EvidenceReferenceTarget {
     data class RecordTarget(
         override val reference: String,
         val recordId: String,
-        val label: String,
+        val label: UiText,
     ) : EvidenceReferenceTarget
 
     data class MediaTarget(
@@ -159,14 +165,24 @@ sealed interface EvidenceReferenceTarget {
         val evidenceId: String,
         val activityId: String?,
         val isActivityEvidence: Boolean,
-        val label: String,
+        val label: UiText,
         val sha256: String? = null,
         val mediaType: String? = null,
     ) : EvidenceReferenceTarget
 
     /** Hash, ledger ID or opaque token that has no downloadable endpoint here. */
-    data class UnlinkedTarget(override val reference: String, val label: String) : EvidenceReferenceTarget
+    data class UnlinkedTarget(override val reference: String, val label: UiText) : EvidenceReferenceTarget
 }
+
+/** A media row is named by its kind; an unrecognised kind is the wire token, printed as sent. */
+private fun mediaReferenceLabel(kind: String?, id: String?): UiText =
+    when (kind?.trim()?.lowercase()) {
+        "voice", "audio" -> UiText(R.string.ver_ref_voice_label, listOf(id.orEmpty().take(8)))
+        "photo" -> UiText(R.string.ver_ref_photo_label, listOf(id.orEmpty().take(8)))
+        else -> uiLiteral(
+            "${kind.orEmpty().replaceFirstChar { c -> c.uppercaseChar() }} ${id.orEmpty().take(8)}…",
+        )
+    }
 
 private val SHA256_HEX = Regex("^[0-9a-fA-F]{64}$")
 
@@ -182,7 +198,9 @@ fun resolveStageEvidenceReference(
     }
     records.firstOrNull { it.id == ref || it.clientId == ref }?.let { record ->
         val id = record.id ?: ref
-        return EvidenceReferenceTarget.RecordTarget(ref, id, "Monitoring record ${id.take(8)}…")
+        return EvidenceReferenceTarget.RecordTarget(
+            ref, id, UiText(R.string.ver_ref_record_label, listOf(id.take(8))),
+        )
     }
     activityEvidence.firstOrNull { it.id == ref }?.let { item ->
         return EvidenceReferenceTarget.MediaTarget(
@@ -190,7 +208,7 @@ fun resolveStageEvidenceReference(
             evidenceId = item.id,
             activityId = item.activityId,
             isActivityEvidence = true,
-            label = "${item.kind.replaceFirstChar { c -> c.uppercaseChar() }} ${item.id.take(8)}…",
+            label = mediaReferenceLabel(item.kind, item.id),
             sha256 = item.sha256,
             mediaType = item.mediaType,
         )
@@ -198,14 +216,14 @@ fun resolveStageEvidenceReference(
     for (record in records) {
         val match = record.evidence.firstOrNull { it.id == ref }
         if (match != null) {
-            val label = (if (match.kind == "voice") "Voice recording " else "Photo ") + match.id.take(8) + "…"
+            val label = mediaReferenceLabel(match.kind, match.id)
             return EvidenceReferenceTarget.MediaTarget(ref, match.id, null, false, label, match.sha256, match.mediaType)
         }
     }
     val label = when {
-        SHA256_HEX.matches(ref) -> "SHA-256 hash ${ref.take(12)}… (no download)"
-        ref.isBlank() -> "Reference unavailable"
-        else -> ref.take(64)
+        SHA256_HEX.matches(ref) -> UiText(R.string.ver_ref_hash_label, listOf(ref.take(12)))
+        ref.isBlank() -> UiText(R.string.ver_ref_unavailable)
+        else -> uiLiteral(ref.take(64))
     }
     return EvidenceReferenceTarget.UnlinkedTarget(ref, label)
 }
@@ -269,31 +287,37 @@ fun Throwable.apiErrorDetails(): ApiErrorDetails {
     return details
 }
 
-fun formatApiErrorMessage(details: ApiErrorDetails): String {
+/**
+ * How a failed API call is explained: the sentences this app wrote name resources so a language switch
+ * re-renders them, while a message the API included stays exactly as it arrived.
+ */
+fun formatApiErrorMessageText(details: ApiErrorDetails): UiText {
     val code = details.code?.lowercase().orEmpty()
     val serverMessage = details.serverMessage?.trim().orEmpty()
-    when {
+    return when {
         details.isStepUpError && serverMessage.isNotBlank() ->
-            return "Password confirmation needed: $serverMessage"
-        details.isStepUpError ->
-            return "Password confirmation is required or was rejected (step-up confirmation failed)."
+            UiText(R.string.ver_err_step_up_detail, listOf(serverMessage))
+
+        details.isStepUpError -> UiText(R.string.ver_err_step_up)
         code == "already_decided" || code == "already_decided_request" ->
-            return if (serverMessage.isNotBlank()) {
-                "$serverMessage${details.httpCode?.let { " (HTTP $it)" }.orEmpty()}"
-            } else {
-                "This verification request has already been decided. Refresh to see the recorded outcome."
-            }
-        serverMessage.isNotBlank() ->
-            return if (details.httpCode != null) "$serverMessage (HTTP ${details.httpCode})" else serverMessage
-        details.httpCode == 404 ->
-            return "Not found on the server (HTTP 404). The item may have been removed or the link is incorrect."
-        details.httpCode != null ->
-            return "Server request failed (HTTP ${details.httpCode}). No success state has been assumed."
-        else -> return details.rawBody ?: "The request could not be completed."
+            if (serverMessage.isNotBlank()) serverMessageWithStatus(details) else UiText(R.string.ver_err_already_decided)
+
+        serverMessage.isNotBlank() -> serverMessageWithStatus(details)
+        details.httpCode == 404 -> UiText(R.string.ver_err_not_found)
+        details.httpCode != null -> UiText(R.string.ver_err_request_failed, listOf(details.httpCode))
+        else -> details.rawBody?.let { uiLiteral(it) } ?: UiText(R.string.ver_err_incomplete)
     }
 }
 
-fun Throwable.verificationErrorMessage(): String {
-    if (this is IOException) return "No server connection. Check connectivity and try again."
-    return formatApiErrorMessage(apiErrorDetails())
+/** [formatApiErrorMessageText] for a throwable: an offline failure is the one case with no HTTP code. */
+fun Throwable.verificationErrorMessageText(): UiText {
+    if (this is IOException) return UiText(R.string.ver_err_no_connection)
+    return formatApiErrorMessageText(apiErrorDetails())
+}
+
+/** The server's own sentence with this app's status suffix; no resource needed when there is no code. */
+private fun serverMessageWithStatus(details: ApiErrorDetails): UiText {
+    val message = details.serverMessage?.trim().orEmpty()
+    val code = details.httpCode ?: return uiLiteral(message)
+    return UiText(R.string.ver_err_server_http, listOf(message, code))
 }

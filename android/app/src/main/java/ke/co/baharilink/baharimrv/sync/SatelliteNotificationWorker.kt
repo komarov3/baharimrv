@@ -18,6 +18,7 @@ import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.repository.ProjectRepository
 import ke.co.baharilink.baharimrv.domain.SatellitePassWindow
 import ke.co.baharilink.baharimrv.domain.selectSatelliteAlerts
+import ke.co.baharilink.baharimrv.util.LocalePreferences
 import ke.co.baharilink.baharimrv.util.NotificationPreferences
 import retrofit2.HttpException
 import java.io.IOException
@@ -52,7 +53,12 @@ class SatelliteNotificationWorker @AssistedInject constructor(
                 val windows = passes.map { SatellitePassWindow(it.passType, it.windowStart, it.windowEnd) }
                 for (alert in selectSatelliteAlerts(project.id, project.name, windows, now)) {
                     if (notified.add(alert.dedupeKey)) {
-                        notify(project.id, alert.dedupeKey, alert.title, alert.message)
+                        notify(
+                            project.id,
+                            alert.dedupeKey,
+                            copy.getString(alert.titleId),
+                            copy.getString(alert.messageId, *alert.args.toTypedArray()),
+                        )
                     }
                 }
             }
@@ -65,13 +71,21 @@ class SatelliteNotificationWorker @AssistedInject constructor(
         }
     }
 
+    /** Notification copy in the language the user picked inside the app, not the device default. */
+    private val copy: android.content.res.Resources
+        get() = LocalePreferences.wrapContext(applicationContext).resources
+
     private fun retryOrFail(): Result =
         if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
 
     private fun notify(projectId: String, dedupeKey: String, title: String, message: String) {
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(CHANNEL_ID, "Satellite passes", NotificationManager.IMPORTANCE_DEFAULT)
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                copy.getString(R.string.notify_channel_satellite),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            )
             manager.createNotificationChannel(channel)
         }
         val launchIntent = Intent(applicationContext, MainActivity::class.java).apply {

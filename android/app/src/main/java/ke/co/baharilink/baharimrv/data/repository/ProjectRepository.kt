@@ -9,6 +9,7 @@ import javax.inject.Singleton
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import java.lang.reflect.Type
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.local.ReferenceCacheDao
 import ke.co.baharilink.baharimrv.data.local.ReferenceCacheEntity
 import ke.co.baharilink.baharimrv.data.remote.ActivitiesResponse
@@ -37,6 +38,8 @@ import ke.co.baharilink.baharimrv.data.remote.PurchaseRequest
 import ke.co.baharilink.baharimrv.data.remote.RetirementRequest
 import ke.co.baharilink.baharimrv.data.remote.StepUpRequest
 import ke.co.baharilink.baharimrv.data.remote.TransferRequest
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.ui.components.CopyFailure
 
 /**
  * Every gated write mints a fresh single-use step-up ticket from the password the
@@ -64,6 +67,8 @@ class ProjectRepository @Inject constructor(
         api.updateActivityTitle(activityId, ke.co.baharilink.baharimrv.data.remote.ActivityTitleRequest(title))
     suspend fun weather(projectId: String) = api.weather(projectId)
     suspend fun salinity(projectId: String) = api.salinity(projectId)
+    suspend fun conditions(projectId: String, plotId: String? = null, lat: Double? = null, lon: Double? = null) =
+        api.conditions(projectId, plotId, lat, lon)
     suspend fun satellitePasses(projectId: String, mission: String) =
         api.satellitePasses(projectId, mission).items
     suspend fun satelliteLatest(projectId: String, mission: String) =
@@ -107,8 +112,8 @@ class ProjectRepository @Inject constructor(
         region: String? = null,
     ) = api.createProject(
         CreateProjectRequest(
-            name = name.trim().ifBlank { error("Project name is required") },
-            methodologyId = methodologyId.ifBlank { error("Methodology is required") },
+            name = name.trim().ifBlank { throw CopyFailure(UiText(R.string.repo_err_project_name_required)) },
+            methodologyId = methodologyId.ifBlank { throw CopyFailure(UiText(R.string.repo_err_methodology_required)) },
             county = county?.trim()?.ifBlank { null },
             region = region?.trim()?.ifBlank { null },
             communityGroup = communityGroup.trim().ifBlank { null },
@@ -149,9 +154,9 @@ class ProjectRepository @Inject constructor(
         recipientEmail: String,
         quantityTonnes: String,
     ) = api.transferCredits(
-        creditBatchId.ifBlank { error("Credit batch ID is required") },
+        creditBatchId.ifBlank { throw CopyFailure(UiText(R.string.repo_err_credit_batch_id_required)) },
         TransferRequest(
-            recipientEmail = recipientEmail.trim().ifBlank { error("Recipient email is required") },
+            recipientEmail = recipientEmail.trim().ifBlank { throw CopyFailure(UiText(R.string.repo_err_recipient_email_required)) },
             quantityTonnes = requirePositiveDecimal(quantityTonnes),
             stepUpCode = stepUpCode(password, ACTION_TRANSFER),
             idempotencyKey = newKey(),
@@ -188,8 +193,8 @@ class ProjectRepository @Inject constructor(
         requestId,
         DecisionRequest(
             decision = requireDecision(decision),
-            notes = notes.trim().ifBlank { error("A written rationale is required with every decision") },
-            methodologyVersion = methodologyVersion.ifBlank { error("The methodology version is required") },
+            notes = notes.trim().ifBlank { throw CopyFailure(UiText(R.string.repo_err_rationale_required)) },
+            methodologyVersion = methodologyVersion.ifBlank { throw CopyFailure(UiText(R.string.repo_err_methodology_version_required)) },
             stepUpCode = stepUpCode(password, ACTION_VERIFICATION_DECISION),
             idempotencyKey = newKey(),
         ),
@@ -199,17 +204,17 @@ class ProjectRepository @Inject constructor(
 
     /** The manager's own claim that the activity is achieved; it is recorded as unverified. */
     suspend fun completeActivity(activityId: String) = api.complete(
-        activityId.ifBlank { error("Activity ID is required") },
+        activityId.ifBlank { throw CopyFailure(UiText(R.string.repo_err_activity_id_required)) },
     )
 
     suspend fun dispute(activityId: String, reason: String) = api.dispute(
-        activityId.ifBlank { error("Activity ID is required") },
-        DisputeRequest(reason.trim().ifBlank { error("State what is contested before disputing") }),
+        activityId.ifBlank { throw CopyFailure(UiText(R.string.repo_err_activity_id_required)) },
+        DisputeRequest(reason.trim().ifBlank { throw CopyFailure(UiText(R.string.repo_err_dispute_reason_required)) }),
     )
 
     /** Re-submits an unconfirmed anchor. The server, not this device, decides the new status. */
     suspend fun retryAnchor(activityId: String) = api.retryAnchor(
-        activityId.ifBlank { error("Activity ID is required") },
+        activityId.ifBlank { throw CopyFailure(UiText(R.string.repo_err_activity_id_required)) },
     )
 
     /** A proof is rebuilt from current server state on every call; the key only guards retries. */
@@ -228,7 +233,7 @@ class ProjectRepository @Inject constructor(
         phoneNumber: String? = null,
     ) = api.purchase(
         PurchaseRequest(
-            listingId = listingId.ifBlank { error("Select a listing first") },
+            listingId = listingId.ifBlank { throw CopyFailure(UiText(R.string.repo_err_select_listing)) },
             quantityTonnes = requirePositiveDecimal(quantityTonnes),
             stepUpCode = stepUpCode(password, ACTION_PURCHASE),
             idempotencyKey = newKey(),
@@ -257,11 +262,11 @@ class ProjectRepository @Inject constructor(
         rail: String,
         phoneNumber: String? = null,
     ) = api.requestWithdrawal(
-        projectId.ifBlank { error("Project ID is required") },
+        projectId.ifBlank { throw CopyFailure(UiText(R.string.repo_err_project_id_required)) },
         ke.co.baharilink.baharimrv.data.remote.CreateWithdrawalRequest(
             amount = requirePositiveDecimal(amount),
-            currency = currency.trim().uppercase().ifBlank { error("Select a currency") },
-            rail = rail.trim().lowercase().ifBlank { error("Select a withdrawal method") },
+            currency = currency.trim().uppercase().ifBlank { throw CopyFailure(UiText(R.string.repo_err_select_currency)) },
+            rail = rail.trim().lowercase().ifBlank { throw CopyFailure(UiText(R.string.repo_err_select_withdrawal_rail)) },
             phoneNumber = phoneNumber?.trim()?.ifBlank { null },
             stepUpCode = stepUpCode(password, ACTION_WITHDRAWAL),
             idempotencyKey = newKey(),
@@ -274,41 +279,41 @@ class ProjectRepository @Inject constructor(
         quantityTonnes: String,
         reason: String,
     ) = api.retire(
-        creditBatchId.ifBlank { error("Credit batch ID is required") },
+        creditBatchId.ifBlank { throw CopyFailure(UiText(R.string.repo_err_credit_batch_id_required)) },
         RetirementRequest(
             quantityTonnes = requirePositiveDecimal(quantityTonnes),
-            reason = reason.trim().ifBlank { error("Retirement reason is required") },
+            reason = reason.trim().ifBlank { throw CopyFailure(UiText(R.string.repo_err_retirement_reason_required)) },
             stepUpCode = stepUpCode(password, ACTION_RETIREMENT),
             idempotencyKey = newKey(),
         ),
     )
 
     private suspend fun stepUpCode(password: String, action: String): String {
-        require(password.isNotBlank()) { "Confirm your password to authorise this action" }
+        if (!(password.isNotBlank())) throw CopyFailure(UiText(R.string.repo_err_confirm_password))
         val ticket = api.stepUp(StepUpRequest(password, action))
-        require(ticket.stepUpCode.isNotBlank()) { "The server did not issue a confirmation ticket" }
-        require(ticket.action == action) { "The confirmation ticket is not valid for this action" }
+        if (!(ticket.stepUpCode.isNotBlank())) throw CopyFailure(UiText(R.string.market_err_no_ticket))
+        if (!(ticket.action == action)) throw CopyFailure(UiText(R.string.market_err_ticket_wrong_action))
         return ticket.stepUpCode
     }
 
     private fun requireDecision(value: String) = value.trim().lowercase().ifEmpty {
-        error("Choose approve, reject, or request corrections")
+        throw CopyFailure(UiText(R.string.repo_err_choose_decision))
     }.also {
         if (it !in setOf("approve", "reject", "request_corrections")) {
-            error("The decision must be approve, reject or request_corrections")
+            throw CopyFailure(UiText(R.string.repo_err_decision_vocabulary))
         }
     }
 
     private fun requireFormat(value: String) = value.trim().lowercase().ifEmpty {
-        error("Choose pdf, json, or zip")
+        throw CopyFailure(UiText(R.string.repo_err_choose_format))
     }.also {
-        if (it !in setOf("pdf", "json", "zip")) error("Proofs render as pdf, json, or zip")
+        if (it !in setOf("pdf", "json", "zip")) throw CopyFailure(UiText(R.string.repo_err_proof_formats))
     }
 
     private fun requirePositiveDecimal(value: String): String {
         val trimmed = value.trim()
         val isPositive = runCatching { BigDecimal(trimmed).signum() > 0 }.getOrDefault(false)
-        if (!isPositive) error("Enter a quantity greater than zero")
+        if (!isPositive) throw CopyFailure(UiText(R.string.repo_err_quantity_positive))
         return trimmed
     }
 
@@ -319,7 +324,7 @@ class ProjectRepository @Inject constructor(
     data class CachedReference<T>(
         val value: T,
         val fromCache: Boolean,
-        val notice: String? = null,
+        val notice: UiText? = null,
     )
 
     private val gson: Gson by lazy { Gson() }
@@ -400,17 +405,17 @@ class ProjectRepository @Inject constructor(
                 cached != null -> CachedReference(
                     value = cached,
                     fromCache = true,
-                    notice = "Offline — showing cached field reference data",
+                    notice = UiText(R.string.repo_notice_offline_reference),
                 )
                 corrupted -> CachedReference(
                     value = emptyValue,
                     fromCache = false,
-                    notice = "Could not load reference data — the offline cache was unreadable",
+                    notice = UiText(R.string.repo_notice_cache_unreadable),
                 )
                 else -> CachedReference(
                     value = emptyValue,
                     fromCache = false,
-                    notice = "Could not load reference data and no offline cache is available",
+                    notice = UiText(R.string.repo_notice_no_cache),
                 )
             }
         }

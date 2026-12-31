@@ -1,5 +1,8 @@
 package ke.co.baharilink.baharimrv.domain
 
+import ke.co.baharilink.baharimrv.R
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.ui.uiLiteral
 import com.google.gson.JsonElement
 import java.util.Locale
 import com.google.gson.JsonParser
@@ -86,14 +89,18 @@ fun integrationModeTone(mode: String?): HonestTone = when (mode?.trim()?.lowerca
     else -> HonestTone.NEUTRAL
 }
 
-fun integrationModeLabel(mode: String?): String = when (mode?.trim()?.lowercase()) {
-    null, "" -> "Not reported"
-    "sandbox" -> "Sandbox (simulated)"
-    "live" -> "Live"
-    "unverified" -> "Unverified"
-    "unavailable" -> "Unavailable"
-    "mock" -> "Mock (not live)"
-    else -> mode.trim().replace('_', ' ')
+/**
+ * The words an integration mode prints with. A mode the app does not know shows the token the server
+ * sent, spaced out, because inventing a friendlier name for it would misreport the ledger.
+ */
+fun integrationModeText(mode: String?): UiText = when (mode?.trim()?.lowercase()) {
+    null, "" -> UiText(R.string.proof_mode_not_reported)
+    "sandbox" -> UiText(R.string.proof_mode_sandbox)
+    "live" -> UiText(R.string.proof_mode_live)
+    "unverified" -> UiText(R.string.proof_mode_unverified)
+    "unavailable" -> UiText(R.string.home_value_unavailable)
+    "mock" -> UiText(R.string.proof_mode_mock)
+    else -> uiLiteral(mode.trim().replace('_', ' '))
 }
 
 fun verificationStatusTone(status: String?): HonestTone = when (status?.trim()?.lowercase()) {
@@ -105,7 +112,7 @@ fun verificationStatusTone(status: String?): HonestTone = when (status?.trim()?.
 
 data class VerificationCheckRow(
     val key: String,
-    val label: String,
+    val label: UiText,
     val status: String,
     val detail: String?,
 )
@@ -125,7 +132,12 @@ fun parseVerificationChecks(element: JsonElement?): List<VerificationCheckRow> {
         val obj = item.asJsonObject
         val status = obj.stringField("status") ?: return@mapNotNull null
         val key = obj.stringField("key").orEmpty()
-        val label = obj.stringField("label") ?: key.ifBlank { "Check" }
+        val serverLabel = obj.stringField("label")
+        val label = when {
+            serverLabel != null -> uiLiteral(serverLabel)
+            key.isNotBlank() -> uiLiteral(key)
+            else -> UiText(R.string.proof_check_fallback)
+        }
         VerificationCheckRow(key = key, label = label, status = status, detail = obj.stringField("detail"))
     }
 }

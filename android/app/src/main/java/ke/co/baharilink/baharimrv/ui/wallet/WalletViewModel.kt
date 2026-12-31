@@ -1,11 +1,13 @@
 package ke.co.baharilink.baharimrv.ui.wallet
 
 import android.content.Context
+import ke.co.baharilink.baharimrv.ui.components.readableMessageText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.local.ProjectSelectionStore
 import ke.co.baharilink.baharimrv.data.remote.DocumentDto
 import ke.co.baharilink.baharimrv.data.remote.ProjectPayoutsDto
@@ -14,8 +16,9 @@ import ke.co.baharilink.baharimrv.data.remote.WalletDto
 import ke.co.baharilink.baharimrv.data.remote.WithdrawalDto
 import ke.co.baharilink.baharimrv.data.repository.ProjectRepository
 import ke.co.baharilink.baharimrv.domain.saveDownload
+import ke.co.baharilink.baharimrv.ui.UiText
 import ke.co.baharilink.baharimrv.ui.components.LoadState
-import ke.co.baharilink.baharimrv.ui.components.readableMessage
+import ke.co.baharilink.baharimrv.ui.uiLiteral
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -36,8 +39,8 @@ data class WalletUiState(
     val withdrawPassword: String = "",
     val payoutWorking: Boolean = false,
     val working: Boolean = false,
-    val message: String? = null,
-    val error: String? = null,
+    val message: UiText? = null,
+    val error: UiText? = null,
 )
 
 /** Every figure here is the server's own; this screen never derives a balance locally. */
@@ -68,7 +71,7 @@ class WalletViewModel @Inject constructor(
     fun load() {
         val id = _state.value.projectId.trim()
         if (id.isBlank()) {
-            _state.update { it.copy(wallet = LoadState.Error("Enter a project ID to load its wallet.")) }
+            _state.update { it.copy(wallet = LoadState.Error(UiText(R.string.wallet_err_project_id_required))) }
             return
         }
         load(id)
@@ -131,11 +134,11 @@ class WalletViewModel @Inject constructor(
                         payoutWorking = false,
                         payouts = it.payouts?.copy(account = account),
                         mpesaPhone = account.mpesaPhone.orEmpty(),
-                        message = "M-Pesa payout phone saved.",
+                        message = UiText(R.string.wallet_msg_phone_saved),
                     )
                 }
             } catch (error: Exception) {
-                _state.update { it.copy(payoutWorking = false, error = error.readableMessage()) }
+                _state.update { it.copy(payoutWorking = false, error = error.readableMessageText()) }
             }
         }
     }
@@ -149,7 +152,7 @@ class WalletViewModel @Inject constructor(
                 _state.update { it.copy(payoutWorking = false, payouts = it.payouts?.copy(account = result.account)) }
                 onOpenUrl(result.url)
             } catch (error: Exception) {
-                _state.update { it.copy(payoutWorking = false, error = error.readableMessage()) }
+                _state.update { it.copy(payoutWorking = false, error = error.readableMessageText()) }
             }
         }
     }
@@ -158,7 +161,7 @@ class WalletViewModel @Inject constructor(
         val current = _state.value
         val projectId = current.projectId.trim()
         if (current.withdrawAmount.isBlank()) {
-            _state.update { it.copy(error = "Enter a withdrawal amount.") }
+            _state.update { it.copy(error = UiText(R.string.wallet_err_amount_required)) }
             return
         }
         viewModelScope.launch {
@@ -175,21 +178,23 @@ class WalletViewModel @Inject constructor(
                 loadPayoutsInto(projectId)
                 _state.update {
                     val message = when (w.status) {
-                        "paid" -> "Withdrawal paid · receipt ${w.providerReceipt ?: w.providerReference ?: w.id}"
-                        "processing", "pending" -> "Withdrawal submitted and is ${w.status}. Funds remain held until confirmed."
+                        "paid" -> UiText(R.string.wallet_msg_paid, listOf(w.providerReceipt ?: w.providerReference ?: w.id))
+                        "processing", "pending" -> UiText(R.string.wallet_msg_submitted, listOf(w.status))
                         "failed" -> null
-                        else -> "Withdrawal status: ${w.status}"
+                        else -> UiText(R.string.wallet_msg_status, listOf(w.status))
                     }
                     it.copy(
                         payoutWorking = false,
                         withdrawPassword = "",
                         withdrawAmount = if (w.status == "failed") it.withdrawAmount else "",
                         message = message,
-                        error = if (w.status == "failed") (w.failureReason ?: "Withdrawal failed; held funds were released.") else null,
+                        error = if (w.status == "failed")
+                            (w.failureReason?.let { uiLiteral(it) } ?: UiText(R.string.wallet_msg_failed))
+                        else null,
                     )
                 }
             } catch (error: Exception) {
-                _state.update { it.copy(payoutWorking = false, error = error.readableMessage()) }
+                _state.update { it.copy(payoutWorking = false, error = error.readableMessageText()) }
             }
         }
     }
@@ -206,7 +211,7 @@ class WalletViewModel @Inject constructor(
                     it.copy(working = false, message = appContext.saveDownload("documents", document.name, body))
                 }
             } catch (error: Exception) {
-                _state.update { it.copy(working = false, error = error.readableMessage()) }
+                _state.update { it.copy(working = false, error = error.readableMessageText()) }
             }
         }
     }
@@ -215,7 +220,7 @@ class WalletViewModel @Inject constructor(
         try {
             sink(LoadState.Success(call()))
         } catch (error: Exception) {
-            sink(LoadState.Error(error.readableMessage()))
+            sink(LoadState.Error(error.readableMessageText()))
         }
     }
 }

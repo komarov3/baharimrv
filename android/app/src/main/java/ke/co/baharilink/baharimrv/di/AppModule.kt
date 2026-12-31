@@ -3,6 +3,7 @@ package ke.co.baharilink.baharimrv.di
 import android.content.Context
 import androidx.room.Room
 import androidx.work.WorkManager
+import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -16,8 +17,12 @@ import ke.co.baharilink.baharimrv.BuildConfig
 import ke.co.baharilink.baharimrv.data.local.BahariMrvDatabase
 import ke.co.baharilink.baharimrv.data.local.MIGRATION_1_2
 import ke.co.baharilink.baharimrv.data.local.SecureSessionStore
+import ke.co.baharilink.baharimrv.data.local.SessionMetadataSource
 import ke.co.baharilink.baharimrv.data.local.SessionMetadataStore
+import ke.co.baharilink.baharimrv.data.local.SessionSecrets
 import ke.co.baharilink.baharimrv.data.remote.BahariMrvApi
+import ke.co.baharilink.baharimrv.data.repository.AuthGateway
+import ke.co.baharilink.baharimrv.data.repository.AuthRepository
 import ke.co.baharilink.baharimrv.data.remote.SessionAuthenticator
 import kotlinx.coroutines.runBlocking
 import okhttp3.Cache
@@ -152,4 +157,18 @@ object AppModule {
     }
 
     @Provides fun api(retrofit: Retrofit): BahariMrvApi = retrofit.create(BahariMrvApi::class.java)
+}
+
+/**
+ * The auth flow is written against [SessionSecrets] and [SessionMetadataSource] so it can be tested
+ * without a keystore. Surfaces that want the whole store still inject the concrete classes.
+ */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class SessionStoreBindings {
+    @Binds abstract fun secrets(store: SecureSessionStore): SessionSecrets
+
+    @Binds abstract fun metadata(store: SessionMetadataStore): SessionMetadataSource
+
+    @Binds abstract fun auth(repository: AuthRepository): AuthGateway
 }

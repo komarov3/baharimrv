@@ -45,6 +45,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.annotation.DrawableRes
 import ke.co.baharilink.baharimrv.R
+import ke.co.baharilink.baharimrv.data.local.UserRole
+import ke.co.baharilink.baharimrv.data.local.userRole
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -64,8 +66,10 @@ import ke.co.baharilink.baharimrv.ui.components.LocalSessionActive
 import ke.co.baharilink.baharimrv.ui.components.OfflineBanner
 import ke.co.baharilink.baharimrv.ui.credits.CreditsScreen
 import ke.co.baharilink.baharimrv.ui.home.HomeScreen
+import ke.co.baharilink.baharimrv.ui.marketplace.MarketplaceScreen
 import ke.co.baharilink.baharimrv.ui.moduleentry.ModuleEntryScreen
 import ke.co.baharilink.baharimrv.ui.monitor.MonitorScreen
+import ke.co.baharilink.baharimrv.ui.monitor.SubmissionHistoryScreen
 import ke.co.baharilink.baharimrv.ui.onboarding.OnboardingScreen
 import ke.co.baharilink.baharimrv.ui.onboarding.OnboardingStatus
 import ke.co.baharilink.baharimrv.ui.onboarding.OnboardingViewModel
@@ -83,6 +87,7 @@ import ke.co.baharilink.baharimrv.ui.projects.ProjectDetailScreen
 import ke.co.baharilink.baharimrv.ui.projects.ProjectsScreen
 import ke.co.baharilink.baharimrv.ui.profile.ProfileScreen
 import ke.co.baharilink.baharimrv.ui.satellite.SatelliteMonitoringScreen
+import ke.co.baharilink.baharimrv.ui.verification.VerifierQueueScreen
 import ke.co.baharilink.baharimrv.ui.verification.VerificationScreen
 import ke.co.baharilink.baharimrv.ui.wallet.WalletScreen
 
@@ -105,20 +110,43 @@ private object Routes {
     const val EDIT_PLOT = "editPlot/{projectId}/{plotId}"
     const val ADD_ACTIVITY = "addActivity/{projectId}"
     const val MANAGE_MONITORS = "manageMonitors/{projectId}/{plotId}"
+    const val SUBMISSION_HISTORY = "submissionHistory"
+    const val MARKETPLACE = "marketplace"
+    const val VERIFIER_QUEUE = "verifierQueue"
 
     fun verification(activityId: String = "") = "verification?activityId=${Uri.encode(activityId)}"
     fun plantingDetail(activityId: String) = "planting/detail/${Uri.encode(activityId)}"
     fun satellite(projectId: String) = "satellite/${Uri.encode(projectId)}"
 }
 
-private data class Destination(val route: String, val labelRes: Int, @DrawableRes val iconRes: Int)
-private val destinations = listOf(
-    Destination(Routes.HOME, R.string.nav_home, R.drawable.ic_home),
-    Destination(Routes.MONITOR, R.string.nav_monitor, R.drawable.ic_plus),
-    Destination(Routes.CREDITS, R.string.nav_credits, R.drawable.ic_co2),
-    Destination(Routes.WALLET, R.string.nav_wallet, R.drawable.ic_wallet),
-    Destination(Routes.PROFILE, R.string.nav_profile, R.drawable.ic_user),
+/**
+ * A bottom-bar destination. [tab] ties it to [ke.co.baharilink.baharimrv.ui.NavTab] so the bar can be
+ * filtered by role without a second table that could drift from [tabsFor].
+ */
+private data class Destination(
+    val tab: NavTab,
+    val route: String,
+    val labelRes: Int,
+    @DrawableRes val iconRes: Int,
 )
+
+/** Every reachable tab. A role sees the subset [tabsFor] names, in the order it names them. */
+private val allDestinations = listOf(
+    Destination(NavTab.Home, Routes.HOME, R.string.nav_home, R.drawable.ic_home),
+    Destination(NavTab.Projects, Routes.PROJECTS, R.string.nav_projects, R.drawable.ic_chart),
+    Destination(NavTab.Monitor, Routes.MONITOR, R.string.nav_monitor, R.drawable.ic_plus),
+    Destination(NavTab.History, Routes.SUBMISSION_HISTORY, R.string.nav_history, R.drawable.ic_book),
+    Destination(NavTab.Marketplace, Routes.MARKETPLACE, R.string.nav_marketplace, R.drawable.ic_store),
+    Destination(NavTab.Review, Routes.VERIFIER_QUEUE, R.string.nav_review, R.drawable.ic_check),
+    Destination(NavTab.Credits, Routes.CREDITS, R.string.nav_credits, R.drawable.ic_co2),
+    Destination(NavTab.Wallet, Routes.WALLET, R.string.nav_wallet, R.drawable.ic_wallet),
+    Destination(NavTab.Profile, Routes.PROFILE, R.string.nav_profile, R.drawable.ic_user),
+)
+
+private fun destinationsFor(role: UserRole): List<Destination> {
+    val byTab = allDestinations.associateBy { it.tab }
+    return tabsFor(role).mapNotNull { byTab[it] }
+}
 
 @Composable
 fun AppRoot(
@@ -160,7 +188,7 @@ fun AppRoot(
 
     CompositionLocalProvider(LocalSessionActive provides { authViewModel.hasLocalSession() }) {
         when {
-            session == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingState("Restoring secure session…") }
+            session == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingState(stringResource(R.string.shell_loading_restoring_session)) }
             session?.isAuthenticated != true -> AuthScreen(authViewModel)
             // Wait for the stored preference before choosing between tour and shell, so a returning
             // user never sees the walkthrough painted over their dashboard for a frame.
@@ -186,6 +214,7 @@ fun AppRoot(
             }
             else -> AuthenticatedShell(
                 online = online,
+                role = session?.userRole ?: UserRole.Unknown,
                 authViewModel = authViewModel,
                 shellViewModel = shellViewModel,
                 startRoute = landingRoute,
@@ -204,13 +233,14 @@ fun AppRoot(
 private fun landingRouteFor(role: TourRole): String = when (role) {
     TourRole.Manager -> ""
     TourRole.Monitor -> Routes.MONITOR
-    TourRole.Verifier -> Routes.verification()
-    TourRole.Buyer -> Routes.CREDITS
+    TourRole.Verifier -> Routes.VERIFIER_QUEUE
+    TourRole.Buyer -> Routes.MARKETPLACE
 }
 
 @Composable
 private fun AuthenticatedShell(
     online: Boolean,
+    role: UserRole,
     authViewModel: AuthViewModel,
     shellViewModel: ShellViewModel,
     startRoute: String,
@@ -222,12 +252,16 @@ private fun AuthenticatedShell(
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     val selection by shellViewModel.selectedProjectId.collectAsStateWithLifecycle("")
+    // A role's first tab is where signing in lands: a verifier has no dashboard to open,
+    // and a buyer has no field module. navigateTo already resolves the start dynamically.
+    val tabs = destinationsFor(role)
+    val roleStart = tabs.first().route
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val compact = maxWidth < 600.dp
         Row(Modifier.fillMaxSize()) {
             if (!compact && currentRoute != Routes.PLANTING_CREATE) {
-                AppNavigationRail(navController, currentRoute)
+                AppNavigationRail(navController, currentRoute, tabs)
             }
             Scaffold(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -242,12 +276,12 @@ private fun AuthenticatedShell(
                     }
                 },
                 bottomBar = {
-                    if (compact && currentRoute != Routes.PLANTING_CREATE) AppNavigationBar(navController, currentRoute)
+                    if (compact && currentRoute != Routes.PLANTING_CREATE) AppNavigationBar(navController, currentRoute, tabs)
                 },
             ) { padding ->
                 NavHost(
                     navController = navController,
-                    startDestination = Routes.HOME,
+                    startDestination = roleStart,
                     modifier = Modifier.fillMaxSize().padding(padding).imePadding(),
                 ) {
                     bahariScreen(Routes.HOME) {
@@ -265,7 +299,12 @@ private fun AuthenticatedShell(
                             onJoinMonitor = { navController.navigate(Routes.MONITOR) },
                         )
                     }
-                    bahariScreen(Routes.MONITOR) { MonitorScreen() }
+                    bahariScreen(Routes.MONITOR) {
+                        MonitorScreen(onOpenHistory = { navController.navigate(Routes.SUBMISSION_HISTORY) })
+                    }
+                    bahariScreen(Routes.SUBMISSION_HISTORY) {
+                        SubmissionHistoryScreen(onBack = { navController.popBackStack() })
+                    }
                     bahariScreen(Routes.PLANTING) {
                         PlantingListScreen(
                             onBack = { navController.popBackStack() },
@@ -313,7 +352,7 @@ private fun AuthenticatedShell(
                             onBack = { navController.popBackStack() },
                             onAddPlot = { navController.navigate(Routes.ADD_PLOT.replace("{projectId}", backStackEntry.arguments?.getString("projectId").orEmpty())) },
                             onAddActivity = { navController.navigate(Routes.ADD_ACTIVITY.replace("{projectId}", backStackEntry.arguments?.getString("projectId").orEmpty())) },
-                            onManageMonitors = { navController.navigate(Routes.MANAGE_MONITORS.replace("{projectId}", backStackEntry.arguments?.getString("projectId").orEmpty()).replace("{plotId}", "")) },
+                            onManageMonitors = { plotId -> navController.navigate(Routes.MANAGE_MONITORS.replace("{projectId}", backStackEntry.arguments?.getString("projectId").orEmpty()).replace("{plotId}", plotId)) },
                             onEditProject = { navController.navigate(Routes.EDIT_PROJECT.replace("{projectId}", backStackEntry.arguments?.getString("projectId").orEmpty())) },
                             onEditPlot = { plotId -> navController.navigate(Routes.EDIT_PLOT.replace("{projectId}", backStackEntry.arguments?.getString("projectId").orEmpty()).replace("{plotId}", plotId)) },
                         )
@@ -343,6 +382,19 @@ private fun AuthenticatedShell(
                         )
                     }
                     bahariScreen(
+                        route = Routes.MANAGE_MONITORS,
+                        arguments = listOf(
+                            navArgument("projectId") { type = NavType.StringType },
+                            navArgument("plotId") { type = NavType.StringType },
+                        ),
+                    ) { backStackEntry ->
+                        MonitorManagementScreen(
+                            projectId = backStackEntry.arguments?.getString("projectId").orEmpty(),
+                            plotId = backStackEntry.arguments?.getString("plotId").orEmpty(),
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+                    bahariScreen(
                         route = Routes.ADD_PLOT,
                         arguments = listOf(navArgument("projectId") { type = NavType.StringType }),
                     ) { backStackEntry ->
@@ -361,7 +413,21 @@ private fun AuthenticatedShell(
                             onBack = { navController.popBackStack() },
                         )
                     }
-                    bahariScreen(Routes.CREDITS) { CreditsScreen() }
+                    bahariScreen(Routes.CREDITS) {
+                        CreditsScreen(onOpenMarketplace = { navController.navigate(Routes.MARKETPLACE) })
+                    }
+                    bahariScreen(Routes.MARKETPLACE) {
+                        MarketplaceScreen(
+                            onBack = onBackIfNotStart(Routes.MARKETPLACE, roleStart, navController),
+                            onOpenActivity = { navController.navigate(Routes.verification(it)) },
+                        )
+                    }
+                    bahariScreen(Routes.VERIFIER_QUEUE) {
+                        VerifierQueueScreen(
+                            onOpenActivity = { navController.navigate(Routes.verification(it)) },
+                            onBack = onBackIfNotStart(Routes.VERIFIER_QUEUE, roleStart, navController),
+                        )
+                    }
                     bahariScreen(Routes.WALLET) { WalletScreen() }
                     bahariScreen(Routes.PROFILE) { ProfileScreen(authViewModel) }
                     bahariScreen(
@@ -370,7 +436,14 @@ private fun AuthenticatedShell(
                             type = NavType.StringType
                             defaultValue = ""
                         }),
-                    ) { VerificationScreen(onBack = { navController.popBackStack() }) }
+                    ) {
+                        VerificationScreen(
+                            onBack = { navController.popBackStack() },
+                            // The queue is a verifier's start tab, so go through the same pop-to-start
+                            // rule the bar uses rather than stacking a second copy beneath the activity.
+                            onOpenQueue = { navigateTo(navController, Routes.VERIFIER_QUEUE) },
+                        )
+                    }
                 }
             }
         }
@@ -394,7 +467,7 @@ private fun AuthenticatedShell(
 }
 
 @Composable
-private fun AppNavigationBar(navController: NavController, currentRoute: String?) {
+private fun AppNavigationBar(navController: NavController, currentRoute: String?, destinations: List<Destination>) {
     Column {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
         NavigationBar(
@@ -442,7 +515,7 @@ private fun AppNavigationBar(navController: NavController, currentRoute: String?
 }
 
 @Composable
-private fun AppNavigationRail(navController: NavController, currentRoute: String?) {
+private fun AppNavigationRail(navController: NavController, currentRoute: String?, destinations: List<Destination>) {
     // The wireframe bar is flat white with a green selection; M3's default lavender container
     // and blue pill read as another product's brand, so both surfaces override them here.
     NavigationRail(
@@ -471,6 +544,19 @@ private fun AppNavigationRail(navController: NavController, currentRoute: String
             )
         }
     }
+}
+
+/**
+ * A tab that is also the role's start destination has nothing to go back to, so it gets no
+ * back arrow at all; every other tab pops as usual.
+ */
+private fun onBackIfNotStart(
+    route: String,
+    startRoute: String,
+    navController: NavController,
+): (() -> Unit)? {
+    if (route == startRoute) return null
+    return { navController.popBackStack() }
 }
 
 private fun navigateTo(navController: NavController, route: String) {

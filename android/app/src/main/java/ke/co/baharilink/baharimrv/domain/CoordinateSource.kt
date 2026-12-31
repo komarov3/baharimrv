@@ -1,5 +1,7 @@
 package ke.co.baharilink.baharimrv.domain
 
+import ke.co.baharilink.baharimrv.R
+import ke.co.baharilink.baharimrv.ui.UiText
 import java.math.BigDecimal
 
 const val COORDINATE_SOURCE_GPS = "gps"
@@ -24,7 +26,7 @@ fun formatCoordinateAccuracy(value: Double): String =
 
 enum class CoordinateSourceTone { VERIFIED_GPS, NETWORK, MANUAL, UNRECORDED }
 
-data class CoordinateSourceLabel(val text: String, val tone: CoordinateSourceTone)
+data class CoordinateSourceLabel(val text: UiText, val tone: CoordinateSourceTone)
 
 /**
  * Only a genuine GPS_PROVIDER fix is labelled satellite GPS. Network, manual and
@@ -34,19 +36,19 @@ fun coordinateSourceLabel(source: String?, accuracyText: String? = null): Coordi
     val accuracy = accuracyText?.takeIf { it.isNotBlank() } ?: "?"
     return when (normalizeCoordinateSource(source)) {
         COORDINATE_SOURCE_GPS -> CoordinateSourceLabel(
-            text = "GPS ±$accuracy m",
+            text = UiText(R.string.coord_label_gps, listOf(accuracy)),
             tone = CoordinateSourceTone.VERIFIED_GPS,
         )
         COORDINATE_SOURCE_NETWORK -> CoordinateSourceLabel(
-            text = "Network location ±$accuracy m · not satellite GPS",
+            text = UiText(R.string.coord_label_network, listOf(accuracy)),
             tone = CoordinateSourceTone.NETWORK,
         )
         COORDINATE_SOURCE_MANUAL -> CoordinateSourceLabel(
-            text = "Manual coords · unverified",
+            text = UiText(R.string.coord_label_manual),
             tone = CoordinateSourceTone.MANUAL,
         )
         else -> CoordinateSourceLabel(
-            text = "Unrecorded location · unverified",
+            text = UiText(R.string.coord_label_unrecorded),
             tone = CoordinateSourceTone.UNRECORDED,
         )
     }

@@ -1,13 +1,13 @@
 package ke.co.baharilink.baharimrv.ui.planting
 
 import androidx.lifecycle.ViewModel
+import ke.co.baharilink.baharimrv.ui.components.readableMessageText
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import ke.co.baharilink.baharimrv.data.remote.ProjectActivityDto
 import ke.co.baharilink.baharimrv.data.repository.ProjectRepository
 import ke.co.baharilink.baharimrv.ui.components.LoadState
-import ke.co.baharilink.baharimrv.ui.components.readableMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -37,7 +37,7 @@ class PlantingListViewModel @Inject constructor(
                 val items = repository.activities(projectId)
                 _state.update { it.copy(activities = LoadState.Success(items)) }
             } catch (e: Exception) {
-                _state.update { it.copy(activities = LoadState.Error(e.readableMessage())) }
+                _state.update { it.copy(activities = LoadState.Error(e.readableMessageText())) }
             }
         }
     }

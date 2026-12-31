@@ -15,6 +15,7 @@ import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.QueryMap
 import retrofit2.http.Streaming
 
 /**
@@ -802,6 +803,83 @@ data class RetirementResultDto(
     val detail: String? = null,
 )
 
+// ── buyer marketplace: receipts, forward reservations, secondary market ──────
+
+/**
+ * The receipt the server builds for one purchase. `vintage` is an integer here (it
+ * comes from the batch row), unlike the listing view where it is a string. Every
+ * amount stays a server string.
+ */
+data class PurchaseReceiptDto(
+    val purchaseId: String,
+    val listingId: String = "",
+    val batchId: String = "",
+    val projectName: String = "",
+    val registryName: String = "",
+    val registryIssuanceId: String = "",
+    val serialRange: String = "",
+    val vintage: Int = 0,
+    val buyerId: String = "",
+    val quantityTonnes: String,
+    val total: AmountDto,
+    val status: String,
+    val paymentMode: String = "",
+    val settlementReference: String = "",
+    val notice: String = "",
+    val issuedAt: String = "",
+)
+
+/**
+ * A pre-issuance reservation against a `forward` listing. Quantities and prices are
+ * the server's decimal strings; `status` is the server's own vocabulary
+ * (`reserved`, `cancelled`, `fulfilled`) and is printed unedited.
+ */
+data class ForwardOrderDto(
+    val id: String,
+    val listingId: String,
+    val batchId: String,
+    val projectId: String,
+    val buyerId: String,
+    val quantity: String,
+    val unitPrice: String,
+    val grossAmount: String,
+    val currency: String,
+    val status: String,
+    val paymentMode: String = "",
+    val notes: String? = null,
+    val createdAt: String = "",
+    val updatedAt: String = "",
+)
+
+data class ForwardOrdersResponse(val orders: List<ForwardOrderDto> = emptyList())
+
+data class CreateForwardOrderRequest(
+    val listingId: String,
+    val quantityTonnes: String,
+    val notes: String,
+    val stepUpCode: String,
+    val idempotencyKey: String,
+)
+
+/** Another account's custody offered for resale. Read-only on this device. */
+data class ResaleListingDto(
+    val id: String,
+    val batchId: String = "",
+    val projectId: String = "",
+    val projectName: String = "",
+    val vintage: String = "",
+    val registryName: String = "",
+    val sellerId: String = "",
+    val quantityTonnes: String = "",
+    val availableTonnes: String = "",
+    val pricePerTonne: AmountDto,
+    val status: String = "",
+    val mode: String = "",
+    val createdAt: String = "",
+)
+
+data class ResalesResponse(val resales: List<ResaleListingDto> = emptyList())
+
 // ── field capture and sync ────────────────────────────────────────────────
 
 data class LocationDto(
@@ -1036,6 +1114,50 @@ data class WeatherDto(
     val humidityPct: Int? = null,
     val windKph: Double? = null,
     val note: String? = null,
+    val precipitationMm: Double? = null,
+    val weatherCode: Int? = null,
+    val weatherText: String? = null,
+    val cloudCoverPct: Int? = null,
+    val observedAt: String? = null,
+    val weatherSummary: String? = null,
+    val attribution: String? = null,
+)
+
+data class ConditionWeatherDto(
+    val temperatureC: Double? = null,
+    val humidityPct: Int? = null,
+    val windKph: Double? = null,
+    val precipitationMm: Double? = null,
+    val weatherCode: Int? = null,
+    val weatherText: String? = null,
+    val cloudCoverPct: Int? = null,
+    val pressureHpa: Double? = null,
+    val observedAt: String? = null,
+    val source: String? = null,
+)
+
+data class ConditionTideDto(
+    val seaLevelHeightM: Double? = null,
+    val waveHeightM: Double? = null,
+    val seaSurfaceTempC: Double? = null,
+    val state: String? = null,
+    val trend: String? = null,
+    val turnLabel: String? = null,
+    val minutesToTurn: Int? = null,
+    val observedAt: String? = null,
+    val source: String? = null,
+)
+
+data class ConditionsDto(
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val plotId: String? = null,
+    val fetchedAt: String? = null,
+    val weather: ConditionWeatherDto? = null,
+    val tide: ConditionTideDto? = null,
+    val weatherSummary: String? = null,
+    val tideSummary: String? = null,
+    val attribution: String? = null,
 )
 
 data class SalinityDto(
@@ -1291,6 +1413,14 @@ interface BahariMrvApi {
 
     @GET("api/v1/projects/{id}/salinity")
     suspend fun salinity(@Path("id") projectId: String): SalinityDto
+
+    @GET("api/v1/projects/{id}/conditions")
+    suspend fun conditions(
+        @Path("id") projectId: String,
+        @Query("plotId") plotId: String? = null,
+        @Query("lat") lat: Double? = null,
+        @Query("lon") lon: Double? = null,
+    ): ConditionsDto
     @GET("api/v1/projects/{id}/satellite/passes")
     suspend fun satellitePasses(
         @Path("id") projectId: String,
@@ -1536,6 +1666,38 @@ interface BahariMrvApi {
         @Path("id") creditBatchId: String,
         @Body request: RetirementRequest,
     ): RetirementResultDto
+
+    /**
+     * Buyer inventory with the server's own filters. Keys must be exactly `projectId`,
+     * `productType`, `vintage`, `search`, `minPrice`, `maxPrice`; the server has no
+     * status parameter (it returns active listings only) and no pagination, so every
+     * match comes back in one response.
+     */
+    @GET("api/v1/marketplace/listings")
+    suspend fun listings(@QueryMap params: Map<String, String>): ListingsResponse
+
+    @GET("api/v1/marketplace/purchases/{id}/receipt")
+    suspend fun purchaseReceipt(@Path("id") purchaseId: String): PurchaseReceiptDto
+
+    @Streaming
+    @GET("api/v1/marketplace/purchases/{id}/receipt")
+    suspend fun purchaseReceiptPdf(
+        @Path("id") purchaseId: String,
+        @Query("format") format: String,
+    ): ResponseBody
+
+    @GET("api/v1/marketplace/forward-orders")
+    suspend fun forwardOrders(): ForwardOrdersResponse
+
+    @POST("api/v1/marketplace/forward-orders")
+    suspend fun createForwardOrder(@Body request: CreateForwardOrderRequest): ForwardOrderDto
+
+    /** Cancellation takes no body and no ticket; the server refuses anything not still `reserved`. */
+    @POST("api/v1/marketplace/forward-orders/{id}/cancel")
+    suspend fun cancelForwardOrder(@Path("id") forwardOrderId: String): ForwardOrderDto
+
+    @GET("api/v1/marketplace/resales")
+    suspend fun resaleListings(): ResalesResponse
 
     @GET("api/v1/users/me/identity")
     suspend fun identity(): IdentityProfileDto

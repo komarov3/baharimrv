@@ -1,5 +1,8 @@
 package ke.co.baharilink.baharimrv.domain
 
+import ke.co.baharilink.baharimrv.R
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.ui.uiLiteral
 import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -83,8 +86,9 @@ class ProofLookupTest {
             assertNotEquals(HonestTone.POSITIVE, integrationModeTone(mode))
         }
         assertEquals(HonestTone.POSITIVE, integrationModeTone("live"))
-        assertTrue(integrationModeLabel("sandbox").contains("Sandbox"))
-        assertEquals("Not reported", integrationModeLabel(null))
+        assertEquals(R.string.proof_mode_sandbox, integrationModeText("sandbox").id)
+        assertEquals(UiText(R.string.proof_mode_not_reported), integrationModeText(null))
+        assertEquals("future mode", integrationModeText("future_mode").literal)
     }
 
     @Test fun `verification JSON summary renders scalar rows and checks with honest tones`() {
@@ -112,7 +116,7 @@ class ProofLookupTest {
 
         val checks = parseVerificationChecks(element)
         assertEquals(2, checks.size)
-        assertEquals("Schema and manifest integrity", checks[0].label)
+        assertEquals(uiLiteral("Schema and manifest integrity"), checks[0].label)
         assertEquals("Hash matches", checks[0].detail)
         assertEquals(HonestTone.POSITIVE, verificationStatusTone(checks[0].status))
         assertEquals(HonestTone.WARNING, verificationStatusTone(checks[1].status))

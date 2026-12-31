@@ -5,8 +5,10 @@ import ke.co.baharilink.baharimrv.data.local.EvidenceKind
 import ke.co.baharilink.baharimrv.data.local.MonitoringRecordEntity
 import ke.co.baharilink.baharimrv.data.local.MonitoringWithEvidence
 import ke.co.baharilink.baharimrv.data.local.SyncState
+import ke.co.baharilink.baharimrv.ui.components.CopyFailure
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.R
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -97,9 +99,15 @@ class SyncMappingTest {
 
     @Test
     fun batchRejectsEmptyAndOversizedPayloads() {
-        assertNotNull(failureMessage { SyncPayloadFactory.create(emptyList()) })
+        assertEquals(
+            UiText(R.string.sync_err_batch_empty),
+            guardCopy { SyncPayloadFactory.create(emptyList()) },
+        )
         val tooMany = (1..51).map { MonitoringWithEvidence(record(clientId = "id-%02d".format(it)), emptyList()) }
-        assertTrue(failureMessage { SyncPayloadFactory.create(tooMany) }!!.contains("at most 50"))
+        assertEquals(
+            UiText(R.string.sync_err_batch_max, listOf(SyncPayloadFactory.MAX_BATCH)),
+            guardCopy { SyncPayloadFactory.create(tooMany) },
+        )
     }
 
     @Test
@@ -144,11 +152,11 @@ class SyncMappingTest {
         assertEquals("network", MonitoringWithEvidence(base.copy(coordinateSource = "network"), emptyList()).toSyncRecord().location.source)
     }
 
-    private fun failureMessage(block: () -> Unit): String? =
+    private fun guardCopy(block: () -> Unit): UiText? =
         try {
             block()
             null
         } catch (error: Throwable) {
-            error.message
+            (error as? CopyFailure)?.text
         }
 }

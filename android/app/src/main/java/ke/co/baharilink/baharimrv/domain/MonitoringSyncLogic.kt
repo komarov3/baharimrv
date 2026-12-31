@@ -1,5 +1,8 @@
 package ke.co.baharilink.baharimrv.domain
 
+import ke.co.baharilink.baharimrv.ui.components.CopyFailure
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.R
 import java.time.Instant
 import ke.co.baharilink.baharimrv.data.local.EvidenceEntity
 import ke.co.baharilink.baharimrv.data.local.EvidenceUploadState
@@ -37,8 +40,8 @@ fun planSyncBatches(
     maxBatch: Int = SYNC_MAX_BATCH,
     maxChunks: Int = SYNC_MAX_CHUNKS_PER_RUN,
 ): SyncBatchPlan<MonitoringRecordEntity> {
-    require(maxBatch > 0) { "maxBatch must be positive" }
-    require(maxChunks > 0) { "maxChunks must be positive" }
+    if (!(maxBatch > 0)) throw CopyFailure(UiText(R.string.sync_err_max_batch))
+    if (!(maxChunks > 0)) throw CopyFailure(UiText(R.string.sync_err_max_chunks))
     val ordered = pending.distinctBy { it.clientId }.sortedBy { it.clientId }
     val allChunks = ordered.chunked(maxBatch)
     val batches = allChunks.take(maxChunks)
@@ -60,9 +63,29 @@ fun parseServerReceiptEpochMs(serverReceiptTime: String?, fallbackEpochMs: Long)
     serverReceiptTime?.let { raw -> runCatching { Instant.parse(raw).toEpochMilli() }.getOrNull() }
         ?: fallbackEpochMs
 
+/**
+ * The sentences the sync layer stores when a record failed and the server gave nothing usable. Built by
+ * the repository from the language picked now (the pure layer has no Resources), so the wording lives in
+ * `strings.xml` and this file keeps only the policy.
+ */
+data class SyncCopy(
+    val noServerResult: String,
+    val conflictFallback: String,
+    val serverRejected: String,
+    val offline: String,
+    val offlineFallback: String,
+    val evidenceUnavailable: String,
+    val evidenceUploadFailed: String,
+    val evidenceHashMismatch: String,
+    val blank: String,
+    val unsupportedState: (String) -> String,
+    val httpFailed: (Int, String) -> String,
+)
+
 fun applySyncItemResult(
     current: MonitoringRecordEntity,
     result: SyncResultDto?,
+    copy: SyncCopy,
     nowEpochMs: Long,
 ): SyncItemDecision {
     if (result == null) {
@@ -70,7 +93,7 @@ fun applySyncItemResult(
             current.copy(
                 syncState = SyncState.SYNC_FAILED,
                 retryableFailure = true,
-                lastError = "No sync result returned by server",
+                lastError = copy.noServerResult,
                 updatedAtEpochMs = nowEpochMs,
             ),
             SyncItemCategory.RETRYABLE_FAILURE,
@@ -88,7 +111,7 @@ fun applySyncItemResult(
                 syncState = SyncState.SYNC_CONFLICT,
                 retryableFailure = false,
                 lastError = safeSyncErrorText(result.conflict?.detail ?: result.error)
-                    ?: "A different version of this record is already stored on the server. Resubmit corrections as a new record.",
+                    ?: copy.conflictFallback,
                 updatedAtEpochMs = nowEpochMs,
             ),
             SyncItemCategory.CONFLICT,
@@ -98,7 +121,7 @@ fun applySyncItemResult(
             current.copy(
                 syncState = SyncState.SYNC_FAILED,
                 retryableFailure = false,
-                lastError = messageOrFallback("The server rejected this record"),
+                lastError = messageOrFallback(copy.serverRejected),
                 updatedAtEpochMs = nowEpochMs,
             ),
             SyncItemCategory.PERMANENT_FAILURE,
@@ -111,7 +134,7 @@ fun applySyncItemResult(
                     current.copy(
                         syncState = SyncState.SYNC_FAILED,
                         retryableFailure = true,
-                        lastError = "Server returned an unsupported sync state '${safeSyncErrorText(result.status) ?: "blank"}'",
+                        lastError = copy.unsupportedState(safeSyncErrorText(result.status) ?: copy.blank),
                         updatedAtEpochMs = nowEpochMs,
                     ),
                     SyncItemCategory.RETRYABLE_FAILURE,
@@ -147,9 +170,9 @@ data class BatchHttpDecision(val action: BatchHttpAction, val message: String)
  * - 400/403/404/422 are surfaced as non-retryable SYNC_FAILED so invalid config or
  *   role denials do not loop forever. Manual Retry can still re-enable them.
  */
-fun batchHttpFailureDecision(httpCode: Int, bodyMessage: String? = null): BatchHttpDecision {
+fun batchHttpFailureDecision(httpCode: Int, copy: SyncCopy, bodyMessage: String? = null): BatchHttpDecision {
     val suffix = safeSyncErrorText(bodyMessage)?.let { ": $it" }.orEmpty()
-    val baseMessage = "Sync failed with HTTP $httpCode$suffix"
+    val baseMessage = copy.httpFailed(httpCode, suffix)
     val retryOnDevice = httpCode == 401 || httpCode == 408 || httpCode == 409 ||
         httpCode == 429 || httpCode >= 500
     return if (retryOnDevice) {
@@ -183,13 +206,14 @@ fun applyBatchHttpFailure(
 
 fun applyNetworkFailure(
     records: List<MonitoringRecordEntity>,
-    message: String = "No server connection; the local record is preserved",
+    copy: SyncCopy,
     nowEpochMs: Long,
+    message: String = copy.offline,
 ): List<MonitoringRecordEntity> = records.map { current ->
     current.copy(
         syncState = SyncState.ON_DEVICE,
         retryableFailure = true,
-        lastError = safeSyncErrorText(message) ?: "No server connection",
+        lastError = safeSyncErrorText(message) ?: copy.offlineFallback,
         updatedAtEpochMs = nowEpochMs,
     )
 }
@@ -226,6 +250,7 @@ class EvidenceSyncRunner(
     private val markUploading: suspend (String) -> Unit,
     private val markUploaded: suspend (String, String) -> Unit,
     private val markFailed: suspend (clientId: String, lastError: String, retryable: Boolean) -> Unit,
+    private val copy: SyncCopy,
     private val upload: suspend (EvidenceEntity, EvidenceUploadTarget) -> EvidenceAttemptResult,
 ) {
     suspend fun runOnce(limit: Int = EVIDENCE_UPLOAD_LIMIT_PER_RUN): EvidenceUploadStats {
@@ -239,7 +264,7 @@ class EvidenceSyncRunner(
             val target = targetForRecord(item.recordClientId) ?: continue
             val localProblem = localFileProblem(item)
             if (localProblem != null) {
-                markFailed(item.clientId, safeSyncErrorText(localProblem) ?: "Local evidence file is unavailable", false)
+                markFailed(item.clientId, safeSyncErrorText(localProblem) ?: copy.evidenceUnavailable, false)
                 continue
             }
 
@@ -251,7 +276,7 @@ class EvidenceSyncRunner(
                 throw cancelled
             } catch (error: Exception) {
                 EvidenceAttemptResult.Failure(
-                    message = safeSyncErrorText(error.message) ?: "Evidence upload failed",
+                    message = safeSyncErrorText(error.message) ?: copy.evidenceUploadFailed,
                     retryable = true,
                 )
             }
@@ -262,13 +287,13 @@ class EvidenceSyncRunner(
                         markUploaded(item.clientId, result.serverId)
                         uploaded++
                     } else {
-                        markFailed(item.clientId, "Uploaded evidence sha256 did not match local hash", false)
+                        markFailed(item.clientId, copy.evidenceHashMismatch, false)
                         failedPermanent++
                     }
                 }
 
                 is EvidenceAttemptResult.Failure -> {
-                    val message = safeSyncErrorText(result.message) ?: "Evidence upload failed"
+                    val message = safeSyncErrorText(result.message) ?: copy.evidenceUploadFailed
                     markFailed(item.clientId, message, result.retryable)
                     if (result.retryable) failedRetryable++ else failedPermanent++
                 }
@@ -316,16 +341,16 @@ fun buildDraftCopy(
     files: List<DraftCopyEvidenceFile>,
     nowEpochMs: Long,
 ): Pair<MonitoringRecordEntity, List<EvidenceEntity>> {
-    require(canCopyAsNewDraft(original.syncState)) { "Only unsynced or conflicted records can be copied as a new draft" }
-    require(newRecordClientId != original.clientId) { "New draft must use a fresh clientId" }
+    if (!(canCopyAsNewDraft(original.syncState))) throw CopyFailure(UiText(R.string.draft_err_state))
+    if (!(newRecordClientId != original.clientId)) throw CopyFailure(UiText(R.string.draft_err_record_id))
     val filesBySource = files.associateBy { it.sourceEvidenceId }
-    require(filesBySource.size == oldEvidence.size && oldEvidence.all { filesBySource.containsKey(it.clientId) }) {
-        "Every source evidence file must be mapped exactly once"
+    if (!(filesBySource.size == oldEvidence.size && oldEvidence.all { filesBySource.containsKey(it.clientId) })) {
+        throw CopyFailure(UiText(R.string.draft_err_evidence_mapped))
     }
 
     val newEvidence = oldEvidence.map { old ->
         val file = filesBySource.getValue(old.clientId)
-        require(file.newEvidenceId != old.clientId) { "New evidence must use a fresh clientId" }
+        if (!(file.newEvidenceId != old.clientId)) throw CopyFailure(UiText(R.string.draft_err_evidence_id))
         old.copy(
             clientId = file.newEvidenceId,
             serverId = null,

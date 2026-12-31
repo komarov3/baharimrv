@@ -1,13 +1,16 @@
 package ke.co.baharilink.baharimrv.ui.auth
 
 import android.net.Uri
+import ke.co.baharilink.baharimrv.R
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.ui.components.readableMessageText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import ke.co.baharilink.baharimrv.data.local.SessionMetadata
+import ke.co.baharilink.baharimrv.data.repository.AuthGateway
 import ke.co.baharilink.baharimrv.data.repository.AuthRepository
-import ke.co.baharilink.baharimrv.ui.components.readableMessage
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,20 +29,32 @@ data class AuthUiState(
     val phone: String = "",
     val county: String = "",
     val region: String = "",
-    val role: String = "field_monitor",
+    val role: String = "",
     val registering: Boolean = false,
     val loading: Boolean = false,
-    val message: String? = null,
-    val error: String? = null,
+    val message: UiText? = null,
+    val error: UiText? = null,
 )
 
 @HiltViewModel
-class AuthViewModel @Inject constructor(private val repository: AuthRepository) : ViewModel() {
+class AuthViewModel @Inject constructor(private val repository: AuthGateway) : ViewModel() {
     val session: StateFlow<SessionMetadata?> = repository.session
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val configured: Boolean = repository.isConfigured
 
     fun hasLocalSession(): Boolean = repository.hasLocalSession()
+
+    /**
+     * The tab set derives from the cached role, and a token outlives the role the device
+     * last saw, so the session is re-read from the server once per process. It runs after
+     * the cached session has already drawn the shell: an offline launch keeps its tabs
+     * rather than showing a spinner or signing anyone out.
+     */
+    init {
+        if (hasLocalSession()) {
+            viewModelScope.launch { runCatching { repository.refreshSession() } }
+        }
+    }
 
     private val _state = MutableStateFlow(AuthUiState())
     val state = _state.asStateFlow()
@@ -57,7 +72,7 @@ class AuthViewModel @Inject constructor(private val repository: AuthRepository) 
                 repository.signInWithPassword(current.email, current.password)
                 _state.update { it.copy(loading = false) }
             } catch (error: Exception) {
-                _state.update { it.copy(loading = false, error = error.readableMessage()) }
+                _state.update { it.copy(loading = false, error = error.readableMessageText()) }
             }
         }
     }
@@ -83,11 +98,11 @@ class AuthViewModel @Inject constructor(private val repository: AuthRepository) 
                 _state.update {
                     it.copy(
                         loading = false,
-                        message = if (signedIn) null else "Account recorded. Sign in once the server finishes provisioning your identity.",
+                        message = if (signedIn) null else UiText(R.string.auth_msg_account_recorded),
                     )
                 }
             } catch (error: Exception) {
-                _state.update { it.copy(loading = false, error = error.readableMessage()) }
+                _state.update { it.copy(loading = false, error = error.readableMessageText()) }
             }
         }
     }
@@ -105,7 +120,7 @@ class AuthViewModel @Inject constructor(private val repository: AuthRepository) 
                 else repository.completeAuthorization(callback)
                 _state.update { it.copy(loading = false) }
             } catch (error: Exception) {
-                _state.update { it.copy(loading = false, error = error.readableMessage()) }
+                _state.update { it.copy(loading = false, error = error.readableMessageText()) }
             }
         }
     }
@@ -121,7 +136,7 @@ class AuthViewModel @Inject constructor(private val repository: AuthRepository) 
                 _openAuthorization.emit(repository.beginAuthorization(mode))
                 _state.update { it.copy(loading = false) }
             } catch (error: Exception) {
-                _state.update { it.copy(loading = false, error = error.readableMessage()) }
+                _state.update { it.copy(loading = false, error = error.readableMessageText()) }
             }
         }
     }

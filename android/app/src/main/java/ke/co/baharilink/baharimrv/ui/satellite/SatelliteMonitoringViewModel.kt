@@ -18,8 +18,11 @@ import ke.co.baharilink.baharimrv.data.remote.SatelliteOverlayDto
 import ke.co.baharilink.baharimrv.data.remote.SatellitePassDto
 import ke.co.baharilink.baharimrv.data.remote.SatelliteRefreshDto
 import ke.co.baharilink.baharimrv.data.repository.ProjectRepository
+import ke.co.baharilink.baharimrv.R
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.ui.uiLiteral
 import ke.co.baharilink.baharimrv.ui.components.LoadState
-import ke.co.baharilink.baharimrv.ui.components.readableMessage
+import ke.co.baharilink.baharimrv.ui.components.readableMessageText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -46,7 +49,7 @@ data class SatelliteMonitoringUiState(
     val overlay: LoadState<SatelliteSummary> = LoadState.Loading,
     val change: LoadState<NdviChangeDto?> = LoadState.Loading,
     val refreshJob: SatelliteRefreshDto? = null,
-    val refreshError: String? = null,
+    val refreshError: UiText? = null,
     val refreshing: Boolean = false,
     val activeScene: String? = null,
     val cachedImagery: Boolean = false,
@@ -105,16 +108,19 @@ internal fun matchedSceneAcquisitions(
 
 internal sealed interface SatelliteFailure {
     data object SummaryMissing : SatelliteFailure
-    data class Error(val message: String) : SatelliteFailure
+    data class Error(val text: UiText) : SatelliteFailure {
+        /** Copy the server chose is carried verbatim; it is not translatable app text. */
+        constructor(message: String) : this(uiLiteral(message))
+    }
 }
 
-internal const val SATELLITE_RATE_LIMIT_MESSAGE =
-    "Too many imagery requests. Wait before trying again; the project refresh limit resets over the next hour."
+/** Rate-limit copy lives in the resource table so a language switch re-renders it unchanged words. */
+internal val SATELLITE_RATE_LIMIT_TEXT = UiText(R.string.satellite_err_rate_limited)
 
 /** Only the documented client-safe error envelope is read, never raw response/worker text. */
 internal fun Throwable.satelliteFailure(): SatelliteFailure {
     if (this is CancellationException) throw this
-    if (this !is HttpException) return SatelliteFailure.Error(readableMessage())
+    if (this !is HttpException) return SatelliteFailure.Error(readableMessageText())
     val envelope = runCatching {
         response()?.errorBody()?.use { body ->
             JsonParser.parseString(body.string()).asJsonObject.getAsJsonObject("error")
@@ -127,9 +133,9 @@ internal fun Throwable.satelliteFailure(): SatelliteFailure {
             runCatching { envelope?.get("message")?.asString }.getOrNull()
                 ?.trim()?.takeIf { it.isNotBlank() }
         } else null
-        return SatelliteFailure.Error(safeMessage ?: SATELLITE_RATE_LIMIT_MESSAGE)
+        return safeMessage?.let { SatelliteFailure.Error(it) } ?: SatelliteFailure.Error(SATELLITE_RATE_LIMIT_TEXT)
     }
-    return SatelliteFailure.Error("Satellite data could not be loaded (HTTP ${code()}). Try again.")
+    return SatelliteFailure.Error(UiText(R.string.satellite_err_load_status, listOf(code())))
 }
 
 private suspend fun <T> satelliteLoadState(
@@ -145,8 +151,8 @@ private suspend fun <T> satelliteLoadState(
     coroutineContext.ensureActive()
     when (val failure = error.satelliteFailure()) {
         SatelliteFailure.SummaryMissing -> onMissing?.let { LoadState.Success(it()) }
-            ?: LoadState.Error("No satellite summary is available yet. Check for new imagery.")
-        is SatelliteFailure.Error -> LoadState.Error(failure.message)
+            ?: LoadState.Error(UiText(R.string.satellite_err_no_summary))
+        is SatelliteFailure.Error -> LoadState.Error(failure.text)
     }
 }
 
@@ -250,8 +256,8 @@ class SatelliteMonitoringViewModel @Inject constructor(
                     throw cancelled
                 } catch (error: Exception) {
                     val message = when (val failure = error.satelliteFailure()) {
-                        SatelliteFailure.SummaryMissing -> "No satellite summary is available yet. Check for new imagery."
-                        is SatelliteFailure.Error -> failure.message
+                        SatelliteFailure.SummaryMissing -> UiText(R.string.satellite_err_no_summary)
+                        is SatelliteFailure.Error -> failure.text
                     }
                     _state.update { it.copy(refreshError = message) }
                     return@launch
@@ -266,7 +272,7 @@ class SatelliteMonitoringViewModel @Inject constructor(
 
     private suspend fun pollUntilTerminal(projectId: String, jobId: String) {
         val deadline = System.currentTimeMillis() + REFRESH_DEADLINE_MS
-        var lastPollError: String? = null
+        var lastPollError: UiText? = null
         while (coroutineContext.isActive && System.currentTimeMillis() < deadline) {
             delay(REFRESH_POLL_INTERVAL_MS)
             val view = try {
@@ -274,7 +280,7 @@ class SatelliteMonitoringViewModel @Inject constructor(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                lastPollError = (error.satelliteFailure() as? SatelliteFailure.Error)?.message
+                lastPollError = (error.satelliteFailure() as? SatelliteFailure.Error)?.text
                 continue
             }
             lastPollError = null
@@ -288,7 +294,8 @@ class SatelliteMonitoringViewModel @Inject constructor(
                 "failed" -> {
                     _state.update {
                         it.copy(refreshError = view.error?.takeIf { text -> text.isNotBlank() }
-                            ?: "The imagery refresh could not be completed. Try again.")
+                            ?.let { text -> uiLiteral(text) }
+                            ?: UiText(R.string.satellite_err_refresh_failed))
                     }
                     return
                 }
@@ -298,7 +305,7 @@ class SatelliteMonitoringViewModel @Inject constructor(
         _state.update {
             it.copy(
                 refreshError = it.refreshError ?: lastPollError
-                    ?: "The imagery refresh is still running. Tap again to keep checking its progress.",
+                    ?: UiText(R.string.satellite_err_refresh_still_running),
             )
         }
     }

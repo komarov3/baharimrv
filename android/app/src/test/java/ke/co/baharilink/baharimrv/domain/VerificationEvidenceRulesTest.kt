@@ -1,8 +1,9 @@
 package ke.co.baharilink.baharimrv.domain
 
-import java.io.ByteArrayInputStream
 import java.io.IOException
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.remote.ActivityEvidenceDto
+import ke.co.baharilink.baharimrv.ui.UiText
 import ke.co.baharilink.baharimrv.data.remote.DocumentDto
 import ke.co.baharilink.baharimrv.data.remote.EvidenceViewDto
 import ke.co.baharilink.baharimrv.data.remote.MonitoringRecordViewDto
@@ -19,19 +20,19 @@ import retrofit2.Response
 
 class VerificationEvidenceRulesTest {
     @Test fun `coordinate source labels are explicit and never mislabel non-satellite GPS`() {
-        assertEquals("Satellite GPS", verificationCoordinateSourceLabel("gps"))
-        assertEquals("Network location (not satellite GPS)", verificationCoordinateSourceLabel("network"))
-        assertEquals("Manual coordinates", verificationCoordinateSourceLabel("manual"))
-        assertEquals("Coordinate source not recorded", verificationCoordinateSourceLabel("unrecorded"))
-        assertEquals("Coordinate source not recorded", verificationCoordinateSourceLabel(null))
+        assertEquals(UiText(R.string.ver_coord_satellite_gps), verificationCoordinateSourceText("gps"))
+        assertEquals(UiText(R.string.ver_coord_network), verificationCoordinateSourceText("network"))
+        assertEquals(UiText(R.string.ver_coord_manual), verificationCoordinateSourceText("manual"))
+        assertEquals(UiText(R.string.ver_coord_unrecorded), verificationCoordinateSourceText("unrecorded"))
+        assertEquals(UiText(R.string.ver_coord_unrecorded), verificationCoordinateSourceText(null))
         assertTrue(coordinateSourceIsSatellite("gps"))
         assertFalse(coordinateSourceIsSatellite("network"))
         assertTrue(coordinateSourceIsNonSatellite("manual"))
     }
 
     @Test fun `attestation badge is driven strictly by signed flag`() {
-        assertEquals("Signed monitor attestation", attestationBadgeLabel(true))
-        assertEquals("Unsigned record", attestationBadgeLabel(false))
+        assertEquals(UiText(R.string.ver_badge_signed), attestationBadgeText(true))
+        assertEquals(UiText(R.string.ver_badge_unsigned), attestationBadgeText(false))
     }
 
     @Test fun `survival percentage handles zero planted without dividing by zero`() {
@@ -119,7 +120,10 @@ class VerificationEvidenceRulesTest {
         val hashRef = "a".repeat(64)
         val unlinked = resolveStageEvidenceReference(hashRef, listOf(doc), listOf(record))
         assertTrue(unlinked is EvidenceReferenceTarget.UnlinkedTarget)
-        assertTrue((unlinked as EvidenceReferenceTarget.UnlinkedTarget).label.contains("SHA-256"))
+        assertEquals(
+            UiText(R.string.ver_ref_hash_label, listOf("a".repeat(12))),
+            (unlinked as EvidenceReferenceTarget.UnlinkedTarget).label,
+        )
     }
 
     @Test fun `HttpException error bodies surface server codes and messages cleanly`() {
@@ -135,8 +139,10 @@ class VerificationEvidenceRulesTest {
         assertEquals(403, details.httpCode)
         assertEquals("step_up_failed", details.code)
         assertTrue(details.isStepUpError)
-        val formatted = formatApiErrorMessage(details)
-        assertTrue(formatted.contains("did not match"))
+        assertEquals(
+            UiText(R.string.ver_err_step_up_detail, listOf(details.serverMessage!!.trim())),
+            formatApiErrorMessageText(details),
+        )
         assertTrue(stepUpFailed.isStepUpFailureForTest())
 
         val stepUpRequired = httpError(403, """{"error":{"code":"step_up_required","message":"Recent password confirmation is required to sign a decision."}}""")
@@ -144,17 +150,32 @@ class VerificationEvidenceRulesTest {
 
         val already = httpError(409, """{"error":{"code":"already_decided","message":"Request already has a final decision"}}""")
         assertFalse(already.apiErrorDetails().isStepUpError)
-        assertEquals("Request already has a final decision (HTTP 409)", formatApiErrorMessage(already.apiErrorDetails()))
+        assertEquals(
+            UiText(R.string.ver_err_server_http, listOf("Request already has a final decision", 409)),
+            formatApiErrorMessageText(already.apiErrorDetails()),
+        )
 
         val notes = httpError(422, """{"error":{"code":"invalid_request","message":"a written rationale is required with every decision"}}""")
-        assertTrue(formatApiErrorMessage(notes.apiErrorDetails()).contains("written rationale"))
+        assertEquals(
+            UiText(
+                R.string.ver_err_server_http,
+                listOf("a written rationale is required with every decision", 422),
+            ),
+            formatApiErrorMessageText(notes.apiErrorDetails()),
+        )
 
         val plainError = httpError(500, "Internal Server Error")
-        assertTrue(formatApiErrorMessage(plainError.apiErrorDetails()).contains("HTTP 500"))
+        assertEquals(
+            UiText(R.string.ver_err_server_http, listOf("Internal Server Error", 500)),
+            formatApiErrorMessageText(plainError.apiErrorDetails()),
+        )
 
         val notFound = httpError(404, "")
-        assertTrue(formatApiErrorMessage(notFound.apiErrorDetails()).contains("404"))
-        assertEquals("No server connection. Check connectivity and try again.", IOException("reset").verificationErrorMessage())
+        assertEquals(R.string.ver_err_not_found, formatApiErrorMessageText(notFound.apiErrorDetails()).id)
+        assertEquals(
+            UiText(R.string.ver_err_no_connection),
+            IOException("reset").verificationErrorMessageText(),
+        )
     }
 
     private fun Throwable.isStepUpFailureForTest(): Boolean = apiErrorDetails().isStepUpError

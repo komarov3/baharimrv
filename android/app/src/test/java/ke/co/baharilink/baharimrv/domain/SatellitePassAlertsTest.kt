@@ -1,5 +1,6 @@
 package ke.co.baharilink.baharimrv.domain
 
+import ke.co.baharilink.baharimrv.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,7 +24,9 @@ class SatellitePassAlertsTest {
         )
         assertEquals(1, alerts.size)
         assertTrue(alerts[0].dedupeKey.endsWith("|upcoming"))
-        assertTrue(alerts[0].message.contains("not a confirmed acquisition"))
+        assertEquals(R.string.notify_satellite_upcoming_title, alerts[0].titleId)
+        assertEquals(R.string.notify_satellite_upcoming_body, alerts[0].messageId)
+        assertEquals(listOf<Any>("Mida", "2026-12-29 15:00 UTC"), alerts[0].args)
     }
 
     @Test
@@ -39,6 +42,8 @@ class SatellitePassAlertsTest {
         )
         assertEquals(1, alerts.size)
         assertEquals("p1|2026-12-29T10:15:00Z|recent", alerts[0].dedupeKey)
-        assertFalse(alerts[0].message.contains("available now"))
+        // The processed-pass copy states a window that ended; it must not claim NDVI is available now.
+        assertEquals(R.string.notify_satellite_processed_title, alerts[0].titleId)
+        assertEquals(listOf<Any>("Mida", "2026-12-29 10:15 UTC"), alerts[0].args)
     }
 }

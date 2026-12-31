@@ -1,6 +1,8 @@
 package ke.co.baharilink.baharimrv.ui.projects
 
 import androidx.compose.foundation.layout.Arrangement
+import ke.co.baharilink.baharimrv.ui.resolve
+import ke.co.baharilink.baharimrv.ui.components.readableMessageText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -30,6 +33,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import java.util.Locale
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.remote.DashboardDto
 import ke.co.baharilink.baharimrv.data.remote.PlotDto
 import ke.co.baharilink.baharimrv.data.remote.UpdatePlotRequest
@@ -40,14 +44,16 @@ import ke.co.baharilink.baharimrv.domain.closeRing
 import ke.co.baharilink.baharimrv.domain.isValidBoundary
 import ke.co.baharilink.baharimrv.domain.ringAreaHectares
 import ke.co.baharilink.baharimrv.domain.ringCentroid
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.ui.components.BahariAppBar
 import ke.co.baharilink.baharimrv.ui.components.BahariButton
 import ke.co.baharilink.baharimrv.ui.components.BahariButtonVariant
-import ke.co.baharilink.baharimrv.ui.components.BahariCard
 import ke.co.baharilink.baharimrv.ui.components.BoundaryCaptureMap
 import ke.co.baharilink.baharimrv.ui.components.ErrorState
+import ke.co.baharilink.baharimrv.ui.components.GroupHeading
 import ke.co.baharilink.baharimrv.ui.components.LoadState
 import ke.co.baharilink.baharimrv.ui.components.LoadingState
-import ke.co.baharilink.baharimrv.ui.components.readableMessage
+import ke.co.baharilink.baharimrv.ui.components.StickyFooter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -56,7 +62,7 @@ import kotlinx.coroutines.launch
 data class EditPlotUiState(
     val plot: LoadState<PlotDto> = LoadState.Loading,
     val saving: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     val saved: Boolean = false,
 )
 
@@ -75,13 +81,13 @@ class EditPlotViewModel @Inject constructor(
                 val plot = (dashboard as DashboardDto).plots.firstOrNull { it.id == plotId }
                 _state.update {
                     if (plot == null) {
-                        it.copy(plot = LoadState.Error("This plot is no longer in the project."))
+                        it.copy(plot = LoadState.Error(UiText(R.string.proj_err_plot_removed)))
                     } else {
                         it.copy(plot = LoadState.Success(plot))
                     }
                 }
             } catch (error: Exception) {
-                _state.update { it.copy(plot = LoadState.Error(error.readableMessage())) }
+                _state.update { it.copy(plot = LoadState.Error(error.readableMessageText())) }
             }
         }
     }
@@ -93,7 +99,7 @@ class EditPlotViewModel @Inject constructor(
                 repository.updatePlot(projectId, plotId, request)
                 _state.update { it.copy(saving = false, saved = true) }
             } catch (error: Exception) {
-                _state.update { it.copy(saving = false, error = error.readableMessage()) }
+                _state.update { it.copy(saving = false, error = error.readableMessageText()) }
             }
         }
     }
@@ -113,93 +119,148 @@ fun EditPlotScreen(
     var latitude by remember { mutableStateOf<String?>(null) }
     var longitude by remember { mutableStateOf<String?>(null) }
     val vertices = remember { mutableStateListOf<Pair<Double, Double>>() }
-    var message by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<UiText?>(null) }
 
     LaunchedEffect(plotId) { viewModel.load(projectId, plotId) }
     LaunchedEffect(state.saved) {
         if (state.saved) onSaved()
     }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("Edit plot", style = MaterialTheme.typography.titleLarge)
+    val plot = (state.plot as? LoadState.Success<*>)?.data as? PlotDto
+    val ring = remember(vertices.toList()) { closeRing(vertices.toList()) }
+    val surveyed = vertices.size >= 3 && isValidBoundary(ring)
 
-        when (val p = state.plot) {
-            is LoadState.Loading -> LoadingState("Loading plot…")
-            is LoadState.Error -> ErrorState(p.message) { viewModel.load(projectId, plotId) }
-            is LoadState.Success<*> -> {
-                val plot = p.data as PlotDto
-                if (code == null) {
-                    code = plot.label
-                    area = plot.areaHectares ?: ""
-                    latitude = plot.latitude.toString()
-                    longitude = plot.longitude.toString()
-                    vertices.addAll(ringVertices(plot.boundary))
-                }
-                val ring = remember(vertices.toList()) { closeRing(vertices.toList()) }
-                val surveyed = vertices.size >= 3 && isValidBoundary(ring)
+    // Same sentences, same rule, each one now printed under the field it indicts.
+    val codeMessage = message.takeIf { it == UiText(R.string.proj_err_plot_code_required) }
+    val coordsMessage = message.takeIf { it == UiText(R.string.proj_err_coords_or_outline) }
+    val areaMessage = message.takeIf { it == UiText(R.string.proj_err_area_hectares) }
 
-                BahariCard {
-                    OutlinedTextField(value = code ?: "", onValueChange = { code = it }, label = { Text("Plot code") }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-                }
+    Column(modifier = Modifier.fillMaxSize()) {
+        BahariAppBar(title = stringResource(R.string.proj_edit_plot_title), subtitle = projectId, onBack = onBack)
 
-                BahariCard {
-                    Text("Boundary", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        if (plot.boundary != null) "Existing outline loaded. Tap to reposition the map and undo corners, then tap new ones to redraw."
-                        else "Optional. Tap the map to capture the surveyed outline; the area is then derived from it.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    BoundaryCaptureMap(
-                        vertices = vertices,
-                        tapEnabled = { true },
-                        onVertex = { lon, lat -> vertices.add(lon to lat) },
-                        modifier = Modifier.fillMaxWidth().height(260.dp),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BahariButton(onClick = { if (vertices.isNotEmpty()) vertices.removeAt(vertices.size - 1) }, variant = BahariButtonVariant.OUTLINED, small = true, enabled = vertices.isNotEmpty()) { Text("Undo") }
-                        BahariButton(onClick = { vertices.clear() }, variant = BahariButtonVariant.GHOST, small = true, enabled = vertices.isNotEmpty()) { Text("Clear") }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when (val p = state.plot) {
+                is LoadState.Loading -> LoadingState(stringResource(R.string.proj_loading_plot))
+                is LoadState.Error -> ErrorState(p.text) { viewModel.load(projectId, plotId) }
+                is LoadState.Success<*> -> {
+                    val current = p.data as PlotDto
+                    if (code == null) {
+                        code = current.label
+                        area = current.areaHectares ?: ""
+                        latitude = current.latitude.toString()
+                        longitude = current.longitude.toString()
+                        vertices.addAll(ringVertices(current.boundary))
                     }
-                    if (surveyed) {
+
+                    OutlinedTextField(
+                        value = code ?: "",
+                        onValueChange = { code = it },
+                        label = { Text(stringResource(R.string.proj_field_plot_code)) },
+                        singleLine = true,
+                        isError = codeMessage != null,
+                        supportingText = { codeMessage?.let { Text(it.resolve()) } },
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GroupHeading(stringResource(R.string.proj_group_boundary))
                         Text(
-                            "Surveyed outline · derived ${String.format(Locale.US, "%.2f", ringAreaHectares(ring))} ha",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    } else if (plot.boundary != null && vertices.isEmpty()) {
-                        Text(
-                            "Clearing the corners does not remove the stored outline; redraw it to replace.",
+                            if (current.boundary != null) stringResource(R.string.proj_edit_outline_existing)
+                            else stringResource(R.string.proj_edit_outline_optional),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        BoundaryCaptureMap(
+                            vertices = vertices,
+                            tapEnabled = { true },
+                            onVertex = { lon, lat -> vertices.add(lon to lat) },
+                            modifier = Modifier.fillMaxWidth().height(260.dp),
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BahariButton(onClick = { if (vertices.isNotEmpty()) vertices.removeAt(vertices.size - 1) }, variant = BahariButtonVariant.OUTLINED, small = true, enabled = vertices.isNotEmpty()) { Text(stringResource(R.string.proj_action_undo)) }
+                            BahariButton(onClick = { vertices.clear() }, variant = BahariButtonVariant.GHOST, small = true, enabled = vertices.isNotEmpty()) { Text(stringResource(R.string.proj_action_clear)) }
+                        }
+                        if (surveyed) {
+                            Text(
+                                stringResource(
+                                    R.string.proj_plot_surveyed_derived_ha,
+                                    String.format(Locale.US, "%.2f", ringAreaHectares(ring)),
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        } else if (current.boundary != null && vertices.isEmpty()) {
+                            Text(
+                                stringResource(R.string.proj_edit_clearing_keeps_outline),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+
+                    if (!surveyed || current.boundary == null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            GroupHeading(stringResource(R.string.proj_group_position_area))
+                            OutlinedTextField(
+                                value = area ?: "",
+                                onValueChange = { area = it },
+                                label = { Text(stringResource(R.string.proj_field_area_ha)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                isError = areaMessage != null,
+                                supportingText = { areaMessage?.let { Text(it.resolve()) } },
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                OutlinedTextField(
+                                    value = latitude ?: "",
+                                    onValueChange = { latitude = it },
+                                    label = { Text(stringResource(R.string.mon_field_latitude)) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    singleLine = true,
+                                    isError = coordsMessage != null,
+                                    shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                OutlinedTextField(
+                                    value = longitude ?: "",
+                                    onValueChange = { longitude = it },
+                                    label = { Text(stringResource(R.string.proj_field_longitude)) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    singleLine = true,
+                                    isError = coordsMessage != null,
+                                    supportingText = { coordsMessage?.let { Text(it.resolve()) } },
+                                    shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+
+                    state.error?.let {
+                        Text(it.resolve(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                 }
+            }
+        }
 
-                if (!surveyed || plot.boundary == null) {
-                    BahariCard {
-                        Text("Position and area", style = MaterialTheme.typography.titleSmall)
-                        OutlinedTextField(value = area ?: "", onValueChange = { area = it }, label = { Text("Area (ha)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = latitude ?: "", onValueChange = { latitude = it }, label = { Text("Latitude") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = longitude ?: "", onValueChange = { longitude = it }, label = { Text("Longitude") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-                    }
-                }
-
-                if (message.isNotBlank()) {
-                    Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-                state.error?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-
+        if (plot != null) {
+            StickyFooter {
                 BahariButton(
                     onClick = {
-                        message = ""
+                        message = null
                         val currentCode = code?.trim().orEmpty()
                         if (currentCode.isEmpty()) {
-                            message = "A plot code is required."
+                            message = UiText(R.string.proj_err_plot_code_required)
                             return@BahariButton
                         }
                         if (surveyed) {
@@ -219,11 +280,11 @@ fun EditPlotScreen(
                             val lon = longitude?.toDoubleOrNull()
                             val ha = area?.toDoubleOrNull()
                             if (lat == null || lon == null) {
-                                message = "Enter coordinates or capture an outline."
+                                message = UiText(R.string.proj_err_coords_or_outline)
                                 return@BahariButton
                             }
                             if (plot.boundary == null && ha == null) {
-                                message = "Enter the plot area in hectares."
+                                message = UiText(R.string.proj_err_area_hectares)
                                 return@BahariButton
                             }
                             viewModel.save(
@@ -240,8 +301,8 @@ fun EditPlotScreen(
                     variant = BahariButtonVariant.GREEN,
                     enabled = !state.saving,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (state.saving) "Saving…" else "Save plot") }
-                BahariButton(onClick = onBack, variant = BahariButtonVariant.OUTLINED, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+                ) { Text(if (state.saving) stringResource(R.string.plant_saving) else stringResource(R.string.proj_action_save_plot)) }
+                BahariButton(onClick = onBack, variant = BahariButtonVariant.OUTLINED, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.common_back)) }
             }
         }
     }

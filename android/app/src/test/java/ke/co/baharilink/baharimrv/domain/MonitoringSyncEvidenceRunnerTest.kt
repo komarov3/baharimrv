@@ -13,6 +13,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MonitoringSyncEvidenceRunnerTest {
+    private val copy = SyncCopy(
+        noServerResult = "No sync result returned by server",
+        conflictFallback = "A different version of this record is already stored on the server. Resubmit corrections as a new record.",
+        serverRejected = "The server rejected this record",
+        offline = "No server connection; the local record is preserved",
+        offlineFallback = "No server connection",
+        evidenceUnavailable = "Local evidence file is unavailable",
+        evidenceUploadFailed = "Evidence upload failed",
+        evidenceHashMismatch = "Uploaded evidence sha256 did not match local hash",
+        blank = "blank",
+        unsupportedState = { state -> "Server returned an unsupported sync state '$state'" },
+        httpFailed = { code, suffix -> "Sync failed with HTTP $code$suffix" },
+    )
+
     private fun evidence(id: String, recordId: String = "rec-1") = EvidenceEntity(
         clientId = id,
         recordClientId = recordId,
@@ -63,6 +77,7 @@ class MonitoringSyncEvidenceRunnerTest {
             markUploading = { uploading.add(it) },
             markUploaded = { id, _ -> uploaded.add(id) },
             markFailed = { id, msg, retryable -> failures.add(Triple(id, msg, retryable)) },
+            copy = copy,
             upload = { item, _ ->
                 networkCalls++
                 when (item.clientId) {
@@ -101,6 +116,7 @@ class MonitoringSyncEvidenceRunnerTest {
             markUploading = {},
             markUploaded = { id, _ -> uploaded.add(id) },
             markFailed = { id, _, retryable -> failures.add(id to retryable) },
+            copy = copy,
             upload = { _, _ -> EvidenceAttemptResult.Success("srv-ev", "different-sha256") },
         )
         val stats = runner.runOnce()
@@ -134,6 +150,7 @@ class MonitoringSyncEvidenceRunnerTest {
             markUploading = {},
             markUploaded = { _, _ -> },
             markFailed = { _, _, _ -> throw AssertionError("Cancellation must not mark failure") },
+            copy = copy,
             upload = { _, _ -> throw CancellationException("cancelled") },
         )
         try {

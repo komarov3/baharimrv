@@ -1,5 +1,6 @@
 package ke.co.baharilink.baharimrv.ui.credits
 
+import ke.co.baharilink.baharimrv.ui.components.CopyFailure
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -12,18 +13,17 @@ import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 import java.time.Year
 import javax.inject.Inject
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.local.SessionMetadataStore
+import ke.co.baharilink.baharimrv.data.local.UserRole
+import ke.co.baharilink.baharimrv.data.local.capabilitiesFor
+import ke.co.baharilink.baharimrv.data.local.userRole
 import ke.co.baharilink.baharimrv.data.remote.BahariMrvApi
 import ke.co.baharilink.baharimrv.data.remote.CreateCreditBatchRequest
 import ke.co.baharilink.baharimrv.data.remote.CreateListingRequest
 import ke.co.baharilink.baharimrv.data.remote.CreditBatchDto
-import ke.co.baharilink.baharimrv.data.remote.HoldingDto
 import ke.co.baharilink.baharimrv.data.remote.ListingDto
-import ke.co.baharilink.baharimrv.data.remote.OrderDto
-import ke.co.baharilink.baharimrv.data.remote.PaymentOrderStatusDto
 import ke.co.baharilink.baharimrv.data.remote.ProjectRowDto
-import ke.co.baharilink.baharimrv.data.remote.PurchaseResultDto
-import ke.co.baharilink.baharimrv.data.remote.RetirementResultDto
 import ke.co.baharilink.baharimrv.data.repository.ProjectRepository
 import ke.co.baharilink.baharimrv.domain.CreditBatchFormInput
 import ke.co.baharilink.baharimrv.domain.MAX_CERTIFICATE_BYTES
@@ -36,8 +36,11 @@ import ke.co.baharilink.baharimrv.domain.shouldCreateBatch
 import ke.co.baharilink.baharimrv.domain.validateCertificateUpload
 import ke.co.baharilink.baharimrv.domain.validateCreditForm
 import ke.co.baharilink.baharimrv.domain.validateCreditListingFields
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.ui.uiLiteral
 import ke.co.baharilink.baharimrv.ui.components.LoadState
-import ke.co.baharilink.baharimrv.ui.components.readableMessage
+import ke.co.baharilink.baharimrv.ui.components.readableMessageText
+import ke.co.baharilink.baharimrv.util.LocalePreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,25 +54,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
 
 data class CreditsUiState(
-    val listings: LoadState<List<ListingDto>>? = null,
-    val holdings: List<HoldingDto> = emptyList(),
-    val orders: List<OrderDto> = emptyList(),
     val projects: List<ProjectRowDto> = emptyList(),
-    val selectedListing: ListingDto? = null,
-    val quantityTonnes: String = "",
-    val password: String = "",
-    val paymentMethod: String = "mpesa",
-    val paymentPhone: String = "",
-    val paymentStatus: PaymentOrderStatusDto? = null,
-    val checkingPayment: Boolean = false,
-    val retirementBatchId: String = "",
-    val retirementQuantity: String = "",
-    val retirementReason: String = "",
-    val retirementPassword: String = "",
-    val transferBatchId: String = "",
-    val transferRecipientEmail: String = "",
-    val transferQuantity: String = "",
-    val transferPassword: String = "",
     val listProjectId: String = "",
     val listRegistryName: String = "",
     val listIssuanceId: String = "",
@@ -82,26 +67,38 @@ data class CreditsUiState(
     val listProductType: String = "registry_issued",
     val createListingToo: Boolean = false,
     val listPublishImmediately: Boolean = false,
-    val listFormErrors: Map<String, String> = emptyMap(),
+    val listFormErrors: Map<String, UiText> = emptyMap(),
     val pendingCreatedBatchId: String? = null,
     val pendingCreatedBatchLabel: String? = null,
-    val partialNotice: String? = null,
+    val partialNotice: UiText? = null,
     val batches: List<CreditBatchDto> = emptyList(),
     val batchesProjectId: String = "",
     val batchesLoading: Boolean = false,
-    val batchesError: String? = null,
+    val batchesError: UiText? = null,
     val certificateWorkingId: String? = null,
     val downloadedCertificates: Map<String, SharedDownload> = emptyMap(),
-    val userRole: String = "",
-    val isAdmin: Boolean = false,
-    val isProjectManager: Boolean = false,
+
+    /** The project's own listings, as the seller sees them. A buyer reads the Marketplace instead. */
+    val sellerListings: LoadState<List<ListingDto>>? = null,
+    val transferBatchId: String = "",
+    val transferRecipientEmail: String = "",
+    val transferQuantity: String = "",
+    val transferPassword: String = "",
+    val roleCode: String = "",
+    val role: UserRole = UserRole.Unknown,
     val working: Boolean = false,
-    val purchase: PurchaseResultDto? = null,
-    val retirement: RetirementResultDto? = null,
-    val message: String? = null,
-    val error: String? = null,
+    // Named copy, not prose: the surface resolves these, so a language switch re-renders them.
+    val message: UiText? = null,
+    val error: UiText? = null,
 ) {
-    val canManageBatches: Boolean get() = isAdmin || isProjectManager
+    val canManageBatches: Boolean get() = capabilitiesFor(role).canManageBatches
+
+    /**
+     * Mirrors the server's own buying gate so this surface can point a buyer at the Marketplace
+     * rather than offer an order the marketplace endpoints refuse. The buyer flows themselves now
+     * live in `ui/marketplace`, not here.
+     */
+    val canBuy: Boolean get() = capabilitiesFor(role).canBuy
 }
 
 @HiltViewModel
@@ -117,14 +114,7 @@ class CreditsViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             metadataStore.session.collect { session ->
-                val role = session.role
-                _state.update {
-                    it.copy(
-                        userRole = role,
-                        isAdmin = role.equals("platform_administrator", ignoreCase = true) || role.equals("admin", ignoreCase = true),
-                        isProjectManager = role.equals("project_manager", ignoreCase = true),
-                    )
-                }
+                _state.update { it.copy(roleCode = session.role, role = session.userRole) }
             }
         }
         load()
@@ -132,69 +122,61 @@ class CreditsViewModel @Inject constructor(
 
     fun update(transform: (CreditsUiState) -> CreditsUiState) = _state.update(transform)
 
-    fun select(listing: ListingDto) = _state.update {
-        it.copy(
-            selectedListing = listing,
-            purchase = null,
-            paymentStatus = null,
-            paymentMethod = if (listing.pricePerTonne.currency.equals("KES", ignoreCase = true)) "mpesa" else "stripe",
-            message = null,
-            error = null,
-        )
-    }
-
     fun load() {
         viewModelScope.launch {
-            refreshMarketplaceData()
+            refreshProjects()
             refreshBatches()
         }
     }
 
-    private suspend fun refreshMarketplaceData() {
-        _state.update { it.copy(listings = LoadState.Loading) }
+    /**
+     * Only the projects the seller can register batches against. A buyer is refused here, which is
+     * exactly why the buyer surface reads inventory from `/marketplace/listings` instead.
+     */
+    private suspend fun refreshProjects() {
         val current = _state.value
-        try {
-            val listings = repository.listings().listings
-            val holdings = runCatching { repository.holdings() }.getOrDefault(current.holdings)
-            val orders = runCatching { repository.orders() }.getOrDefault(current.orders)
-            val projects = runCatching { repository.projects().rows }.getOrDefault(current.projects)
-            _state.update {
-                val resolvedProject = it.listProjectId.ifBlank { projects.firstOrNull()?.id.orEmpty() }
-                it.copy(
-                    listings = LoadState.Success(listings),
-                    holdings = holdings,
-                    orders = orders,
-                    projects = projects,
-                    listProjectId = resolvedProject,
-                    batchesProjectId = it.batchesProjectId.ifBlank { resolvedProject },
-                )
-            }
-        } catch (error: Exception) {
-            val projects = runCatching { repository.projects().rows }.getOrDefault(current.projects)
-            _state.update {
-                val resolvedProject = it.listProjectId.ifBlank { projects.firstOrNull()?.id.orEmpty() }
-                it.copy(
-                    listings = LoadState.Error(creditServerMessage(error)),
-                    projects = projects,
-                    listProjectId = resolvedProject,
-                    batchesProjectId = it.batchesProjectId.ifBlank { resolvedProject },
-                )
-            }
+        val projects = runCatching { repository.projects().rows }
+            .getOrDefault(current.projects)
+        _state.update {
+            val resolvedProject = it.listProjectId.ifBlank { projects.firstOrNull()?.id.orEmpty() }
+            it.copy(
+                projects = projects,
+                listProjectId = resolvedProject,
+                batchesProjectId = it.batchesProjectId.ifBlank { resolvedProject },
+            )
         }
+        refreshSellerListings()
     }
 
-    private suspend fun refreshListingsOnly() {
+    /** The selected project's own listings, in every status, as the seller's inventory ledger. */
+    private suspend fun refreshSellerListings(projectId: String? = null) {
+        val target = projectId ?: _state.value.batchesProjectId.ifBlank { _state.value.listProjectId }
+        if (target.isBlank()) {
+            _state.update { it.copy(sellerListings = LoadState.Success(emptyList())) }
+            return
+        }
+        _state.update { it.copy(sellerListings = LoadState.Loading) }
         try {
-            val listings = repository.listings().listings
-            _state.update { it.copy(listings = LoadState.Success(listings)) }
-        } catch (_: Exception) {
-            // Keep prior listings visible; batch/list operation result is reported separately.
+            val listings = repository.projectListings(target)
+            _state.update { current ->
+                if (current.listProjectId == target || current.batchesProjectId == target) {
+                    current.copy(sellerListings = LoadState.Success(listings))
+                } else {
+                    // A newer project selection is in flight; its own refresh will set the state.
+                    current
+                }
+            }
+        } catch (error: Exception) {
+            _state.update { it.copy(sellerListings = LoadState.Error(creditServerMessageText(error))) }
         }
     }
 
     fun selectBatchProject(projectId: String) {
         _state.update { it.copy(batchesProjectId = projectId, batchesError = null) }
-        viewModelScope.launch { refreshBatches(projectId) }
+        viewModelScope.launch {
+            refreshBatches(projectId)
+            refreshSellerListings(projectId)
+        }
     }
 
     private suspend fun refreshBatches(projectId: String? = null) {
@@ -214,20 +196,18 @@ class CreditsViewModel @Inject constructor(
         } catch (error: Exception) {
             _state.update { current ->
                 if (current.batchesProjectId == target) {
-                    current.copy(batchesLoading = false, batchesError = creditServerMessage(error))
+                    current.copy(batchesLoading = false, batchesError = creditServerMessageText(error))
                 } else current
             }
         }
     }
 
-    fun prefillRetirement(holding: HoldingDto) = _state.update {
-        it.copy(
-            retirementBatchId = holding.batchId,
-            retirementQuantity = holding.ownedTonnes,
-            transferBatchId = holding.batchId,
-            transferQuantity = holding.ownedTonnes,
-            error = null,
-        )
+    /**
+     * Fills only the batch reference from the seller's own batch list. The quantity is left for the
+     * caller: how much this account may move is a custody fact the server holds, not a batch field.
+     */
+    fun prefillTransfer(batch: CreditBatchDto) = _state.update {
+        it.copy(transferBatchId = batch.id, error = null)
     }
 
     fun transfer() {
@@ -246,12 +226,17 @@ class CreditsViewModel @Inject constructor(
                         working = false,
                         transferPassword = "",
                         transferRecipientEmail = "",
-                        message = "Transferred ${res.quantityTonnes} tCO2e to ${res.recipientEmail}.",
+                        message = UiText(
+                            R.string.cred_msg_transferred,
+                            listOf(res.quantityTonnes, res.recipientEmail),
+                        ),
                     )
                 }
                 load()
             } catch (error: Exception) {
-                _state.update { it.copy(working = false, error = creditServerMessage(error)) }
+                _state.update {
+                    it.copy(working = false, error = UiText(R.string.mon_text_raw, listOf(creditServerMessageText(error))))
+                }
             }
         }
     }
@@ -279,7 +264,7 @@ class CreditsViewModel @Inject constructor(
         val projectId = current.listProjectId.trim()
         val validationErrors = if (retryListingOnly) {
             if (!current.createListingToo) {
-                mapOf("createListingToo" to "Enable marketplace listing to retry the pending listing, or dismiss it.")
+                mapOf("createListingToo" to UiText(R.string.cred_err_listing_toggle_required))
             } else {
                 validateCreditListingFields(input)
             }
@@ -294,7 +279,10 @@ class CreditsViewModel @Inject constructor(
         }
         if (validationErrors.isNotEmpty()) {
             _state.update {
-                it.copy(listFormErrors = validationErrors, error = "Check the highlighted credit form fields before submitting.")
+                it.copy(
+                    listFormErrors = validationErrors,
+                    error = UiText(R.string.cred_err_check_fields),
+                )
             }
             return
         }
@@ -323,7 +311,13 @@ class CreditsViewModel @Inject constructor(
                     )
                 } catch (batchError: Exception) {
                     _state.update {
-                        it.copy(working = false, error = "Batch was not created: ${creditServerMessage(batchError)}")
+                        it.copy(
+                            working = false,
+                            error = UiText(
+                                R.string.cred_err_batch_not_created,
+                                listOf(creditServerMessageText(batchError)),
+                            ),
+                        )
                     }
                     refreshBatches(projectId)
                     return@launch
@@ -359,9 +353,11 @@ class CreditsViewModel @Inject constructor(
                         ),
                     )
                 } catch (listingError: Exception) {
-                    val reason = creditServerMessage(listingError)
-                    val notice = "Batch $batchLabel was created (ID $batchId), but listing failed: $reason. " +
-                        "Your batch is saved — use Retry listing to create only the listing, or attach a certificate below."
+                    val reason = creditServerMessageText(listingError)
+                    val notice = UiText(
+                        R.string.cred_notice_partial_listing_failed,
+                        listOf(batchLabel, batchId, reason),
+                    )
                     _state.update {
                         it.copy(
                             working = false,
@@ -378,20 +374,42 @@ class CreditsViewModel @Inject constructor(
                 }
             }
 
+            // The status phrase is folded into each key because UiText cannot nest: the
+            // rendered English is the same sentence the templates used to concatenate.
             val summary = if (current.createListingToo) {
-                val statusLabel = if (listingStatus == "active") {
-                    "active listing (published immediately)"
-                } else {
-                    "draft listing (not publicly active)"
-                }
+                val publishedImmediately = listingStatus == "active"
                 if (retryListingOnly) {
-                    "Listing created for batch $batchLabel: $statusLabel, ${input.productType.trim()}, ${input.pricePerTonne.trim()} $currency per tonne."
+                    UiText(
+                        if (publishedImmediately) {
+                            R.string.cred_msg_listing_created_active
+                        } else {
+                            R.string.cred_msg_listing_created_draft
+                        },
+                        listOf(batchLabel, input.productType.trim(), input.pricePerTonne.trim(), currency),
+                    )
                 } else {
-                    "Batch ${createdBatch?.registryIssuanceId ?: batchLabel} registered and $statusLabel created " +
-                        "(${input.productType.trim()}, ${input.pricePerTonne.trim()} $currency per tonne)."
+                    UiText(
+                        if (publishedImmediately) {
+                            R.string.cred_msg_batch_registered_active
+                        } else {
+                            R.string.cred_msg_batch_registered_draft
+                        },
+                        listOf(
+                            createdBatch?.registryIssuanceId ?: batchLabel,
+                            input.productType.trim(),
+                            input.pricePerTonne.trim(),
+                            currency,
+                        ),
+                    )
                 }
             } else {
-                "Batch ${createdBatch?.registryIssuanceId ?: batchLabel} registered (${createdBatch?.status.orEmpty()}). No marketplace listing was created."
+                UiText(
+                    R.string.cred_msg_batch_only,
+                    listOf(
+                        createdBatch?.registryIssuanceId ?: batchLabel,
+                        createdBatch?.status.orEmpty(),
+                    ),
+                )
             }
 
             _state.update {
@@ -417,7 +435,7 @@ class CreditsViewModel @Inject constructor(
                     error = null,
                 )
             }
-            refreshListingsOnly()
+            refreshSellerListings(projectId)
             refreshBatches(projectId)
         }
     }
@@ -432,7 +450,7 @@ class CreditsViewModel @Inject constructor(
                 pendingCreatedBatchLabel = null,
                 partialNotice = null,
                 message = if (!label.isNullOrBlank()) {
-                    "Pending listing dismissed. Batch $label remains registered on the server."
+                    UiText(R.string.cred_msg_dismissed, listOf(label))
                 } else {
                     it.message
                 },
@@ -456,13 +474,25 @@ class CreditsViewModel @Inject constructor(
                 _state.update { current ->
                     current.copy(
                         batches = current.batches.map { if (it.id == batch.id) updated else it },
-                        message = "Certificate uploaded: ${updated.certificateName ?: picked.fileName}. " +
-                            "SHA-256 ${(updated.certificateSha256 ?: localHash).take(16)}…",
+                        message = UiText(
+                            R.string.cred_msg_certificate_uploaded,
+                            listOf(
+                                updated.certificateName ?: picked.fileName,
+                                (updated.certificateSha256 ?: localHash).take(16),
+                            ),
+                        ),
                     )
                 }
                 refreshBatches(batch.projectId)
             } catch (error: Exception) {
-                _state.update { it.copy(error = "Certificate upload failed: ${creditServerMessage(error)}") }
+                _state.update {
+                    it.copy(
+                        error = UiText(
+                            R.string.cred_err_certificate_upload_failed,
+                            listOf(creditServerMessageText(error)),
+                        )
+                    )
+                }
             } finally {
                 _state.update { it.copy(certificateWorkingId = null) }
             }
@@ -485,103 +515,33 @@ class CreditsViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         downloadedCertificates = it.downloadedCertificates + (batch.id to item),
-                        message = item.description,
+                        message = item.descriptionText,
                     )
                 }
             } catch (error: Exception) {
-                _state.update { it.copy(error = "Certificate download failed: ${creditServerMessage(error)}") }
+                _state.update {
+                    it.copy(
+                        error = UiText(
+                            R.string.cred_err_certificate_download_failed,
+                            listOf(creditServerMessageText(error)),
+                        )
+                    )
+                }
             } finally {
                 _state.update { it.copy(certificateWorkingId = null) }
             }
         }
     }
 
-    fun reportCertificateActionError(message: String) {
-        _state.update { it.copy(error = message) }
+    fun reportCertificateActionError(text: UiText) {
+        _state.update { it.copy(error = text) }
     }
 
-    /** A purchase is a real money movement: the server's step-up ticket authorises it, not this device. */
-    fun purchase() {
-        val current = _state.value
-        val listing = current.selectedListing
-        if (listing == null) {
-            _state.update { it.copy(error = "Select a listing first.") }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(working = true, error = null, message = null) }
-            try {
-                val method = current.paymentMethod.trim().lowercase().ifBlank { null }
-                val result = repository.purchase(
-                    password = current.password,
-                    listingId = listing.id,
-                    quantityTonnes = current.quantityTonnes,
-                    paymentMethod = method,
-                    phoneNumber = if (method == "mpesa") current.paymentPhone.ifBlank { null } else null,
-                )
-                _state.update { it.copy(working = false, purchase = result, paymentStatus = null, password = "") }
-                load()
-            } catch (error: Exception) {
-                _state.update { it.copy(working = false, error = creditServerMessage(error)) }
-            }
-        }
-    }
-
-
-    /** Polls the server-side order status; credits are only treated as settled after a verified `paid` state. */
-    fun checkPaymentStatus() {
-        val orderId = _state.value.purchase?.paymentOrderId ?: return
-        if (_state.value.checkingPayment) return
-        viewModelScope.launch {
-            _state.update { it.copy(checkingPayment = true, error = null) }
-            try {
-                val order = repository.paymentOrder(orderId)
-                _state.update { current ->
-                    val updatedPurchase = current.purchase?.let { p ->
-                        when (order.status) {
-                            "paid" -> p.copy(
-                                status = order.outcome.ifBlank { "confirmed" },
-                                detail = "Payment verified${order.providerReceipt?.let { r -> " · receipt $r" } ?: ""}",
-                            )
-                            "failed", "expired" -> p.copy(
-                                status = "payment_failed",
-                                detail = order.failureReason ?: "Payment ${order.status}. Reserved credits were released.",
-                            )
-                            else -> p
-                        }
-                    }
-                    current.copy(
-                        checkingPayment = false,
-                        paymentStatus = order,
-                        purchase = updatedPurchase,
-                        message = if (order.status == "paid") "Payment verified · ${order.outcome.ifBlank { "confirmed" }}" else current.message,
-                    )
-                }
-                if (order.status == "paid") load()
-            } catch (error: Exception) {
-                _state.update { it.copy(checkingPayment = false, error = creditServerMessage(error)) }
-            }
-        }
-    }
-
-    fun retire() {
-        val current = _state.value
-        viewModelScope.launch {
-            _state.update { it.copy(working = true, error = null, message = null) }
-            try {
-                val result = repository.retire(
-                    password = current.retirementPassword,
-                    creditBatchId = current.retirementBatchId,
-                    quantityTonnes = current.retirementQuantity,
-                    reason = current.retirementReason,
-                )
-                _state.update { it.copy(working = false, retirement = result, retirementPassword = "") }
-            } catch (error: Exception) {
-                _state.update { it.copy(working = false, error = creditServerMessage(error)) }
-            }
-        }
-    }
 }
+
+/** Chooser copy in the language picked inside the app, not the device default. */
+private val Context.appCopy: android.content.res.Resources
+    get() = LocalePreferences.wrapContext(this).resources
 
 private data class PickedCertificate(
     val bytes: ByteArray,
@@ -613,15 +573,20 @@ private fun readCertificateForUpload(context: Context, uri: Uri): PickedCertific
         ?: "certificate.pdf"
     val providerMime = runCatching { context.contentResolver.getType(uri) }.getOrNull()
     val mimeType = resolveCertificateMimeType(providerMime, rawName)
-        ?: throw IllegalArgumentException("Certificate must be a PDF, PNG, or JPEG file (got ${providerMime ?: "unknown type"}).")
+        ?: throw IllegalArgumentException(
+            context.appCopy.getString(
+                R.string.cred_err_certificate_type,
+                providerMime ?: context.appCopy.getString(R.string.cred_word_unknown_type),
+            ),
+        )
 
     if (declaredSize != null && declaredSize!! > MAX_CERTIFICATE_BYTES) {
-        throw IllegalArgumentException("Certificate exceeds the 25 MB limit.")
+        throw IllegalArgumentException(context.appCopy.getString(R.string.cred_err_certificate_too_large))
     }
 
     val output = ByteArrayOutputStream()
     val input = context.contentResolver.openInputStream(uri)
-        ?: throw IllegalArgumentException("Unable to open the selected certificate file.")
+        ?: throw IllegalArgumentException(context.appCopy.getString(R.string.cred_err_certificate_unreadable))
     input.use { stream ->
         val buffer = ByteArray(16 * 1024)
         while (true) {
@@ -629,13 +594,13 @@ private fun readCertificateForUpload(context: Context, uri: Uri): PickedCertific
             if (read < 0) break
             output.write(buffer, 0, read)
             if (output.size().toLong() > MAX_CERTIFICATE_BYTES) {
-                throw IllegalArgumentException("Certificate exceeds the 25 MB limit.")
+                throw IllegalArgumentException(context.appCopy.getString(R.string.cred_err_certificate_too_large))
             }
         }
     }
     val bytes = output.toByteArray()
     validateCertificateUpload(mimeType, rawName, bytes.size.toLong())?.let {
-        throw IllegalArgumentException(it)
+        throw CopyFailure(it)
     }
     return PickedCertificate(bytes = bytes, fileName = rawName, mimeType = mimeType)
 }
@@ -643,21 +608,29 @@ private fun readCertificateForUpload(context: Context, uri: Uri): PickedCertific
 private fun sha256Hex(bytes: ByteArray): String =
     MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
-private fun creditServerMessage(error: Throwable): String {
-    if (error is HttpException) {
-        val raw = runCatching { error.response()?.errorBody()?.string() }.getOrNull()
-        var code: String? = null
-        var message: String? = null
-        if (!raw.isNullOrBlank()) {
-            runCatching {
-                val root = JsonParser.parseString(raw).asJsonObject
-                val errorObject = root.get("error")?.takeIf { it.isJsonObject }?.asJsonObject
-                code = (errorObject?.get("code") ?: root.get("code"))?.takeIf { it.isJsonPrimitive }?.asString
-                message = (errorObject?.get("message") ?: root.get("message"))?.takeIf { it.isJsonPrimitive }?.asString
-            }
+/** The message the API body carried, composed the way the surface has always shown it, or null. */
+private fun serverStatedError(error: HttpException): String? {
+    val raw = runCatching { error.response()?.errorBody()?.string() }.getOrNull()
+    var code: String? = null
+    var message: String? = null
+    if (!raw.isNullOrBlank()) {
+        runCatching {
+            val root = JsonParser.parseString(raw).asJsonObject
+            val errorObject = root.get("error")?.takeIf { it.isJsonObject }?.asJsonObject
+            code = (errorObject?.get("code") ?: root.get("code"))?.takeIf { it.isJsonPrimitive }?.asString
+            message = (errorObject?.get("message") ?: root.get("message"))?.takeIf { it.isJsonPrimitive }?.asString
         }
-        if (!message.isNullOrBlank()) return if (!code.isNullOrBlank()) "$message ($code)" else message!!
-        return "Server request failed (HTTP ${error.code()}). No success state has been assumed."
     }
-    return error.readableMessage()
+    if (message.isNullOrBlank()) return null
+    return if (!code.isNullOrBlank()) "$message ($code)" else message
+}
+
+/**
+ * What the server stated rides through verbatim; only the sentence this app supplies when the body is
+ * empty names a resource, so a language switch re-renders it.
+ */
+internal fun creditServerMessageText(error: Throwable): UiText {
+    if (error !is HttpException) return error.readableMessageText()
+    return serverStatedError(error)?.let { uiLiteral(it) }
+        ?: UiText(R.string.common_err_http, listOf(error.code()))
 }

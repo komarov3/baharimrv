@@ -12,10 +12,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -28,11 +29,14 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PhotoCamera
@@ -52,6 +56,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -68,13 +73,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -83,6 +90,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.UUID
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.local.EvidenceKind
 import ke.co.baharilink.baharimrv.data.local.MonitoringWithEvidence
 import ke.co.baharilink.baharimrv.data.local.SyncState
@@ -101,27 +109,37 @@ import ke.co.baharilink.baharimrv.domain.formatCoordinateAccuracy
 import ke.co.baharilink.baharimrv.domain.syncHeaderSummary
 import ke.co.baharilink.baharimrv.location.AudioRecorder
 import ke.co.baharilink.baharimrv.location.cleanupOldCaptureTempFiles
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.ui.components.BahariAppBar
+import ke.co.baharilink.baharimrv.ui.resolve
 import ke.co.baharilink.baharimrv.ui.components.BahariDashedBox
-import ke.co.baharilink.baharimrv.ui.components.BahariIconBackground
 import ke.co.baharilink.baharimrv.ui.components.ChipTone
 import ke.co.baharilink.baharimrv.ui.components.ContextHeader
-import ke.co.baharilink.baharimrv.ui.components.ExpandableSection
-import ke.co.baharilink.baharimrv.ui.components.IconBackgroundColor
-import ke.co.baharilink.baharimrv.ui.components.LedgerCard
-import ke.co.baharilink.baharimrv.ui.components.MicroLabel
+import ke.co.baharilink.baharimrv.ui.components.Disclosure
+import ke.co.baharilink.baharimrv.ui.components.GroupHeading
+import ke.co.baharilink.baharimrv.ui.components.GroupSheet
 import ke.co.baharilink.baharimrv.ui.components.SessionAwareToast
 import ke.co.baharilink.baharimrv.ui.components.StatusChip
+import ke.co.baharilink.baharimrv.ui.components.StatusDot
+import ke.co.baharilink.baharimrv.ui.components.StickyFooter
+import ke.co.baharilink.baharimrv.ui.components.groupThousands
+import ke.co.baharilink.baharimrv.ui.components.sheetRow
 import ke.co.baharilink.baharimrv.ui.components.stateTone
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
+fun MonitorScreen(
+    onOpenHistory: () -> Unit = {},
+    viewModel: MonitorViewModel = hiltViewModel(),
+) {
     val state    by viewModel.state.collectAsStateWithLifecycle()
     val context  = LocalContext.current
 
-    SessionAwareToast(state.message)
-    SessionAwareToast(state.error)
+    SessionAwareToast(state.message?.resolve())
+    SessionAwareToast(state.error?.resolve())
     val recorder = remember { AudioRecorder(context) }
+    // Read once per composition: the camera intent below is not a composable and needs the word.
+    val unavailableText = stringResource(R.string.market_unavailable)
     var showPlotSheet  by remember { mutableStateOf(false) }
     var showPhotoMenu  by remember { mutableStateOf(false) }
     // Survives rotation/process recreation without losing which temp file the camera wrote.
@@ -166,7 +184,7 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                 )
             } else {
                 runCatching { file.delete() }
-                viewModel.update { it.copy(error = "The camera did not return a saved photo.") }
+                viewModel.update { it.copy(error = UiText(R.string.mon_error_camera_no_photo)) }
             }
         } else if (!captured && path != null) {
             runCatching { File(path).delete() }
@@ -185,7 +203,7 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
         } catch (error: Exception) {
             runCatching { file.delete() }
             pendingCameraPath = null
-            viewModel.update { it.copy(error = "Camera could not be opened: ${error.message ?: "unavailable"}") }
+            viewModel.update { it.copy(error = UiText(R.string.mon_error_camera_open, listOf(error.message ?: unavailableText))) }
         }
     }
 
@@ -194,16 +212,16 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
     }
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (grants.values.any { it }) viewModel.locate()
-        else viewModel.update { it.copy(error = "Location permission is needed for a device location fix.") }
+        else viewModel.update { it.copy(error = UiText(R.string.mon_error_location_permission)) }
     }
     val audioPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             runCatching { recorder.start() }
                 .onSuccess { viewModel.update { it.copy(recording = recorder.isRecording, error = null) } }
                 .onFailure { e ->
-                    viewModel.update { it.copy(recording = recorder.isRecording, error = e.message ?: "Voice recording could not start") }
+                    viewModel.update { it.copy(recording = recorder.isRecording, error = dynamicOrRaw(e.message, R.string.mon_error_voice_start)) }
                 }
-        } else viewModel.update { it.copy(error = "Microphone permission is needed to record a voice observation.") }
+        } else viewModel.update { it.copy(error = UiText(R.string.mon_error_mic_permission)) }
     }
 
     fun recordVoice() {
@@ -213,14 +231,14 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
             viewModel.update {
                 it.copy(
                     recording = recorder.isRecording,
-                    error = if (saved == null) recorder.lastError ?: "Recording could not be saved" else it.error,
+                    error = if (saved == null) dynamicOrRaw(recorder.lastError, R.string.mon_error_recording_not_saved) else it.error,
                 )
             }
         } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             runCatching { recorder.start() }
                 .onSuccess { viewModel.update { it.copy(recording = recorder.isRecording, error = null) } }
                 .onFailure { e ->
-                    viewModel.update { it.copy(recording = recorder.isRecording, error = e.message ?: "Voice recording could not start") }
+                    viewModel.update { it.copy(recording = recorder.isRecording, error = dynamicOrRaw(e.message, R.string.mon_error_voice_start)) }
                 }
         } else audioPermission.launch(Manifest.permission.RECORD_AUDIO)
     }
@@ -234,6 +252,9 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
 
     val photoCount = state.evidence.count { it.kind == EvidenceKind.PHOTO }
     val voiceCount = state.evidence.count { it.kind == EvidenceKind.VOICE }
+    // Blank plot means "not set" in every readout that shows it, resolved once per composition.
+    val plotLabel = if (state.plotId.isBlank()) stringResource(R.string.mon_value_not_set) else state.plotId
+    val noProjectsLoaded = stringResource(R.string.mon_no_projects_loaded)
     val headerSummary = syncHeaderSummary(
         pendingCount = state.pendingCount,
         pendingEvidenceCount = state.pendingEvidenceCount,
@@ -245,7 +266,7 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
     if (showPhotoMenu) {
         AlertDialog(
             onDismissRequest = { showPhotoMenu = false },
-            title = { Text("Add photo evidence") },
+            title = { Text(stringResource(R.string.mon_photo_dialog_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
@@ -253,264 +274,350 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                     ) {
                         Icon(Icons.Default.PhotoCamera, null, modifier = Modifier.size(18.dp))
-                        Text("Take photo with camera", modifier = Modifier.padding(start = 8.dp))
+                        Text(stringResource(R.string.mon_photo_take_camera), modifier = Modifier.padding(start = 8.dp))
                     }
                     OutlinedButton(
                         onClick = { showPhotoMenu = false; galleryPicker.launch("image/*") },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                     ) {
                         Icon(Icons.Default.PhotoLibrary, null, modifier = Modifier.size(18.dp))
-                        Text("Choose from gallery / files", modifier = Modifier.padding(start = 8.dp))
+                        Text(stringResource(R.string.mon_photo_choose_gallery), modifier = Modifier.padding(start = 8.dp))
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showPhotoMenu = false }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { showPhotoMenu = false }) { Text(stringResource(R.string.market_action_cancel)) } },
         )
     }
 
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            ContextHeader(
-                title = "Field monitoring",
-                subtitle = "Plot ${state.plotId.ifBlank { "not set" }} · MRV capture",
-                trailing = {
-                    StatusChip(
-                        text = headerSummary.text,
-                        tone = headerSummary.tone.toChipTone(),
-                    )
-                },
-            )
-        }
 
-        item {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val (gpsLabel, gpsTone) = when (state.coordinateSource) {
-                    CoordinateSource.DEVICE_FIX -> {
-                        val label = coordinateSourceLabel("gps", state.gpsAccuracy.ifBlank { "?" })
-                        label.text to ChipTone.POSITIVE
-                    }
-                    CoordinateSource.NETWORK -> {
-                        val label = coordinateSourceLabel("network", state.gpsAccuracy.ifBlank { "?" })
-                        label.text to ChipTone.NEUTRAL
-                    }
-                    CoordinateSource.MANUAL     -> "Manual coords · unverified" to ChipTone.WARNING
-                    CoordinateSource.NONE       -> "No GPS fix yet" to ChipTone.NEUTRAL
-                }
-                StatusChip(gpsLabel, tone = gpsTone)
-                StatusChip("Plot ${state.plotId.ifBlank { "not set" }}", tone = if (state.plotId.isBlank()) ChipTone.WARNING else ChipTone.NEUTRAL)
-                if (state.methodologyVersion.isNotBlank()) StatusChip("v${state.methodologyVersion}")
-            }
-        }
+    // Head line 1 = the two things that can be wrong, head line 2 = the metadata they belong to.
+    val (gpsLabel, gpsTone) = when (state.coordinateSource) {
+        CoordinateSource.DEVICE_FIX -> coordinateSourceLabel("gps", state.gpsAccuracy.ifBlank { "?" }).text.resolve() to ChipTone.POSITIVE
+        CoordinateSource.NETWORK    -> coordinateSourceLabel("network", state.gpsAccuracy.ifBlank { "?" }).text.resolve() to ChipTone.NEUTRAL
+        CoordinateSource.MANUAL     -> stringResource(R.string.mon_gps_manual) to ChipTone.WARNING
+        CoordinateSource.NONE       -> stringResource(R.string.mon_gps_none) to ChipTone.NEUTRAL
+    }
+    val contextSet = state.projectId.isNotBlank() && state.activityId.isNotBlank() && state.plotId.isNotBlank()
+    val contextProject = state.availableProjects.find { it.id == state.projectId }
+    val contextActivity = state.availableActivities.find { it.id == state.activityId }
+    val contextSummary = listOfNotNull(
+        contextProject?.name ?: state.projectId.ifBlank { null },
+        state.plotId.ifBlank { null },
+        contextActivity?.activityType ?: state.activityId.ifBlank { null },
+        state.methodologyVersion.ifBlank { null }?.let { stringResource(R.string.mon_version_chip, it) },
+    ).joinToString(" · ")
+    val hasSyncableWork = state.pendingCount > 0 || state.pendingEvidenceCount > 0
+    val syncLabel = when {
+        state.pendingCount > 0 && state.pendingEvidenceCount > 0 -> stringResource(R.string.mon_sync_records_and_uploads, state.pendingCount, state.pendingEvidenceCount)
+        state.pendingCount > 0 -> stringResource(R.string.mon_sync_records, state.pendingCount)
+        state.pendingEvidenceCount > 0 -> stringResource(R.string.mon_sync_uploads, state.pendingEvidenceCount)
+        else -> stringResource(R.string.mon_sync_none)
+    }
+    val queueCounts = queueCountsLine(
+        state.pendingCount,
+        state.pendingEvidenceCount,
+        state.conflictCount,
+        state.failedCount,
+        state.failedEvidenceCount,
+    ).resolveJoined()
+    val queueBuckets = remember(state.records) { bucketQueue(state.records) }
 
-        state.offlineNotice?.let { notice ->
-            item {
-                LedgerCard(contentPadding = 12.dp) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Default.Warning, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(notice, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    }
-                    TextButton(onClick = viewModel::refreshReferenceData) { Text("Retry loading reference data") }
-                }
-            }
-        }
-
-        item {
-            LedgerCard {
-                MicroLabel("Survival count")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CaptureField(state.aliveCount,   { v -> viewModel.update { it.copy(aliveCount = v) } },   "Alive",   Modifier.weight(1f), KeyboardType.Number)
-                    CaptureField(state.plantedCount, { v -> viewModel.update { it.copy(plantedCount = v) } }, "Planted", Modifier.weight(1f), KeyboardType.Number)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CaptureField(state.averageHeight, { v -> viewModel.update { it.copy(averageHeight = v) } }, "Avg height (m)", Modifier.weight(1f), KeyboardType.Decimal)
-                    CaptureField(state.species,       { v -> viewModel.update { it.copy(species = v) } },       "Species",        Modifier.weight(1f))
-                }
-            }
-        }
-
-        item {
-            OutlinedTextField(
-                value = state.observations,
-                onValueChange = { value ->
-                    if (value.length <= MonitoringRepository.MAX_OBSERVATIONS_LENGTH) {
-                        viewModel.update { it.copy(observations = value) }
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            BahariAppBar(
+                title = stringResource(R.string.mon_title),
+                subtitle = stringResource(R.string.mon_subtitle_plot, plotLabel),
+                actions = {
+                    IconButton(onClick = onOpenHistory) {
+                        Icon(Icons.Default.List, contentDescription = stringResource(R.string.mon_submission_history_count, state.records.size))
                     }
                 },
-                label = { Text("Field observations (optional)") },
-                minLines = 3,
-                maxLines = 5,
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier.fillMaxWidth(),
             )
-            Text(
-                "${state.observations.length}/${MonitoringRepository.MAX_OBSERVATIONS_LENGTH} characters · included in the signed/synced payload",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        item {
-            BahariDashedBox(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 96.dp)
-                    .clickable(role = Role.Button, onClickLabel = "Add photo evidence") { showPhotoMenu = true },
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    BahariIconBackground(color = IconBackgroundColor.GREEN) {
-                        Icon(Icons.Default.PhotoCamera, null, modifier = Modifier.size(20.dp))
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            item(key = "head") {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        StatusDot(gpsLabel, tone = gpsTone, modifier = Modifier.weight(1f, fill = false))
+                        StatusDot(headerSummary.text.resolve(), tone = headerSummary.tone.toChipTone())
                     }
-                    Text(
-                        if (photoCount > 0) "Photos · $photoCount attached" else "Add photos",
-                        style = MaterialTheme.typography.titleSmall,
-                        textAlign = TextAlign.Center,
-                    )
-                    Text("Camera photos keep field coords · gallery photos keep their own time and no claimed GPS", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                }
-            }
-        }
-
-        state.evidence.forEachIndexed { index, evidence ->
-            item(key = "${evidence.uri}-${index}") {
-                LedgerCard(contentPadding = 12.dp) {
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        BahariIconBackground(color = if (evidence.kind == EvidenceKind.PHOTO) IconBackgroundColor.GREEN else IconBackgroundColor.VIOLET) {
-                            Icon(
-                                if (evidence.kind == EvidenceKind.PHOTO) Icons.Default.PhotoCamera else Icons.Default.Mic,
-                                null,
-                                modifier = Modifier.size(20.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        StatusChip(stringResource(R.string.mon_chip_plot, plotLabel), tone = if (state.plotId.isBlank()) ChipTone.WARNING else ChipTone.NEUTRAL)
+                        if (state.methodologyVersion.isNotBlank()) StatusChip(stringResource(R.string.mon_version_chip, state.methodologyVersion))
+                        if (photoCount > 0 || voiceCount > 0) {
+                            Text(
+                                stringResource(R.string.mon_counts_photos_voice, photoCount, voiceCount),
+                                style = MaterialTheme.typography.labelSmall.merge(TabularFigures),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Column(Modifier.weight(1f)) {
-                            Text(evidence.originalFileName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            val coords = evidence.latitude?.let { lat -> evidence.longitude?.let { lon -> "coords $lat, $lon" } } ?: "coords inherited from record or none"
-                            Text("${evidence.kind.name.lowercase()} · hashed on save · $coords", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        IconButton(onClick = { viewModel.removeEvidence(index) }) {
-                            Icon(Icons.Default.Delete, "Remove ${evidence.originalFileName}", tint = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+
+            // Surfaced above the fold: a stale cache is why the context row reads
+            // "Required before saving". The plot sheet keeps its own copy of the action.
+            state.offlineNotice?.let { notices ->
+                item(key = "offline-notice") {
+                    val notice = notices.resolveJoined(" ")
+                    GroupSheet {
+                        Column(modifier = Modifier.sheetRow(divider = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Default.Warning, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(notice, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            }
+                            TextButton(onClick = viewModel::refreshReferenceData, modifier = Modifier.height(48.dp)) { Text(stringResource(R.string.mon_action_reload_reference)) }
                         }
                     }
-                    if (evidence.kind == EvidenceKind.VOICE) {
-                        OutlinedTextField(
-                            value = evidence.transcription.orEmpty(),
-                            onValueChange = { text -> viewModel.updateEvidenceTranscription(index, text) },
-                            label = { Text("Voice transcript (optional)") },
-                            maxLines = 4,
-                            shape = MaterialTheme.shapes.small,
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                }
+            }
+
+            item(key = "counts") {
+                MonitorGroup(stringResource(R.string.onboarding_check_survival)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CaptureField(state.aliveCount,   { v -> viewModel.update { it.copy(aliveCount = v) } },   stringResource(R.string.mon_field_alive),   Modifier.weight(1f), KeyboardType.Number)
+                        CaptureField(state.plantedCount, { v -> viewModel.update { it.copy(plantedCount = v) } }, stringResource(R.string.mon_field_planted), Modifier.weight(1f), KeyboardType.Number)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CaptureField(state.averageHeight, { v -> viewModel.update { it.copy(averageHeight = v) } }, stringResource(R.string.mon_field_avg_height), Modifier.weight(1f), KeyboardType.Decimal)
+                        CaptureField(state.species,       { v -> viewModel.update { it.copy(species = v) } },       stringResource(R.string.onboarding_field_species),        Modifier.weight(1f))
+                    }
+                    Text(
+                        stringResource(R.string.mon_survival_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            item(key = "observations") {
+                MonitorGroup(stringResource(R.string.mon_observations_label)) {
+                    OutlinedTextField(
+                        value = state.observations,
+                        onValueChange = { value ->
+                            if (value.length <= MonitoringRepository.MAX_OBSERVATIONS_LENGTH) {
+                                viewModel.update { it.copy(observations = value) }
+                            }
+                        },
+                        label = { Text(stringResource(R.string.mon_observations_label)) },
+                        minLines = 3,
+                        maxLines = 5,
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        stringResource(R.string.mon_observations_counter, state.observations.length, MonitoringRepository.MAX_OBSERVATIONS_LENGTH),
+                        style = MaterialTheme.typography.bodySmall.merge(TabularFigures),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = when {
+                                state.environmentLoading -> stringResource(R.string.mon_env_fetching)
+                                state.environmentError != null -> stringResource(state.environmentError!!.id)
+                                state.environmentInserted -> stringResource(R.string.mon_env_added)
+                                else -> ""
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (state.environmentError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = { viewModel.autofillEnvironmentIntoObservations() },
+                            enabled = !state.environmentLoading,
+                        ) {
+                            Text(stringResource(if (state.environmentLoading) R.string.plant_cond_fetching_short else R.string.mon_env_autofill))
+                        }
+                    }
+                }
+            }
+
+            item(key = "evidence") {
+                MonitorGroup(stringResource(R.string.mon_group_evidence)) {
+                    BahariDashedBox(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 64.dp)
+                            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.mon_photo_dialog_title)) { showPhotoMenu = true },
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(Icons.Default.PhotoCamera, null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    if (photoCount > 0) stringResource(R.string.mon_evidence_photos_attached, photoCount) else stringResource(R.string.mon_evidence_add_photos),
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                                Text(stringResource(R.string.mon_evidence_camera_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    if (state.evidence.isNotEmpty()) {
+                        GroupSheet {
+                            state.evidence.forEachIndexed { index, evidence ->
+                                EvidenceRow(evidence, index, viewModel, divider = index > 0)
+                            }
+                        }
+                    }
+                    OutlinedButton(onClick = ::recordVoice, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                        Icon(
+                            Icons.Default.Mic,
+                            null,
+                            modifier = Modifier.size(18.dp),
+                            tint = if (state.recording) MaterialTheme.colorScheme.error else LocalContentColor.current,
+                        )
+                        Text(
+                            text = when { state.recording -> stringResource(R.string.mon_voice_stop); voiceCount > 0 -> stringResource(R.string.mon_voice_again); else -> stringResource(R.string.mon_voice_label) },
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                    if (voiceCount > 0 || photoCount > 0) {
+                        Text(
+                            stringResource(R.string.mon_evidence_media_note, photoCount, voiceCount),
+                            style = MaterialTheme.typography.bodySmall.merge(TabularFigures),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
             }
-        }
 
-        item {
-            OutlinedButton(onClick = ::recordVoice, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                Icon(
-                    Icons.Default.Mic,
-                    null,
-                    modifier = Modifier.size(18.dp),
-                    tint = if (state.recording) MaterialTheme.colorScheme.error else LocalContentColor.current,
-                )
-                Text(
-                    text = when { state.recording -> "Stop and attach voice note"; voiceCount > 0 -> "Record another voice observation"; else -> "Voice observation" },
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-        }
-
-        if (voiceCount > 0 || photoCount > 0) {
-            item {
-                Text("$photoCount photo · $voiceCount voice attached. Media is SHA-256 hashed before the record is saved locally.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-
-        item {
-            val contextSet = state.projectId.isNotBlank() && state.activityId.isNotBlank() && state.plotId.isNotBlank()
-            LedgerCard(
-                modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Edit plot, activity and GPS") { showPlotSheet = true },
-                contentPadding = 12.dp,
-            ) {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BahariIconBackground(color = IconBackgroundColor.BLUE) {
-                        Icon(Icons.Default.Edit, null, modifier = Modifier.size(20.dp))
+            item(key = "context") {
+                MonitorGroup(stringResource(R.string.mon_group_context)) {
+                    GroupSheet {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .sheetRow(divider = false)
+                                .clip(MaterialTheme.shapes.extraSmall)
+                                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.mon_cd_edit_context)) { showPlotSheet = true },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    if (contextSet) stringResource(R.string.mon_context_set) else stringResource(R.string.mon_context_required),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                if (contextSummary.isNotBlank()) {
+                                    Text(
+                                        contextSummary,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            StatusDot(
+                                text = if (contextSet) stringResource(R.string.mon_chip_set) else stringResource(R.string.mon_chip_required),
+                                tone = if (contextSet) ChipTone.POSITIVE else ChipTone.WARNING,
+                            )
+                            Icon(Icons.Default.Edit, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
-                    Column(Modifier.weight(1f)) {
-                        Text("Plot, activity & location", style = MaterialTheme.typography.titleSmall)
+                }
+            }
+
+            item(key = "attest-and-save") {
+                StickyFooter {
+                    state.error?.let { Notice(it.resolve(), MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer, Icons.Default.Warning) }
+                    state.message?.let { Notice(it.resolve(), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer, Icons.Default.Check) }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .toggleable(value = state.attested, role = Role.Checkbox, onValueChange = { checked -> viewModel.update { it.copy(attested = checked) } }),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = state.attested, onCheckedChange = null)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(stringResource(R.string.mon_attest_label), style = MaterialTheme.typography.bodyMedium)
+                            if (state.error == null && state.message == null) {
+                                Text(
+                                    stringResource(R.string.mon_attest_note),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                    if (!state.canCapture) {
                         Text(
-                            if (contextSet) "Context set for this record" else "Required before saving",
+                            stringResource(R.string.mon_role_blocked_note),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    StatusChip(
-                        text = if (contextSet) "Set" else "Required",
-                        tone = if (contextSet) ChipTone.POSITIVE else ChipTone.WARNING,
-                    )
+                    Button(
+                        onClick = viewModel::save,
+                        enabled = !state.saving && !state.recording && state.canCapture,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    ) {
+                        if (state.saving) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                            Text(stringResource(R.string.mon_action_saving), modifier = Modifier.padding(start = 8.dp))
+                        } else {
+                            Text(stringResource(R.string.mon_action_save))
+                        }
+                    }
+                    OutlinedButton(onClick = viewModel::syncNow, enabled = hasSyncableWork, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                        Text(syncLabel)
+                    }
                 }
             }
-        }
 
-        state.error?.let { item { Notice(it, MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer, Icons.Default.Warning) } }
-        state.message?.let { item { Notice(it, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer, Icons.Default.Check) } }
-
-        if (state.error == null && state.message == null) {
-            item {
-                Text("Local commitment fingerprint syncs with your record", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth())
-            }
-        }
-
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small).toggleable(value = state.attested, role = Role.Checkbox, onValueChange = { checked -> viewModel.update { it.copy(attested = checked) } }),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(checked = state.attested, onCheckedChange = null)
-                Text("I attest that this monitoring record reflects my field observation.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            }
-        }
-
-        item {
-            Button(onClick = viewModel::save, enabled = !state.saving && !state.recording, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                if (state.saving) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                    Text("Saving on device…", modifier = Modifier.padding(start = 8.dp))
-                } else {
-                    Text("Save monitoring record")
-                }
-            }
-        }
-        val hasSyncableWork = state.pendingCount > 0 || state.pendingEvidenceCount > 0
-        item {
-            OutlinedButton(onClick = viewModel::syncNow, enabled = hasSyncableWork, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                Text(
-                    when {
-                        state.pendingCount > 0 && state.pendingEvidenceCount > 0 -> "Sync ${state.pendingCount} records & ${state.pendingEvidenceCount} uploads"
-                        state.pendingCount > 0 -> "Sync ${state.pendingCount} queued records"
-                        state.pendingEvidenceCount > 0 -> "Upload ${state.pendingEvidenceCount} pending media files"
-                        else -> "No queued records"
-                    },
-                )
-            }
-        }
-
-        item {
-            ExpandableSection("Submission history (${state.records.size})") {
-                if (state.records.isEmpty()) {
-                    Text("No field records on this device.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    state.records.forEach { QueuedRecordRow(it, viewModel, state.availablePlots) }
+            item(key = "history") {
+                MonitorGroup(stringResource(R.string.mon_submission_history_count, state.records.size)) {
+                    GroupSheet {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .sheetRow(divider = false)
+                                .heightIn(min = 48.dp)
+                                .clip(MaterialTheme.shapes.extraSmall)
+                                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.mon_cd_open_history)) { onOpenHistory() },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                queueCounts,
+                                style = MaterialTheme.typography.bodySmall.merge(TabularFigures),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(
+                                Icons.Default.KeyboardArrowRight,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -524,15 +631,16 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 ContextHeader(
-                    title = "Plot & location",
-                    subtitle = "Identifiers and coordinates carried by this record",
-                    trailing = { TextButton(onClick = { showPlotSheet = false }, modifier = Modifier.height(48.dp)) { Text("Done") } },
+                    title = stringResource(R.string.mon_sheet_plot_location_title),
+                    subtitle = stringResource(R.string.mon_sheet_plot_location_subtitle),
+                    trailing = { TextButton(onClick = { showPlotSheet = false }, modifier = Modifier.height(48.dp)) { Text(stringResource(R.string.mon_action_done)) } },
                 )
 
-                state.offlineNotice?.let { notice ->
+                state.offlineNotice?.let { notices ->
+                    val notice = notices.resolveJoined(" ")
                     Column {
                         Text(notice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                        TextButton(onClick = viewModel::refreshReferenceData) { Text("Reload reference data") }
+                        TextButton(onClick = viewModel::refreshReferenceData) { Text(stringResource(R.string.mon_action_reload_reference)) }
                     }
                 }
 
@@ -541,17 +649,17 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                 ExposedDropdownMenuBox(expanded = projectExpanded, onExpandedChange = { if (!state.projectsLoading) projectExpanded = it }) {
                     OutlinedTextField(
                         value = when {
-                            state.projectsLoading -> "Loading projects…"
+                            state.projectsLoading -> stringResource(R.string.mon_loading_projects)
                             selectedProject != null -> selectedProject.name
-                            state.availableProjects.isEmpty() -> state.projectId.ifBlank { "No projects loaded — check connection or cache" }
-                            else -> "Select a project"
+                            state.availableProjects.isEmpty() -> state.projectId.ifBlank { noProjectsLoaded }
+                            else -> stringResource(R.string.mon_select_project)
                         },
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Project") },
+                        label = { Text(stringResource(R.string.market_label_project)) },
                         trailingIcon = {
                             if (state.projectsLoading) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            else Icon(if (projectExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, "Select")
+                            else Icon(if (projectExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, stringResource(R.string.mon_cd_select))
                         },
                         modifier = Modifier.fillMaxWidth().menuAnchor(),
                         singleLine = true,
@@ -569,22 +677,23 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                     }
                 }
 
+                val unknownToken = stringResource(R.string.mon_value_unknown)
                 var plotExpanded by remember { mutableStateOf(false) }
                 val selectedPlot = state.availablePlots.find { it.id == state.plotId }
                 ExposedDropdownMenuBox(expanded = plotExpanded, onExpandedChange = { if (!state.plotsLoading) plotExpanded = it }) {
                     OutlinedTextField(
                         value = when {
-                            state.plotsLoading -> "Loading plots…"
-                            selectedPlot != null -> "${selectedPlot.label} · ${selectedPlot.status}"
-                            state.availablePlots.isEmpty() && state.projectId.isNotBlank() -> "No plots loaded — check connection or cache"
-                            else -> if (state.plotId.isBlank()) "Select a plot" else state.plotId
+                            state.plotsLoading -> stringResource(R.string.mon_loading_plots)
+                            selectedPlot != null -> stringResource(R.string.queue_filter_tally, selectedPlot.label, selectedPlot.status)
+                            state.availablePlots.isEmpty() && state.projectId.isNotBlank() -> stringResource(R.string.mon_no_plots_loaded)
+                            else -> if (state.plotId.isBlank()) stringResource(R.string.mon_select_plot) else state.plotId
                         },
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Plot") },
+                        label = { Text(stringResource(R.string.mon_field_plot)) },
                         trailingIcon = {
                             if (state.plotsLoading) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            else Icon(if (plotExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, "Select")
+                            else Icon(if (plotExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, stringResource(R.string.mon_cd_select))
                         },
                         modifier = Modifier.fillMaxWidth().menuAnchor(),
                         singleLine = true,
@@ -594,7 +703,7 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                         ExposedDropdownMenu(expanded = plotExpanded, onDismissRequest = { plotExpanded = false }) {
                             state.availablePlots.forEach { plot ->
                                 DropdownMenuItem(
-                                    text = { Column { Text(plot.label, fontWeight = FontWeight.Medium); Text("${plot.status} · ${plot.areaHectares ?: "??"} ha", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                                    text = { Column { Text(plot.label, fontWeight = FontWeight.Medium); Text(stringResource(R.string.mon_menu_plot_meta, plot.status, plot.areaHectares ?: unknownToken), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                                     onClick = { viewModel.update { it.copy(plotId = plot.id) }; plotExpanded = false },
                                 )
                             }
@@ -607,17 +716,17 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                 ExposedDropdownMenuBox(expanded = activityExpanded, onExpandedChange = { if (!state.activitiesLoading) activityExpanded = it }) {
                     OutlinedTextField(
                         value = when {
-                            state.activitiesLoading -> "Loading activities…"
-                            selectedActivity != null -> "${selectedActivity.activityType} · ${selectedActivity.status}"
-                            state.availableActivities.isEmpty() && state.projectId.isNotBlank() -> "No activities loaded — check connection or cache"
-                            else -> if (state.activityId.isBlank()) "Select an activity" else state.activityId
+                            state.activitiesLoading -> stringResource(R.string.mon_loading_activities)
+                            selectedActivity != null -> stringResource(R.string.queue_filter_tally, selectedActivity.activityType, selectedActivity.status)
+                            state.availableActivities.isEmpty() && state.projectId.isNotBlank() -> stringResource(R.string.mon_no_activities_loaded)
+                            else -> if (state.activityId.isBlank()) stringResource(R.string.mon_select_activity) else state.activityId
                         },
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Activity") },
+                        label = { Text(stringResource(R.string.mon_field_activity)) },
                         trailingIcon = {
                             if (state.activitiesLoading) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            else Icon(if (activityExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, "Select")
+                            else Icon(if (activityExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, stringResource(R.string.mon_cd_select))
                         },
                         modifier = Modifier.fillMaxWidth().menuAnchor(),
                         singleLine = true,
@@ -627,7 +736,7 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                         ExposedDropdownMenu(expanded = activityExpanded, onDismissRequest = { activityExpanded = false }) {
                             state.availableActivities.forEach { act ->
                                 DropdownMenuItem(
-                                    text = { Column { Text("${act.activityType} · ${act.status}", fontWeight = FontWeight.Medium); Text(act.id.take(16) + "…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                                    text = { Column { Text(stringResource(R.string.queue_filter_tally, act.activityType, act.status), fontWeight = FontWeight.Medium); Text(act.id.take(16) + "…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                                     onClick = { viewModel.update { it.copy(activityId = act.id) }; activityExpanded = false },
                                 )
                             }
@@ -640,17 +749,17 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                 ExposedDropdownMenuBox(expanded = methodExpanded, onExpandedChange = { if (!state.methodologiesLoading) methodExpanded = it }) {
                     OutlinedTextField(
                         value = when {
-                            state.methodologiesLoading -> "Loading methodologies…"
-                            selectedMethod != null -> "${selectedMethod.name} · v${selectedMethod.version}"
-                            state.availableMethodologies.isEmpty() -> "No methodologies loaded — check connection or cache"
-                            else -> if (state.methodologyVersion.isBlank()) "Select methodology" else state.methodologyVersion
+                            state.methodologiesLoading -> stringResource(R.string.mon_loading_methodologies)
+                            selectedMethod != null -> stringResource(R.string.mon_menu_methodology_meta, selectedMethod.name, selectedMethod.version)
+                            state.availableMethodologies.isEmpty() -> stringResource(R.string.mon_no_methodologies_loaded)
+                            else -> if (state.methodologyVersion.isBlank()) stringResource(R.string.mon_select_methodology) else state.methodologyVersion
                         },
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Methodology") },
+                        label = { Text(stringResource(R.string.home_provenance_methodology)) },
                         trailingIcon = {
                             if (state.methodologiesLoading) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            else Icon(if (methodExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, "Select")
+                            else Icon(if (methodExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, stringResource(R.string.mon_cd_select))
                         },
                         modifier = Modifier.fillMaxWidth().menuAnchor(),
                         singleLine = true,
@@ -660,7 +769,7 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                         ExposedDropdownMenu(expanded = methodExpanded, onDismissRequest = { methodExpanded = false }) {
                             state.availableMethodologies.forEach { m ->
                                 DropdownMenuItem(
-                                    text = { Column { Text(m.name, fontWeight = FontWeight.Medium); Text("${m.code} · v${m.version}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                                    text = { Column { Text(m.name, fontWeight = FontWeight.Medium); Text(stringResource(R.string.mon_menu_methodology_meta, m.code, m.version), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                                     onClick = { viewModel.update { it.copy(methodologyVersion = m.version) }; methodExpanded = false },
                                 )
                             }
@@ -670,13 +779,13 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
 
                 OutlinedButton(onClick = ::readLocation, enabled = !state.locating, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                     Icon(Icons.Default.LocationOn, null, modifier = Modifier.size(18.dp))
-                    Text(if (state.locating) "  Reading location…" else "  Use device location", modifier = Modifier.padding(start = 4.dp))
+                    Text(if (state.locating) stringResource(R.string.mon_action_reading_location) else stringResource(R.string.mon_action_use_device_location), modifier = Modifier.padding(start = 4.dp))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CaptureField(state.latitude,  viewModel::setLatitude,  "Latitude",  Modifier.weight(1f), KeyboardType.Decimal)
-                    CaptureField(state.longitude, viewModel::setLongitude, "Longitude", Modifier.weight(1f), KeyboardType.Decimal)
+                    CaptureField(state.latitude,  viewModel::setLatitude,  stringResource(R.string.mon_field_latitude),  Modifier.weight(1f), KeyboardType.Decimal)
+                    CaptureField(state.longitude, viewModel::setLongitude, stringResource(R.string.mon_field_longitude), Modifier.weight(1f), KeyboardType.Decimal)
                 }
-                CaptureField(state.gpsAccuracy, viewModel::setGpsAccuracy, "Location accuracy (m)", keyboardType = KeyboardType.Decimal)
+                CaptureField(state.gpsAccuracy, viewModel::setGpsAccuracy, stringResource(R.string.mon_field_accuracy), keyboardType = KeyboardType.Decimal)
                 val plotFlagReference = remember(state.plotId, state.availablePlots) {
                     state.availablePlots.firstOrNull { it.id == state.plotId }?.let { plot ->
                         buildPlotGeometryReference(
@@ -702,7 +811,7 @@ fun MonitorScreen(viewModel: MonitorViewModel = hiltViewModel()) {
                 if (captureCoordinateFlag != null) {
                     PlotCoordinateFlagBanner(captureCoordinateFlag, showNonBlockingNote = true)
                 }
-                Text("Manual coordinates are allowed but marked unverified. Network provider fixes are labelled network, never satellite GPS.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.mon_manual_coords_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -747,7 +856,7 @@ private fun PlotCoordinateFlagBanner(flag: PlotCoordinateFlag, showNonBlockingNo
             Text(flag.label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
             if (showNonBlockingNote) {
                 Text(
-                    "Non-blocking check · saving is never blocked and coordinates are never adjusted. Plot geometry comes from the on-device cache.",
+                    stringResource(R.string.mon_coordinate_nonblocking_note),
                     style = MaterialTheme.typography.labelSmall,
                 )
             }
@@ -755,18 +864,102 @@ private fun PlotCoordinateFlagBanner(flag: PlotCoordinateFlag, showNonBlockingNo
     }
 }
 
-@Composable
-private fun QueuedRecordRow(item: MonitoringWithEvidence, viewModel: MonitorViewModel, plots: List<PlotDto>) {
-    val record = item.record
-    var confirmDiscard by remember { mutableStateOf(false) }
+/**
+ * Platform text when there is any, named app copy when the platform stayed silent. The raw resource
+ * carries the foreign string through untouched, resolved in composition like every other line.
+ */
+private fun dynamicOrRaw(message: String?, @StringRes fallback: Int): UiText =
+    message?.let { UiText(R.string.mon_text_raw, listOf(it)) } ?: UiText(fallback)
 
-    LedgerCard(contentPadding = 12.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("${record.plotId.ifBlank { "Plot" }} • ${record.species}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            StatusChip(record.syncState.name.replace('_', ' '), tone = stateTone(record.syncState.name))
+/** Tabular figures so record counts and coordinates align down a column. */
+private val TabularFigures = TextStyle(fontFeatureSettings = "tnum")
+
+/** A labelled group: the small uppercase heading the wireframe uses, then its content. */
+@Composable
+private fun MonitorGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        GroupHeading(title)
+        content()
+    }
+}
+
+/** One attached file: name, the verbatim provenance line, remove, and the transcript editor for voice. */
+@Composable
+private fun EvidenceRow(
+    evidence: EvidenceSelection,
+    index: Int,
+    viewModel: MonitorViewModel,
+    divider: Boolean,
+) {
+    Column(modifier = Modifier.sheetRow(divider), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                evidence.originalFileName,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { viewModel.removeEvidence(index) }) {
+                Icon(Icons.Default.Delete, stringResource(R.string.mon_cd_remove_file, evidence.originalFileName), modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+            }
         }
-        val locationLabel = coordinateSourceLabel(record.coordinateSource, formatCoordinateAccuracy(record.gpsAccuracyMeters)).text
-        Text("${record.aliveCount}/${record.plantedCount} alive • ${record.averageHeightMeters} m avg • $locationLabel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val lat = evidence.latitude
+        val lon = evidence.longitude
+        val coords = if (lat != null && lon != null) {
+            stringResource(R.string.mon_evidence_coords, lat, lon)
+        } else {
+            stringResource(R.string.mon_evidence_coords_inherited)
+        }
+        Text(
+            stringResource(R.string.mon_evidence_line, evidence.kind.name.lowercase(), coords),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (evidence.kind == EvidenceKind.VOICE) {
+            OutlinedTextField(
+                value = evidence.transcription.orEmpty(),
+                onValueChange = { text -> viewModel.updateEvidenceTranscription(index, text) },
+                label = { Text(stringResource(R.string.mon_field_voice_transcript)) },
+                maxLines = 4,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun QueuedRecordRow(
+    item: MonitoringWithEvidence,
+    viewModel: MonitorViewModel,
+    plots: List<PlotDto>,
+    divider: Boolean,
+) {
+    val record = item.record
+    var confirmDiscard by remember(record.clientId) { mutableStateOf(false) }
+
+    Column(modifier = Modifier.sheetRow(divider), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val recordPlotLabel = if (record.plotId.isBlank()) stringResource(R.string.mon_field_plot) else record.plotId
+            Text(stringResource(R.string.mon_queued_plot_species, recordPlotLabel, record.species), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            StatusDot(record.syncState.name.replace('_', ' '), tone = stateTone(record.syncState.name))
+        }
+        val locationLabel = coordinateSourceLabel(record.coordinateSource, formatCoordinateAccuracy(record.gpsAccuracyMeters)).text.resolve()
+        Text(
+            stringResource(
+                R.string.mon_queued_counts,
+                groupThousands(record.aliveCount.toString()),
+                groupThousands(record.plantedCount.toString()),
+                groupThousands(record.averageHeightMeters.toString()),
+                locationLabel,
+            ),
+            style = MaterialTheme.typography.bodySmall.merge(TabularFigures),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         val recordPlot = plots.firstOrNull { it.id == record.plotId }
         if (recordPlot != null) {
             val recordFlag = remember(recordPlot, record.latitude, record.longitude, record.gpsAccuracyMeters, record.coordinateSource) {
@@ -781,59 +974,60 @@ private fun QueuedRecordRow(item: MonitoringWithEvidence, viewModel: MonitorView
                     record.latitude, record.longitude, record.gpsAccuracyMeters, record.coordinateSource,
                 )
             }
-            Row(modifier = Modifier.padding(top = 4.dp)) {
+            Row {
                 StatusChip(plotCoordinateFlagChipLabel(recordFlag), tone = coordinateFlagChipTone(recordFlag.level))
             }
         }
         if (record.observations.isNotBlank()) {
-            Text("Notes: ${record.observations}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.mon_queued_notes, record.observations), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
-        Text("${item.evidence.size} evidence • ${item.evidence.joinToString { "${it.kind.name.lowercase()}: ${it.uploadState.name}" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(stringResource(R.string.mon_queued_evidence, item.evidence.size, item.evidence.joinToString { "${it.kind.name.lowercase()}: ${it.uploadState.name}" }), style = MaterialTheme.typography.bodySmall.merge(TabularFigures), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         item.evidence.filter { it.uploadState.name == "FAILED" && !it.lastError.isNullOrBlank() }.take(2).forEach { failedEv ->
-            Text("Media error: ${failedEv.lastError}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            Text(stringResource(R.string.mon_queued_media_error, failedEv.lastError.orEmpty()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
-        ExpandableSection("Record IDs & commitment", initiallyExpanded = false) {
-            Text("Client ID: ${record.clientId}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-            Text("Server ID: ${record.serverId ?: "Not assigned"}", style = MaterialTheme.typography.bodySmall)
-            Text("Commitment: ${record.contentCommitment.take(20)}…", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+        val notAssigned = stringResource(R.string.mon_value_not_assigned)
+        Disclosure(title = stringResource(R.string.mon_disclosure_ids_title), bordered = false, modifier = Modifier.padding(top = 2.dp)) {
+            Text(stringResource(R.string.mon_record_client_id, record.clientId), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+            Text(stringResource(R.string.mon_record_server_id, record.serverId ?: notAssigned), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.mon_record_commitment, record.contentCommitment.take(20)), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
         }
         record.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 
         when (record.syncState) {
             SyncState.ON_DEVICE -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { viewModel.retryRecord(record.clientId) }) { Text("Retry") }
-                    TextButton(onClick = { confirmDiscard = true }) { Text("Discard local draft", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { viewModel.retryRecord(record.clientId) }) { Text(stringResource(R.string.common_retry)) }
+                    TextButton(onClick = { confirmDiscard = true }) { Text(stringResource(R.string.mon_action_discard_local_draft), color = MaterialTheme.colorScheme.error) }
                 }
             }
 
             SyncState.SYNC_FAILED -> {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { viewModel.retryRecord(record.clientId) }) { Text("Retry") }
-                    TextButton(onClick = { viewModel.copyAsNewDraft(record.clientId) }) { Text("Copy as new draft") }
-                    TextButton(onClick = { confirmDiscard = true }) { Text("Discard", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { viewModel.retryRecord(record.clientId) }) { Text(stringResource(R.string.common_retry)) }
+                    TextButton(onClick = { viewModel.copyAsNewDraft(record.clientId) }) { Text(stringResource(R.string.mon_action_copy_as_draft)) }
+                    TextButton(onClick = { confirmDiscard = true }) { Text(stringResource(R.string.mon_action_discard), color = MaterialTheme.colorScheme.error) }
                 }
             }
 
             SyncState.SYNC_CONFLICT -> {
                 Text(
-                    record.lastError ?: "Server already has a different record with this clientId. Resubmit corrections as a new record (new clientId).",
+                    record.lastError ?: stringResource(R.string.mon_conflict_explainer),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
                 Text(
-                    "Resubmitting as a new draft gives it a fresh clientId and copies media bytes. The original conflict is kept until you discard it.",
+                    stringResource(R.string.mon_conflict_resubmit_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = { viewModel.copyAsNewDraft(record.clientId) }) { Text("Resubmit as new draft") }
-                    TextButton(onClick = { confirmDiscard = true }) { Text("Discard local copy", color = MaterialTheme.colorScheme.error) }
+                    OutlinedButton(onClick = { viewModel.copyAsNewDraft(record.clientId) }) { Text(stringResource(R.string.mon_action_resubmit_draft)) }
+                    TextButton(onClick = { confirmDiscard = true }) { Text(stringResource(R.string.mon_action_discard_local_copy), color = MaterialTheme.colorScheme.error) }
                 }
             }
 
             SyncState.UPLOADING -> {
-                Text("Upload in progress — local draft cannot be discarded while uploading.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.mon_uploading_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
             else -> Unit
@@ -843,10 +1037,10 @@ private fun QueuedRecordRow(item: MonitoringWithEvidence, viewModel: MonitorView
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            title = { Text("Discard local draft?") },
+            title = { Text(stringResource(R.string.mon_discard_dialog_title)) },
             text = {
                 Text(
-                    "This deletes only the unsynced local draft on this device and its local media files. Any copy already on the server is not affected. This cannot be undone.",
+                    stringResource(R.string.mon_discard_dialog_body),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -856,10 +1050,10 @@ private fun QueuedRecordRow(item: MonitoringWithEvidence, viewModel: MonitorView
                         confirmDiscard = false
                         viewModel.discardRecord(record.clientId)
                     },
-                ) { Text("Discard local draft", color = MaterialTheme.colorScheme.error) }
+                ) { Text(stringResource(R.string.mon_action_discard_local_draft), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) { Text("Keep draft") }
+                TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.mon_action_keep_draft)) }
             },
         )
     }

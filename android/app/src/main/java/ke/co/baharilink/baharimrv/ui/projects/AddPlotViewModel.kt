@@ -1,13 +1,14 @@
 package ke.co.baharilink.baharimrv.ui.projects
 
 import androidx.lifecycle.ViewModel
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.ui.components.readableMessageText
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import ke.co.baharilink.baharimrv.data.remote.CreatePlotRequestDto
 import ke.co.baharilink.baharimrv.data.remote.GeoPolygonDto
 import ke.co.baharilink.baharimrv.data.repository.ProjectRepository
-import ke.co.baharilink.baharimrv.ui.components.readableMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -15,7 +16,7 @@ import kotlinx.coroutines.launch
 
 data class AddPlotUiState(
     val saving: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     val savedPlotId: String? = null,
 )
 
@@ -53,7 +54,7 @@ class AddPlotViewModel @Inject constructor(
                 )
                 _state.update { it.copy(saving = false, savedPlotId = response.id) }
             } catch (error: Exception) {
-                _state.update { it.copy(saving = false, error = error.readableMessage()) }
+                _state.update { it.copy(saving = false, error = error.readableMessageText()) }
             }
         }
     }

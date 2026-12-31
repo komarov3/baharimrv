@@ -170,12 +170,21 @@ private fun TourHeader(session: SessionMetadata?, onSkip: () -> Unit) {
     }
 }
 
-/** Six segments standing in for the rail in the design study: position reads as progress. */
+/**
+ * Six segments standing in for the rail in the design study: position reads as progress.
+ *
+ * The counter sits on the same line as the segments it describes — it is a readout of the rail, not a
+ * caption under it. Segment geometry, the reached fill and the disabled current segment are unchanged.
+ */
 @Composable
 private fun TourProgress(currentPage: Int, steps: List<TourStep>, onStepClick: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(26.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(26.dp),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             steps.forEachIndexed { index, _ ->
@@ -205,6 +214,7 @@ private fun TourProgress(currentPage: Int, steps: List<TourStep>, onStepClick: (
             text = stringResource(R.string.onboarding_step_counter, currentPage + 1, steps.size),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
         )
     }
 }
@@ -231,6 +241,8 @@ private fun TourPage(
 
         when (step.section) {
             TourSection.Role -> {
+                // The caveat belongs before the tap, not after it: this choice grants nothing.
+                HintNote(stringResource(step.hintRes))
                 RolePicker(selected = selectedRole, onSelect = onRoleSelected)
                 TextButton(onClick = onJumpToStop) { Text(stringResource(R.string.onboarding_jump_to_stop)) }
             }
@@ -242,14 +254,15 @@ private fun TourPage(
         }
 
         if (step.section != TourSection.Role) {
+            // Provenance belongs to the card, so it stays bare text with a hairline above it rather than a box.
+            HorizontalRule()
             Text(
                 stringResource(R.string.onboarding_example_note),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            HintNote(stringResource(step.hintRes))
         }
-
-        HintNote(stringResource(step.hintRes))
         Spacer(Modifier.height(4.dp))
     }
 }
@@ -412,7 +425,8 @@ private fun SatellitePreviewCard(emphasised: Boolean) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusChip(stringResource(R.string.onboarding_satellite_plot_badge))
             Spacer(Modifier.weight(1f))
-            StatusChip(stringResource(R.string.onboarding_chip_example))
+            // "Example" is sample data, so it carries the same WARNING tone the app gives a sandbox pass.
+            StatusChip(stringResource(R.string.onboarding_chip_example), tone = ChipTone.WARNING)
         }
         TourPlotSketch()
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -596,6 +610,8 @@ private fun LedgerPreviewCard(emphasised: Boolean) {
 /**
  * A stylised plot-over-scene sketch, not a map: the tour fetches no tiles, so drawing a coastline,
  * a dashed boundary and some cloud keeps the idea visual without claiming imagery that was not read.
+ *
+ * The caption travels with the drawing so nobody reads it as a failed map tile.
  */
 @Composable
 private fun TourPlotSketch() {
@@ -658,6 +674,11 @@ private fun TourPlotSketch() {
             }
         }
     }
+    Text(
+        text = stringResource(R.string.onboarding_sketch_caption),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
@@ -671,7 +692,7 @@ private fun TourCard(emphasised: Boolean, content: @Composable ColumnScope.() ->
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (emphasised) StatusChip(stringResource(R.string.onboarding_your_stop), tone = ChipTone.POSITIVE)
-            StatusChip(stringResource(R.string.onboarding_chip_example))
+            StatusChip(stringResource(R.string.onboarding_chip_example), tone = ChipTone.WARNING)
         }
         content()
     }

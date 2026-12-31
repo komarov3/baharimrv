@@ -1,14 +1,16 @@
 package ke.co.baharilink.baharimrv.ui.planting
 
 import android.content.Intent
+import ke.co.baharilink.baharimrv.ui.resolve
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -16,19 +18,28 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.remote.ActivityDetailDto
+import ke.co.baharilink.baharimrv.data.remote.EvidenceViewDto
+import ke.co.baharilink.baharimrv.ui.components.BahariAppBar
 import ke.co.baharilink.baharimrv.ui.components.*
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,26 +79,26 @@ fun PlantingDetailScreen(
     if (renaming) {
         AlertDialog(
             onDismissRequest = { if (!state.renaming) renaming = false },
-            title = { Text("Rename activity") },
+            title = { Text(stringResource(R.string.plant_rename_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = name, onValueChange = { name = it },
-                        label = { Text("Activity name (optional)") },
-                        supportingText = { Text("Up to 120 characters. Clear to use the activity type.") },
+                        label = { Text(stringResource(R.string.plant_field_activity_name)) },
+                        supportingText = { Text(stringResource(R.string.plant_rename_hint)) },
                         singleLine = true, enabled = !state.renaming,
                         isError = name.codePointCount(0, name.length) > 120,
                     )
-                    state.renameError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    state.renameError?.let { Text(it.resolve(), color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
                 TextButton(
                     enabled = !state.renaming && name.codePointCount(0, name.length) <= 120,
                     onClick = { viewModel.rename(activityId, name) { renaming = false } },
-                ) { Text(if (state.renaming) "Saving…" else "Save") }
+                ) { Text(if (state.renaming) stringResource(R.string.plant_saving) else stringResource(R.string.plant_save)) }
             },
-            dismissButton = { TextButton(onClick = { renaming = false }, enabled = !state.renaming) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { renaming = false }, enabled = !state.renaming) { Text(stringResource(R.string.market_action_cancel)) } },
         )
     }
     var showFullScreenPhoto by remember(activityId, activePhoto) { mutableStateOf(false) }
@@ -96,16 +107,14 @@ fun PlantingDetailScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Activity report") },
+            BahariAppBar(
+                title = stringResource(R.string.plant_detail_title),
+                onBack = onBack,
                 actions = {
                     if (currentDetail?.canManage == true) {
-                        TextButton(onClick = { name = currentDetail.title.orEmpty(); renaming = true }) { Text("Rename") }
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                        IconButton(onClick = { name = currentDetail.title.orEmpty(); renaming = true }) {
+                            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.plant_rename_title))
+                        }
                     }
                 },
             )
@@ -120,7 +129,7 @@ fun PlantingDetailScreen(
                     repeat(3) { SkeletonCard() }
                 }
                 is LoadState.Error -> ErrorState(
-                    message = detail.message,
+                    text = detail.text,
                     onRetry = { viewModel.load(activityId) },
                 )
                 is LoadState.Success -> ActivityDetailContent(
@@ -153,96 +162,52 @@ private fun ActivityDetailContent(
     val measurements = dto.measurements.orEmpty()
     val species = measurements["species"]?.takeIf { it.isNotBlank() }
         ?: dto.record?.species?.takeIf { it.isNotBlank() }
-    val plantedBaseline = measurements["seedlingsPlanted"]?.takeIf { it.isNotBlank() }
-        ?: dto.record?.plantedCount?.takeIf { it > 0 }?.toString()
+    val planted = measurements["seedlingsPlanted"]?.trim()?.toIntOrNull()
+        ?: dto.record?.plantedCount?.takeIf { it > 0 }
     val activityPhotos = dto.activityEvidence.orEmpty().filter { it.id.isNotBlank() && isPhoto(it.kind, it.mediaType) }
     val monitoringEvidence = dto.record?.evidence.orEmpty()
+    val record = dto.record
+    val optional = measurements.filterKeys { it !in setOf("species", "seedlingsPlanted", "photoCount") }
+        .filterValues { it?.isNotBlank() == true }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        // Hero header
         item {
-            BahariCard(highlighted = dto.status.equals("open", ignoreCase = true)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = dto.title?.takeIf { it.isNotBlank() }
+                        ?: dto.activityType.replaceFirstChar { c -> c.uppercaseChar() },
+                    style = MaterialTheme.typography.headlineMedium,
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .background(
-                                color = when {
-                                    dto.status.equals("complete", ignoreCase = true) -> MaterialTheme.colorScheme.primaryContainer
-                                    dto.status.equals("open", ignoreCase = true) -> MaterialTheme.colorScheme.tertiaryContainer
-                                    else -> MaterialTheme.colorScheme.surfaceVariant
-                                },
-                                shape = MaterialTheme.shapes.medium,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.Default.Forest,
-                            contentDescription = null,
-                            tint = when {
-                                dto.status.equals("complete", ignoreCase = true) -> MaterialTheme.colorScheme.onPrimaryContainer
-                                dto.status.equals("open", ignoreCase = true) -> MaterialTheme.colorScheme.onTertiaryContainer
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.size(28.dp),
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = dto.title?.takeIf { it.isNotBlank() } ?: dto.activityType.replaceFirstChar { it.uppercase() },
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = "Plot ${dto.plotId}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        StatusChip(
-                            text = dto.status.replaceFirstChar { it.uppercase() },
-                            tone = when {
-                                dto.status.equals("complete", ignoreCase = true) -> ChipTone.POSITIVE
-                                dto.status.equals("open", ignoreCase = true) -> ChipTone.WARNING
-                                dto.status.equals("due", ignoreCase = true) -> ChipTone.ERROR
-                                else -> ChipTone.NEUTRAL
-                            },
-                        )
-                    }
+                    Text(
+                        text = listOfNotNull(
+                            dto.plotId.takeIf { it.isNotBlank() },
+                            formatPeriod(dto.periodStart, dto.periodEnd),
+                        ).joinToString(" · ")
+                            .ifBlank { stringResource(R.string.plant_no_plot_period) },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatusDot(
+                        text = dto.status.replaceFirstChar { c -> c.uppercaseChar() },
+                        tone = activityStatusTone(dto.status),
+                    )
                 }
             }
         }
 
-        // Core details — the immutable summary of everything collected at planting.
         item {
-            ReportSection(title = "Activity details", icon = Icons.Default.Info) {
-                KeyValue(label = "Activity ID", value = dto.id, monospace = true)
-                KeyValue(label = "Project ID", value = dto.projectId, monospace = true)
-                KeyValue(label = "Plot ID", value = dto.plotId, monospace = true)
-                KeyValue(label = "Activity type", value = dto.activityType.replaceFirstChar { it.uppercase() })
-                KeyValue(label = "Status", value = dto.status.replaceFirstChar { it.uppercase() })
-                KeyValue(label = "Species", value = species ?: "Not recorded")
-                KeyValue(
-                    label = "Methodology version",
-                    value = dto.methodologyVersion?.takeIf { it.isNotBlank() } ?: "—",
-                )
-                KeyValue(
-                    label = "Reporting period",
-                    value = when {
-                        dto.periodStart.isNullOrBlank() && dto.periodEnd.isNullOrBlank() -> "—"
-                        dto.periodStart.isNullOrBlank() -> dto.periodEnd!!
-                        dto.periodEnd.isNullOrBlank() -> dto.periodStart!!
-                        else -> "${dto.periodStart} → ${dto.periodEnd}"
-                    },
-                )
-                KeyValue(label = "Seedlings planted", value = plantedBaseline ?: "Not recorded yet")
+            ReportGroup(title = stringResource(R.string.plant_group_outcome)) {
+                OutcomeLedger(planted = planted, alive = record?.aliveCount)
             }
         }
 
@@ -250,209 +215,383 @@ private fun ActivityDetailContent(
             item { ActivityNdviSection(activityId = dto.id, canRecapture = dto.canManage) }
         }
 
-        // Optional conditions & team — every remaining measurement from the form.
         item {
-            ReportSection(title = "Planting conditions & team", icon = Icons.Default.Cloud) {
-                // Legacy photoCount counted selections, not successfully stored uploads.
-                val optional = measurements.filterKeys { it !in setOf("species", "seedlingsPlanted", "photoCount") }
-                if (optional.values.all { it.isNullOrBlank() }) {
+            ReportGroup(title = stringResource(R.string.plant_group_field_record)) {
+                if (record == null) {
+                    GroupSheet {
+                        SheetDefRow(
+                            stringResource(R.string.plant_label_status),
+                            stringResource(R.string.plant_value_no_records),
+                            divider = false,
+                            muted = true,
+                        )
+                        SheetDefRow(
+                            stringResource(R.string.plant_label_expected_from),
+                            stringResource(R.string.plant_value_expected_from),
+                            muted = true,
+                        )
+                    }
                     Text(
-                        "No optional details recorded for this activity.",
-                        style = MaterialTheme.typography.bodyMedium,
+                        stringResource(R.string.plant_note_survival_uncomputed),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
+                    GroupSheet {
+                        val height = record.averageHeightMetres.takeIf { it.isNotBlank() }
+                        SheetDefRow(stringResource(R.string.plant_label_species), species ?: stringResource(R.string.plant_value_unspecified), divider = false, muted = species == null)
+                        SheetDefRow(
+                            stringResource(R.string.plant_label_average_height),
+                            height?.let { stringResource(R.string.plant_value_metres, it) } ?: stringResource(R.string.plant_value_not_measured),
+                            muted = height == null,
+                        )
+                        val recordMethod = record.methodologyVersion.takeIf { it.isNotBlank() }
+                        if (recordMethod != null && !recordMethod.equals(dto.methodologyVersion, ignoreCase = true)) {
+                            SheetDefRow(stringResource(R.string.plant_label_record_methodology), "v${recordMethod.removePrefix("v")}")
+                        }
+                        SheetDefRow(
+                            stringResource(R.string.plant_label_coordinates),
+                            "%s, %s".format(Locale.US, f5(record.latitude), f5(record.longitude)),
+                        )
+                        SheetDefRow(
+                            stringResource(R.string.plant_label_gps_accuracy),
+                            buildString {
+                                append("±").append(String.format(Locale.US, "%.1f m", record.gpsAccuracyMeters))
+                                if (record.lowAccuracy) append(" · ").append(stringResource(R.string.plant_note_low_accuracy))
+                            },
+                            valueColor = if (record.lowAccuracy) MaterialTheme.colorScheme.tertiary else Color.Unspecified,
+                        )
+                        val flag = record.coordinateFlagLabel?.takeIf { it.isNotBlank() }
+                            ?: containmentLabel(record.plotContainment)
+                        SheetDefRow(
+                            stringResource(R.string.plant_label_boundary_check),
+                            flag ?: stringResource(R.string.plant_value_not_evaluated),
+                            muted = flag == null,
+                            valueColor = if (record.plotContainment.equals("outside", ignoreCase = true)) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                Color.Unspecified
+                            },
+                        )
+                        record.distanceOutsideMeters?.takeIf { it > 0.0 }?.let { distance ->
+                            SheetDefRow(stringResource(R.string.plant_label_outside_by), String.format(Locale.US, "%.1f m", distance))
+                        }
+                        SheetDefRow(
+                            stringResource(R.string.plant_label_coordinate_source),
+                            record.coordinateSource.ifBlank { stringResource(R.string.plant_value_unrecorded) },
+                            muted = record.coordinateSource.isBlank(),
+                        )
+                        SheetDefRow(stringResource(R.string.plant_label_device_captured), formatInstant(record.deviceTimestamp.takeIf { it?.isNotBlank() == true }))
+                        SheetDefRow(stringResource(R.string.plant_label_server_receipt), formatInstant(record.serverReceiptTime.takeIf { it?.isNotBlank() == true }))
+                        SheetDefRow(
+                            stringResource(R.string.plant_label_signed),
+                            if (record.signed) stringResource(R.string.plant_yes) else stringResource(R.string.plant_no),
+                            valueColor = if (record.signed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
+                        )
+                        SheetDefRow(
+                            stringResource(R.string.plant_label_sync),
+                            record.syncStatus?.takeIf { it.isNotBlank() } ?: stringResource(R.string.plant_value_not_recorded_title),
+                            muted = record.syncStatus.isNullOrBlank(),
+                        )
+                    }
+                    val context = LocalContext.current
+                    val mapsPinLabel = stringResource(R.string.plant_maps_pin_activity)
+                    TextButton(
+                        onClick = {
+                            val lat = record.latitude
+                            val lon = record.longitude
+                            val label = mapsPinLabel
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("geo:$lat,$lon?q=$lat,$lon($label)"),
+                                )
+                            )
+                        },
+                        modifier = Modifier.align(Alignment.Start),
+                    ) {
+                        Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.plant_open_maps))
+                    }
+                    record.observations?.takeIf { it.isNotBlank() }?.let { observations ->
+                        LabeledProse(stringResource(R.string.plant_label_observations), observations)
+                    }
+                    record.attestationStatement?.takeIf { it.isNotBlank() }?.let { attestation ->
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                stringResource(R.string.plant_label_attestation),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                attestation,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .hairlineStart(MaterialTheme.colorScheme.outline)
+                                    .padding(start = 12.dp),
+                            )
+                        }
+                    } ?: run {
+                        Text(
+                            stringResource(R.string.plant_no_attestation),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (optional.isNotEmpty()) {
+            item {
+                Disclosure(
+                    title = stringResource(R.string.plant_title_conditions),
+                    subtitle = stringResource(R.string.plant_sub_conditions_detail),
+                    trailingValue = stringResource(R.string.plant_added_count, optional.size),
+                ) {
                     val labels = mapOf(
-                        "weather" to "Weather",
-                        "tide" to "Tide conditions",
-                        "soil" to "Soil / substrate",
-                        "notes" to "Additional notes",
-                        "teamLead" to "Team lead",
-                        "teamSize" to "Team size",
-                        "volunteers" to "Volunteers / community",
+                        "weather" to stringResource(R.string.plant_opt_weather),
+                        "tide" to stringResource(R.string.plant_opt_tide),
+                        "soil" to stringResource(R.string.plant_opt_soil),
+                        "notes" to stringResource(R.string.plant_opt_notes),
+                        "teamLead" to stringResource(R.string.plant_opt_team_lead),
+                        "teamSize" to stringResource(R.string.plant_opt_team_size),
+                        "volunteers" to stringResource(R.string.plant_opt_volunteers),
                     )
-                    optional.toSortedMap().forEach { (key, value) ->
-                        val text = value?.trim().orEmpty()
-                        if (text.isNotBlank()) {
-                            KeyValue(label = labels[key] ?: key.replaceFirstChar { it.uppercase() }, value = text)
+                    GroupSheet {
+                        val ordered = optional.toSortedMap().entries.toList()
+                        ordered.forEachIndexed { index, entry ->
+                            SheetDefRow(
+                                labels[entry.key] ?: entry.key.replaceFirstChar { c -> c.uppercaseChar() },
+                                entry.value.orEmpty().trim(),
+                                divider = index > 0,
+                            )
                         }
                     }
                 }
             }
         }
 
-        // Monitoring record
         item {
-            val record = dto.record
-            if (record == null) {
-                EmptyState(
-                    title = "No monitoring data",
-                    detail = "No records have been synchronised for this activity yet.",
+            ReportGroup(title = stringResource(R.string.plant_group_evidence)) {
+                EvidenceSubHeading(
+                    title = stringResource(R.string.plant_evidence_monitor_title),
+                    summary = evidenceSummary(monitoringEvidence),
                 )
-            } else {
-                ReportSection(title = "Monitoring record", icon = Icons.Default.Assessment) {
-                    KeyValue(label = "Alive count", value = record.aliveCount.toString())
-                    KeyValue(label = "Planted count", value = record.plantedCount.toString())
-                    KeyValue(label = "Average height (m)", value = record.averageHeightMetres.ifBlank { "—" })
-                    KeyValue(label = "Species", value = record.species.ifBlank { "Unspecified" })
-                    KeyValue(label = "Methodology version", value = record.methodologyVersion.ifBlank { "—" })
-                    KeyValue(label = "Device captured at", value = record.deviceTimestamp?.takeIf { it.isNotBlank() } ?: "—")
-                    KeyValue(label = "Server receipt at", value = record.serverReceiptTime?.takeIf { it.isNotBlank() } ?: "—")
-                    KeyValue(
-                        label = "Observations",
-                        value = record.observations?.takeIf { it.isNotBlank() } ?: "No observations",
-                    )
-                }
-            }
-        }
-
-        // Field location
-        item {
-            val record = dto.record
-            ReportSection(title = "Field location", icon = Icons.Default.Place) {
-                if (record != null) {
-                    KeyValue(label = "Latitude", value = record.latitude.toString())
-                    KeyValue(label = "Longitude", value = record.longitude.toString())
-                    KeyValue(label = "GPS accuracy", value = "${record.gpsAccuracyMeters} m")
-                    val context = LocalContext.current
-                    BahariButton(
-                        onClick = {
-                            val uri = Uri.parse("geo:${record.latitude},${record.longitude}?q=${record.latitude},${record.longitude}(Planting activity)")
-                            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-                        },
-                        variant = BahariButtonVariant.OUTLINED,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Open in maps")
-                    }
+                if (monitoringEvidence.isEmpty()) {
+                    SheetNote(stringResource(R.string.plant_evidence_none))
                 } else {
-                    Text(
-                        "No GPS location recorded yet.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    EvidenceGrid(count = monitoringEvidence.size) { index ->
+                        val evidence = monitoringEvidence[index]
+                        EvidenceTile(
+                            index = index + 1,
+                            isPhoto = evidence.id.isNotBlank() && isPhoto(evidence.kind, evidence.mediaType),
+                            glyph = evidence.kind,
+                            selected = evidence.id.isNotBlank() &&
+                                selectedPhoto?.evidenceId == evidence.id && selectedPhoto?.activityId == null,
+                            onClick = { onSelectPhoto(PlantingPhotoRef(evidence.id)) },
+                        )
+                    }
+                    val selectedMonitoring = monitoringEvidence.firstOrNull {
+                        it.id.isNotBlank() && selectedPhoto?.activityId == null && selectedPhoto?.evidenceId == it.id
+                    }
+                    if (selectedMonitoring != null) {
+                        SelectedPhotoBlock(
+                            caption = stringResource(
+                                R.string.plant_caption_photo_media,
+                                monitoringEvidence.indexOf(selectedMonitoring) + 1,
+                                selectedMonitoring.mediaType,
+                            ),
+                            capturedAt = selectedMonitoring.capturedAt,
+                            sha256 = selectedMonitoring.sha256,
+                            imageState = imageState,
+                            onRetry = onRetryPhoto,
+                            onOpenFullScreen = onPhotoClick,
+                        )
+                    }
+                    val nonPhotos = monitoringEvidence.withIndex().filter {
+                        !isPhoto(it.value.kind, it.value.mediaType)
+                    }
+                    if (nonPhotos.isNotEmpty()) {
+                        GroupSheet {
+                            nonPhotos.forEachIndexed { position, (index, evidence) ->
+                                SheetDefRow(
+                                    stringResource(
+                                        R.string.plant_evidence_row,
+                                        index + 1,
+                                        evidence.kind.ifBlank { stringResource(R.string.plant_word_item) },
+                                    ),
+                                    listOfNotNull(
+                                        evidence.mediaType.takeIf { it.isNotBlank() },
+                                        shortHash(evidence.sha256).takeIf { evidence.sha256.isNotBlank() },
+                                    ).joinToString(" · ").ifBlank { stringResource(R.string.plant_no_preview) },
+                                    divider = position > 0,
+                                    monospace = true,
+                                )
+                            }
+                        }
+                        Text(
+                            stringResource(R.string.plant_note_photo_preview_only),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
-            }
-        }
 
-        // Manager uploads are separate from the monitoring record and its provenance.
-        item {
-            ReportSection(title = "Activity photos", icon = Icons.Default.Image) {
-                Text(
-                    "Manager uploads, not attested or anchored",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                EvidenceSubHeading(
+                    title = stringResource(R.string.plant_evidence_manager_title),
+                    summary = if (activityPhotos.isEmpty()) stringResource(R.string.plant_word_none)
+                    else stringResource(R.string.plant_summary_photo_many, activityPhotos.size),
+                    modifier = Modifier.padding(top = 6.dp),
                 )
                 if (activityPhotos.isEmpty()) {
-                    Text("No activity photos attached", style = MaterialTheme.typography.bodyMedium)
+                    SheetNote(stringResource(R.string.plant_evidence_no_photos))
                 } else {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        itemsIndexed(activityPhotos, key = { _, photo -> photo.id }) { index, photo ->
-                            val ref = PlantingPhotoRef(photo.id, dto.id)
-                            FilterChip(
-                                selected = selectedPhoto == ref,
-                                onClick = { onSelectPhoto(ref) },
-                                label = { Text("Photo ${index + 1}") },
-                            )
+                    EvidenceGrid(count = activityPhotos.size) { index ->
+                        val photo = activityPhotos[index]
+                        EvidenceTile(
+                            index = index + 1,
+                            isPhoto = true,
+                            glyph = "photo",
+                            selected = selectedPhoto?.activityId == dto.id && selectedPhoto?.evidenceId == photo.id,
+                            onClick = { onSelectPhoto(PlantingPhotoRef(photo.id, dto.id)) },
+                        )
+                    }
+                    val selectedActivity = activityPhotos.firstOrNull {
+                        selectedPhoto?.activityId == dto.id && selectedPhoto?.evidenceId == it.id
+                    }
+                    if (selectedActivity != null) {
+                        SelectedPhotoBlock(
+                            caption = listOfNotNull(
+                            stringResource(R.string.plant_photo_numbered, activityPhotos.indexOf(selectedActivity) + 1),
+                            selectedActivity.mediaType.takeIf { it.isNotBlank() },
+                            formatBytes(selectedActivity.sizeBytes).takeIf { it.isNotBlank() },
+                        ).joinToString(" · "),
+                            capturedAt = selectedActivity.capturedAt ?: selectedActivity.createdAt,
+                            sha256 = selectedActivity.sha256,
+                            imageState = imageState,
+                            onRetry = onRetryPhoto,
+                            onOpenFullScreen = onPhotoClick,
+                        )
+                    }
+                    Disclosure(
+                        title = stringResource(R.string.plant_upload_prov_title),
+                        subtitle = stringResource(R.string.plant_upload_prov_sub),
+                        bordered = false,
+                        modifier = Modifier.padding(top = 4.dp),
+                    ) {
+                        GroupSheet {
+                            activityPhotos.forEachIndexed { index, photo ->
+                                SheetDefRow(
+                                    stringResource(R.string.plant_photo_numbered, index + 1),
+                                    listOfNotNull(
+                                        shortHash(photo.sha256),
+                                        formatBytes(photo.sizeBytes).takeIf { photo.sizeBytes > 0 },
+                                        photo.createdAt.takeIf { it.isNotBlank() }?.let { formatInstant(it) },
+                                    ).joinToString(" · "),
+                                    divider = index > 0,
+                                    monospace = true,
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        item {
-            ReportSection(title = "Monitoring evidence", icon = Icons.Default.Assessment) {
-                if (monitoringEvidence.isEmpty()) {
-                    Text("No monitoring evidence attached", style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    monitoringEvidence.forEachIndexed { index, evidence ->
-                        if (evidence.id.isNotBlank() && isPhoto(evidence.kind, evidence.mediaType)) {
-                            val ref = PlantingPhotoRef(evidence.id)
-                            FilterChip(
-                                selected = selectedPhoto == ref,
-                                onClick = { onSelectPhoto(ref) },
-                                label = { Text("Evidence ${index + 1} · Photo") },
-                            )
-                        } else {
-                            Text("Evidence ${index + 1} · ${evidence.kind}", style = MaterialTheme.typography.labelLarge)
-                            KeyValue(label = "Media type", value = evidence.mediaType)
-                            KeyValue(label = "SHA-256", value = evidence.sha256, monospace = true)
-                            Text(
-                                "Image preview unavailable for this evidence.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // One viewer for the selected photo, regardless of which proxy supplies it.
-        if (selectedPhoto != null) {
-            item {
-                ReportSection(title = "Selected photo", icon = Icons.Default.Image) {
-                    if (selectedPhoto.activityId != null) {
-                        activityPhotos.withIndex().firstOrNull { it.value.id == selectedPhoto.evidenceId }?.let { (index, photo) ->
-                            Text("Activity photo ${index + 1}", style = MaterialTheme.typography.labelLarge)
-                            KeyValue(label = "SHA-256", value = photo.sha256, monospace = true)
-                            KeyValue(label = "Uploaded at", value = photo.createdAt.ifBlank { "Not recorded" })
-                        }
-                    } else {
-                        monitoringEvidence.withIndex().firstOrNull { it.value.id == selectedPhoto.evidenceId }?.let { (index, evidence) ->
-                            Text("Monitoring evidence ${index + 1}", style = MaterialTheme.typography.labelLarge)
-                            KeyValue(label = "SHA-256", value = evidence.sha256, monospace = true)
-                        }
-                    }
-                    EvidencePhotoViewer(
-                        imageState = imageState,
-                        onRetry = onRetryPhoto,
-                        onPhotoClick = onPhotoClick,
-                    )
-                }
-            }
-        }
-
-        // On-chain anchor
         item {
             val provenance = dto.provenance
             NavyLedgerCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.Link, contentDescription = null, tint = Color(0xFF6EE7B7), modifier = Modifier.size(18.dp))
-                    Text("On-chain anchor", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.plant_anchor_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 }
                 if (provenance != null) {
-                    KeyValue(label = "Status", value = provenance.status, valueColor = statusColor(provenance.status))
-                    KeyValue(label = "Network", value = chainNetworkLabel(provenance.network))
-                    provenance.objectId?.let { KeyValue(label = "Object ID", value = it, monospace = true) }
-                    provenance.explorerUrl?.let { explorerUrl ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Box(
+                            Modifier
+                                .size(9.dp)
+                                .background(statusColor(provenance.status), CircleShape)
+                        )
+                        Text(
+                            provenance.status.replaceFirstChar { c -> c.uppercaseChar() },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = statusColor(provenance.status),
+                        )
+                    }
+                    ProofField(stringResource(R.string.plant_label_ledger), chainNetworkLabel(provenance.network))
+                    ProofField(
+                        stringResource(R.string.plant_label_object),
+                        provenance.objectId?.takeIf { it.isNotBlank() }?.let { shortHash(it) } ?: stringResource(R.string.plant_value_not_issued),
+                        monospace = provenance.objectId?.isNotBlank() == true,
+                    )
+                    val commitment = record?.contentCommitment?.takeIf { it.isNotBlank() }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(stringResource(R.string.plant_label_content_commitment), style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            commitment ?: stringResource(R.string.plant_value_not_recorded_title),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = if (commitment != null) Color(0xFFB9D6E8) else Color(0xFF8FB2CB),
+                        )
+                    }
+                    provenance.explorerUrl?.takeIf { it.isNotBlank() }?.let { explorerUrl ->
                         val context = LocalContext.current
-                        BahariButton(
+                        OutlinedButton(
                             onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(explorerUrl))) },
-                            variant = BahariButtonVariant.GREEN,
-                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.extraSmall,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = Color(0xFF6EE7B7),
+                                containerColor = Color.Transparent,
+                            ),
+                            border = BorderStroke(1.dp, Color(0xFF3D5B73)),
                         ) {
-                            Text("View on IOTA ↗")
+                            Text(stringResource(R.string.plant_view_on_iota))
+                            Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                         }
                     }
+                    Text(
+                        text = if (provenance.objectId.isNullOrBlank()) {
+                            stringResource(R.string.plant_anchor_confirm_network, chainNetworkLabel(provenance.network))
+                        } else {
+                            stringResource(R.string.plant_anchor_proof_note)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF8FB2CB),
+                    )
                 } else {
-                    Text("Not yet anchored on-chain", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.plant_not_anchored), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(R.string.plant_anchor_absent_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF8FB2CB),
+                    )
                 }
             }
         }
 
-        // Attestation
         item {
-            val attestation = dto.record?.attestationStatement
-            ReportSection(title = "Attestation", icon = Icons.Default.Verified) {
-                if (!attestation.isNullOrBlank()) {
-                    Text(attestation, style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    Text(
-                        "No attestation recorded",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            Disclosure(
+                title = stringResource(R.string.plant_title_technical),
+                subtitle = stringResource(R.string.plant_sub_technical),
+                trailingValue = dto.methodologyVersion?.takeIf { it.isNotBlank() }?.let { "v${it.removePrefix("v")}" },
+            ) {
+                GroupSheet {
+                    val rows = buildList {
+                        add(stringResource(R.string.plant_row_activity_id) to dto.id)
+                        add(stringResource(R.string.home_field_project_id) to dto.projectId)
+                        add(stringResource(R.string.home_plot_id_label) to dto.plotId)
+                        add(stringResource(R.string.plant_row_activity_type) to dto.activityType)
+                        add(stringResource(R.string.home_provenance_methodology) to (dto.methodologyVersion?.takeIf { it.isNotBlank() } ?: stringResource(R.string.plant_value_dash)))
+                        record?.clientId?.takeIf { it.isNotBlank() }?.let { add(stringResource(R.string.plant_row_client_record) to it) }
+                        record?.monitorId?.takeIf { it.isNotBlank() }?.let { add(stringResource(R.string.plant_row_monitor_id) to it) }
+                    }
+                    rows.forEachIndexed { index, (label, value) ->
+                        SheetDefRow(label, value, divider = index > 0, monospace = index < 3)
+                    }
                 }
             }
         }
@@ -460,19 +599,249 @@ private fun ActivityDetailContent(
 }
 
 @Composable
-private fun ReportSection(
-    title: String,
-    icon: ImageVector,
-    onClick: (() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    BahariCard(onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        }
+private fun ReportGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        GroupHeading(title)
         content()
     }
+}
+
+/** Planted / alive / survival with a stated source for each — the derived value says it is derived. */
+@Composable
+private fun OutcomeLedger(planted: Int?, alive: Int?) {
+    val shape = MaterialTheme.shapes.small
+    val line = MaterialTheme.colorScheme.outlineVariant
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, line, shape),
+    ) {
+        FigureCell(
+            label = stringResource(R.string.plant_fig_planted),
+            value = planted?.let { String.format(Locale.US, "%,d", it) } ?: stringResource(R.string.plant_value_none),
+            source = if (planted != null) stringResource(R.string.plant_src_baseline) else stringResource(R.string.plant_src_not_recorded),
+            absent = planted == null,
+            modifier = Modifier.weight(1f).padding(14.dp),
+        )
+        Box(Modifier.width(1.dp).fillMaxHeight().background(line))
+        FigureCell(
+            label = stringResource(R.string.plant_fig_alive),
+            value = alive?.let { String.format(Locale.US, "%,d", it) } ?: stringResource(R.string.plant_value_none),
+            source = if (alive != null) stringResource(R.string.plant_src_monitoring) else stringResource(R.string.plant_src_awaiting_sync),
+            absent = alive == null,
+            modifier = Modifier.weight(1f).padding(14.dp),
+        )
+        Box(Modifier.width(1.dp).fillMaxHeight().background(line))
+        val survival = planted?.takeIf { it > 0 }?.let { p -> alive?.let { it * 100.0 / p } }
+        FigureCell(
+            label = stringResource(R.string.plant_fig_survival),
+            value = survival?.let { String.format(Locale.US, "%.1f", it) } ?: stringResource(R.string.plant_value_dash),
+            source = if (survival != null) stringResource(R.string.plant_src_derived) else stringResource(R.string.plant_src_not_computable),
+            absent = survival == null,
+            modifier = Modifier.weight(1f).padding(14.dp),
+        )
+    }
+}
+
+@Composable
+private fun EvidenceSubHeading(title: String, summary: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun EvidenceGrid(count: Int, tile: @Composable (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        (0 until count).chunked(4).forEach { rowRange ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowRange.forEach { index ->
+                    Box(Modifier.weight(1f)) { tile(index) }
+                }
+                repeat(4 - rowRange.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EvidenceTile(
+    index: Int,
+    isPhoto: Boolean,
+    glyph: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(MaterialTheme.shapes.small)
+            .background(colors.surfaceVariant)
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) colors.primary else colors.outlineVariant,
+                shape = MaterialTheme.shapes.small,
+            )
+            .then(if (isPhoto) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            if (isPhoto) Icons.Default.Image else Icons.Default.Description,
+            contentDescription = if (isPhoto) stringResource(R.string.plant_cd_photo_preview, index)
+                else stringResource(R.string.plant_cd_evidence_preview, glyph, index),
+            modifier = Modifier.size(22.dp),
+            tint = colors.onSurfaceVariant,
+        )
+        Text(
+            "$index",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 7.dp, top = 5.dp),
+        )
+    }
+}
+
+@Composable
+private fun SelectedPhotoBlock(
+    caption: String,
+    capturedAt: String?,
+    sha256: String,
+    imageState: LoadState<ImageBitmap>?,
+    onRetry: () -> Unit,
+    onOpenFullScreen: () -> Unit,
+) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(200.dp)
+            .clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(enabled = imageState is LoadState.Success, onClick = onOpenFullScreen),
+        contentAlignment = Alignment.Center,
+    ) {
+        when (imageState) {
+            is LoadState.Success -> Image(
+                bitmap = imageState.data,
+                contentDescription = stringResource(R.string.plant_cd_selected_photo),
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+            null, is LoadState.Loading -> CircularProgressIndicator(modifier = Modifier.size(28.dp))
+            is LoadState.Error -> Icon(
+                Icons.Default.BrokenImage,
+                contentDescription = stringResource(R.string.plant_cd_photo_unavailable),
+                modifier = Modifier.size(36.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    if (imageState is LoadState.Error) {
+        Text(imageState.text.resolve(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        TextButton(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
+    }
+    GroupSheet {
+        SheetDefRow(stringResource(R.string.plant_label_selected), caption, divider = false)
+        SheetDefRow(stringResource(R.string.plant_label_captured), formatInstant(capturedAt.takeIf { it?.isNotBlank() == true }))
+        SheetDefRow("SHA-256", shortHash(sha256), monospace = true)
+    }
+    TextButton(onClick = onOpenFullScreen, enabled = imageState is LoadState.Success) {
+        Icon(Icons.Default.Fullscreen, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(R.string.plant_open_fullscreen))
+    }
+}
+
+@Composable
+private fun SheetNote(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+    )
+}
+
+@Composable
+private fun LabeledProse(label: String, text: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun ProofField(label: String, value: String, monospace: Boolean = false) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = Color(0xFF9FC0D8), modifier = Modifier.weight(1f))
+        Text(
+            value,
+            style = MaterialTheme.typography.bodySmall.let {
+                if (monospace) it.copy(fontFamily = FontFamily.Monospace) else it
+            },
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFFDFF2FB),
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1.25f),
+        )
+    }
+}
+
+@Composable
+private fun evidenceSummary(items: List<EvidenceViewDto>): String {
+    if (items.isEmpty()) return stringResource(R.string.plant_word_none)
+    val photos = items.count { isPhoto(it.kind, it.mediaType) }
+    val others = items.filterNot { isPhoto(it.kind, it.mediaType) }
+        .groupBy { it.kind.ifBlank { stringResource(R.string.plant_word_item) }.lowercase() }
+    val parts = buildList {
+        if (photos > 0) add(stringResource(
+            if (photos == 1) R.string.plant_summary_photo_one else R.string.plant_summary_photo_many, photos))
+        others.forEach { (kind, list) -> add(stringResource(
+            if (list.size == 1) R.string.plant_summary_kind_one else R.string.plant_summary_kind_many, list.size, kind)) }
+    }
+    return parts.joinToString(", ").ifBlank { stringResource(R.string.plant_summary_items, items.size) }
+}
+
+@Composable
+private fun containmentLabel(containment: String?): String? = when (containment?.lowercase()) {
+    "inside" -> stringResource(R.string.plant_contain_inside)
+    "outside" -> stringResource(R.string.plant_contain_outside)
+    "unknown" -> stringResource(R.string.plant_contain_unknown)
+    null, "" -> null
+    else -> containment
+}
+
+private fun shortHash(value: String): String {
+    val text = value.trim()
+    return if (text.length <= 14) text else "${text.take(6)}…${text.takeLast(4)}"
+}
+
+@Composable
+private fun formatBytes(bytes: Long): String = when {
+    bytes <= 0 -> ""
+    bytes >= 1_000_000 -> stringResource(R.string.plant_size_mb, String.format(Locale.US, "%.1f", bytes / 1_000_000.0))
+    bytes >= 1_000 -> stringResource(R.string.plant_size_kb, String.format(Locale.US, "%.0f", bytes / 1_000.0))
+    else -> stringResource(R.string.plant_size_b, bytes)
+}
+
+private fun f5(value: Double): String = String.format(Locale.US, "%.5f", value)
+
+private fun Modifier.hairlineStart(color: Color): Modifier = drawBehind {
+    val stroke = 2.dp.toPx()
+    drawLine(color, Offset(stroke / 2f, 0f), Offset(stroke / 2f, size.height), stroke)
 }
 
 private fun statusColor(status: String): Color = when (status.lowercase()) {
@@ -484,43 +853,6 @@ private fun statusColor(status: String): Color = when (status.lowercase()) {
 
 private fun isPhoto(kind: String, mediaType: String): Boolean =
     kind.equals("photo", ignoreCase = true) && mediaType.startsWith("image/", ignoreCase = true)
-
-@Composable
-private fun EvidencePhotoViewer(
-    imageState: LoadState<ImageBitmap>?,
-    onRetry: () -> Unit,
-    onPhotoClick: () -> Unit,
-) {
-    BahariDashedBox(
-        modifier = Modifier.fillMaxWidth().height(220.dp)
-            .clickable(enabled = imageState is LoadState.Success, onClick = onPhotoClick),
-    ) {
-        when (imageState) {
-            is LoadState.Success -> Image(
-                bitmap = imageState.data,
-                contentDescription = "Selected evidence photo",
-                modifier = Modifier.fillMaxSize().clip(MaterialTheme.shapes.small),
-                contentScale = ContentScale.Crop,
-            )
-            null, is LoadState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(modifier = Modifier.size(28.dp))
-            }
-            is LoadState.Error -> Icon(
-                Icons.Default.BrokenImage,
-                contentDescription = "Photo unavailable",
-                modifier = Modifier.size(36.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-    if (imageState is LoadState.Error) {
-        Text(imageState.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-        TextButton(onClick = onRetry) { Text("Retry") }
-    }
-    TextButton(onClick = onPhotoClick, enabled = imageState is LoadState.Success) {
-        Text("View full screen")
-    }
-}
 
 @Composable
 private fun FullScreenPhotoOverlay(bitmap: ImageBitmap, onDismiss: () -> Unit) {
@@ -537,7 +869,7 @@ private fun FullScreenPhotoOverlay(bitmap: ImageBitmap, onDismiss: () -> Unit) {
         ) {
             Image(
                 bitmap = bitmap,
-                contentDescription = "Selected evidence photo",
+                contentDescription = stringResource(R.string.plant_cd_selected_photo),
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Fit,
             )
@@ -545,7 +877,7 @@ private fun FullScreenPhotoOverlay(bitmap: ImageBitmap, onDismiss: () -> Unit) {
                 onClick = onDismiss,
                 modifier = Modifier.align(Alignment.TopEnd).padding(16.dp),
             ) {
-                Icon(Icons.Default.Close, contentDescription = "Close photo", tint = Color.White)
+                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.plant_cd_close_photo), tint = Color.White)
             }
         }
     }

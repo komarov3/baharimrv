@@ -1,4 +1,6 @@
 package ke.co.baharilink.baharimrv.domain
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.R
 
 /**
  * Form state for project creation, kept free of Android types so validation rules
@@ -81,62 +83,62 @@ fun reconcileMethodologySelection(currentId: String, methodologyIds: List<String
 fun validateProjectForm(
     form: CreateProjectFormState,
     methodologyIds: List<String>? = null,
-): Map<String, String> {
-    val errors = linkedMapOf<String, String>()
+): Map<String, UiText> {
+    val errors = linkedMapOf<String, UiText>()
     val siteNames = parseProjectSiteNames(form.sites)
 
-    if (form.name.isBlank()) errors[PROJECT_FIELD_NAME] = "Project name is required."
+    if (form.name.isBlank()) errors[PROJECT_FIELD_NAME] = UiText(R.string.pf_err_name_required)
 
     if (form.methodologyId.isBlank()) {
-        errors[PROJECT_FIELD_METHODOLOGY] = "Select a methodology."
+        errors[PROJECT_FIELD_METHODOLOGY] = UiText(R.string.pf_err_methodology_select)
     } else if (methodologyIds != null && form.methodologyId !in methodologyIds) {
         errors[PROJECT_FIELD_METHODOLOGY] = if (methodologyIds.isEmpty()) {
-            "No methodology is available on the server yet."
+            UiText(R.string.pf_err_methodology_none)
         } else {
-            "Selected methodology is not in the loaded methodologies list."
+            UiText(R.string.pf_err_methodology_not_listed)
         }
     }
 
     if (form.conservationType.isBlank() || form.conservationType !in setOf("mangrove", "seagrass", "reef")) {
-        errors[PROJECT_FIELD_CONSERVATION_TYPE] = "Choose a conservation type (mangrove, seagrass or reef)."
+        errors[PROJECT_FIELD_CONSERVATION_TYPE] = UiText(R.string.pf_err_conservation_type)
     }
     if (form.communityGroup.isBlank()) {
-        errors[PROJECT_FIELD_COMMUNITY_GROUP] = "Community group is required."
+        errors[PROJECT_FIELD_COMMUNITY_GROUP] = UiText(R.string.pf_err_community_group_required)
     }
     if (form.species.isBlank()) {
-        errors[PROJECT_FIELD_SPECIES] = "Species is required."
+        errors[PROJECT_FIELD_SPECIES] = UiText(R.string.pf_err_species_required)
     }
 
     val share = form.communityShareBasisPoints.trim().toIntOrNull()
     if (share == null || share !in 0..10_000) {
-        errors[PROJECT_FIELD_COMMUNITY_SHARE] = "Community share must be a whole number from 0 to 10000 basis points."
+        errors[PROJECT_FIELD_COMMUNITY_SHARE] = UiText(R.string.pf_err_community_share_range)
     }
 
     if (siteNames.isEmpty()) {
-        errors[PROJECT_FIELD_SITES] = "Enter at least one site name (comma separated)."
+        errors[PROJECT_FIELD_SITES] = UiText(R.string.pf_err_sites_required)
     }
     if (form.plotSite.isBlank()) {
-        errors[PROJECT_FIELD_PLOT_SITE] = "First plot site name is required."
+        errors[PROJECT_FIELD_PLOT_SITE] = UiText(R.string.pf_err_plot_site_required)
     } else if (siteNames.isNotEmpty() && siteNames.none { it.equals(form.plotSite.trim(), ignoreCase = true) }) {
-        errors[PROJECT_FIELD_PLOT_SITE] = "Plot site must match one of the site names listed above."
+        errors[PROJECT_FIELD_PLOT_SITE] = UiText(R.string.pf_err_plot_site_match)
     }
     if (form.plotCode.isBlank()) {
-        errors[PROJECT_FIELD_PLOT_CODE] = "First plot code is required."
+        errors[PROJECT_FIELD_PLOT_CODE] = UiText(R.string.pf_err_plot_code_required)
     }
 
     val area = form.areaHectares.trim().toBigDecimalOrNull()
     if (form.areaHectares.isBlank() || area == null || area.signum() <= 0) {
-        errors[PROJECT_FIELD_AREA] = "Area must be a positive number of hectares (greater than 0)."
+        errors[PROJECT_FIELD_AREA] = UiText(R.string.pf_err_area_positive)
     }
 
     val latitude = form.latitude.trim().toDoubleOrNull()
     if (form.latitude.isBlank() || latitude == null || !latitude.isFinite() || latitude !in -90.0..90.0) {
-        errors[PROJECT_FIELD_LATITUDE] = "Latitude is required and must be a number from -90 to 90."
+        errors[PROJECT_FIELD_LATITUDE] = UiText(R.string.pf_err_latitude_range)
     }
 
     val longitude = form.longitude.trim().toDoubleOrNull()
     if (form.longitude.isBlank() || longitude == null || !longitude.isFinite() || longitude !in -180.0..180.0) {
-        errors[PROJECT_FIELD_LONGITUDE] = "Longitude is required and must be a number from -180 to 180."
+        errors[PROJECT_FIELD_LONGITUDE] = UiText(R.string.pf_err_longitude_range)
     }
 
     return errors

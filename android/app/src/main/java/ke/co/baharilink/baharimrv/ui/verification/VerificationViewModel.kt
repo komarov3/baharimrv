@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.util.UUID
 import javax.inject.Inject
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.local.SessionMetadataStore
 import ke.co.baharilink.baharimrv.data.remote.ActivityDetailDto
 import ke.co.baharilink.baharimrv.data.remote.ActivityEvidenceDto
@@ -18,15 +19,15 @@ import ke.co.baharilink.baharimrv.data.remote.DocumentDto
 import ke.co.baharilink.baharimrv.data.remote.MonitoringRecordViewDto
 import ke.co.baharilink.baharimrv.data.remote.ProofDto
 import ke.co.baharilink.baharimrv.data.remote.ProvenanceDto
-import ke.co.baharilink.baharimrv.data.remote.QueueItemDto
 import ke.co.baharilink.baharimrv.data.remote.StepUpRequest
+import ke.co.baharilink.baharimrv.data.local.capabilities
 import ke.co.baharilink.baharimrv.data.repository.ProjectRepository
 import ke.co.baharilink.baharimrv.domain.HashVerification
 import ke.co.baharilink.baharimrv.domain.SharedDownload
 import ke.co.baharilink.baharimrv.domain.apiErrorDetails
 import ke.co.baharilink.baharimrv.domain.documentMimeType
 import ke.co.baharilink.baharimrv.domain.documentSuggestedFileName
-import ke.co.baharilink.baharimrv.domain.formatApiErrorMessage
+import ke.co.baharilink.baharimrv.domain.formatApiErrorMessageText
 import ke.co.baharilink.baharimrv.domain.mergeDocuments
 import ke.co.baharilink.baharimrv.domain.mimeTypeFromHeader
 import ke.co.baharilink.baharimrv.domain.proofMimeType
@@ -34,10 +35,13 @@ import ke.co.baharilink.baharimrv.domain.proofSuggestedFileName
 import ke.co.baharilink.baharimrv.domain.readResponseBytesLimited
 import ke.co.baharilink.baharimrv.domain.saveSharedDownload
 import ke.co.baharilink.baharimrv.domain.sha256Verification
-import ke.co.baharilink.baharimrv.domain.verificationErrorMessage
+import ke.co.baharilink.baharimrv.domain.verificationErrorMessageText
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.ui.components.CopyFailure
 import ke.co.baharilink.baharimrv.ui.components.LoadState
 import ke.co.baharilink.baharimrv.ui.components.chainNetworkLabel
-import ke.co.baharilink.baharimrv.ui.components.readableMessage
+import ke.co.baharilink.baharimrv.ui.components.chainNetworkLabelRes
+import ke.co.baharilink.baharimrv.ui.components.readableMessageText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -53,7 +57,7 @@ private const val ACTION_VERIFICATION_DECISION = "verification_decision"
 data class VoiceDownloadResult(
     val file: File? = null,
     val hashStatus: HashVerification? = null,
-    val error: String? = null,
+    val error: UiText? = null,
 )
 
 data class VerificationUiState(
@@ -61,7 +65,6 @@ data class VerificationUiState(
     val lookupInput: String = "",
     val isVerifier: Boolean = false,
     val provenance: LoadState<ProvenanceDto>? = null,
-    val queue: LoadState<List<QueueItemDto>>? = null,
     val proofs: LoadState<List<ProofDto>>? = null,
     val working: Boolean = false,
     val decision: String = "",
@@ -69,24 +72,24 @@ data class VerificationUiState(
     val methodologyVersion: String = "",
     val password: String = "",
     val disputeReason: String = "",
-    val message: String? = null,
-    val error: String? = null,
+    val message: UiText? = null,
+    val error: UiText? = null,
     val detail: ActivityDetailDto? = null,
     val monitoringRecords: List<MonitoringRecordViewDto> = emptyList(),
     val documents: List<DocumentDto> = emptyList(),
     val detailLoading: Boolean = false,
-    val detailError: String? = null,
+    val detailError: List<UiText>? = null,
     val evidenceBytes: Map<String, ByteArray> = emptyMap(),
     val evidenceLoading: Set<String> = emptySet(),
-    val mediaErrors: Map<String, String> = emptyMap(),
+    val mediaErrors: Map<String, UiText> = emptyMap(),
     val evidenceHashStatus: Map<String, HashVerification> = emptyMap(),
     val highlightedRecordId: String? = null,
     val downloadedDocuments: Map<String, SharedDownload> = emptyMap(),
     val downloadsInProgress: Set<String> = emptySet(),
-    val documentFeedback: Map<String, String> = emptyMap(),
+    val documentFeedback: Map<String, UiText> = emptyMap(),
     val pendingDocumentOpenIds: Set<String> = emptySet(),
     val downloadedProofs: Map<String, SharedDownload> = emptyMap(),
-    val proofFeedback: Map<String, String> = emptyMap(),
+    val proofFeedback: Map<String, UiText> = emptyMap(),
     val pendingProofOpenKeys: Set<String> = emptySet(),
     val proofPublicUrls: Map<String, String> = emptyMap(),
     val decisionIdempotencyKey: String = UUID.randomUUID().toString(),
@@ -97,8 +100,9 @@ data class VerificationUiState(
 }
 
 /**
- * One destination, two modes: with no activity selected a verifier sees the real
- * queue, and any activity opens the provenance timeline plus field evidence the server publishes.
+ * One activity at a time: the provenance timeline, the field evidence the server publishes, and the
+ * verifier decision form. The list of requests assigned to the signed-in verifier is its own
+ * destination ([VerifierQueueScreen] with [VerifierQueueViewModel]), so this state holds no queue.
  */
 @HiltViewModel
 class VerificationViewModel @Inject constructor(
@@ -120,9 +124,9 @@ class VerificationViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val session = sessionStore.session.firstOrNull()
-            _state.update { it.copy(isVerifier = session?.isVerifier == true) }
+            _state.update { it.copy(isVerifier = session?.capabilities?.canVerify == true) }
         }
-        if (_state.value.activityId.isNotBlank()) load() else loadQueue()
+        if (_state.value.activityId.isNotBlank()) load()
     }
 
     fun update(transform: (VerificationUiState) -> VerificationUiState) = _state.update(transform)
@@ -134,7 +138,7 @@ class VerificationViewModel @Inject constructor(
     fun submitLookup() {
         val id = _state.value.lookupInput.trim()
         if (id.isBlank()) {
-            _state.update { it.copy(error = "Enter an activity ID to load its real verification history.") }
+            _state.update { it.copy(error = UiText(R.string.ver_err_activity_id_required)) }
             return
         }
         openActivity(id)
@@ -177,32 +181,13 @@ class VerificationViewModel @Inject constructor(
         load()
     }
 
-    fun showQueue() {
-        detailJob?.cancel()
-        _state.update {
-            it.copy(activityId = "", provenance = null, proofs = null, message = null, error = null).emptyDetailState()
-        }
-        publicUrlRequested.clear()
-        loadQueue()
-    }
-
-    fun loadQueue() {
-        viewModelScope.launch {
-            _state.update { it.copy(queue = LoadState.Loading) }
-            try {
-                _state.update { it.copy(queue = LoadState.Success(repository.verificationQueue().items)) }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                _state.update { it.copy(queue = LoadState.Error(error.verificationErrorMessage())) }
-            }
-        }
-    }
+    // The verifier's queue has its own destination and its own ViewModel
+    // ([VerifierQueueViewModel] / [VerifierQueueScreen]); this one loads a single activity.
 
     fun load() {
         val id = _state.value.activityId.trim()
         if (id.isBlank()) {
-            _state.update { it.copy(provenance = LoadState.Error("Enter an activity ID to load its real verification history.")) }
+            _state.update { it.copy(provenance = LoadState.Error(UiText(R.string.ver_err_activity_id_required))) }
             return
         }
         loadEvidenceDetail()
@@ -223,7 +208,7 @@ class VerificationViewModel @Inject constructor(
                 throw cancelled
             } catch (error: Exception) {
                 if (_state.value.activityId.trim() == id) {
-                    _state.update { it.copy(provenance = LoadState.Error(error.verificationErrorMessage())) }
+                    _state.update { it.copy(provenance = LoadState.Error(error.verificationErrorText())) }
                 }
             }
         }
@@ -236,19 +221,19 @@ class VerificationViewModel @Inject constructor(
         detailJob?.cancel()
         detailJob = viewModelScope.launch {
             _state.update { it.copy(detailLoading = true, detailError = null) }
-            val errors = mutableListOf<String>()
+            val errors = mutableListOf<UiText>()
             val detail: ActivityDetailDto? = try {
                 api.activityDetail(id)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                errors += "Activity detail failed to load: ${error.verificationErrorMessage()}"
+                errors += UiText(R.string.ver_err_detail_load, listOf(error.verificationErrorMessageText()))
                 null
             }
 
             if (detail == null) {
                 if (_state.value.activityId.trim() == id) {
-                    _state.update { it.copy(detailLoading = false, detailError = errors.joinToString("\n")) }
+                    _state.update { it.copy(detailLoading = false, detailError = errors.toList()) }
                 }
                 return@launch
             }
@@ -261,12 +246,14 @@ class VerificationViewModel @Inject constructor(
                 throw cancelled
             } catch (error: Exception) {
                 records = listOfNotNull(detail.record)
-                val fallbackNote = if (records.isEmpty()) {
-                    "No summary record is available either."
-                } else {
-                    "Showing the activity summary record only."
-                }
-                errors += "Full monitoring record list unavailable: ${error.verificationErrorMessage()} $fallbackNote"
+                errors += UiText(
+                    if (records.isEmpty()) {
+                        R.string.ver_err_records_failed_none
+                    } else {
+                        R.string.ver_err_records_failed_summary
+                    },
+                    listOf(error.verificationErrorMessageText()),
+                )
             }
 
             var projectDocuments: List<DocumentDto> = emptyList()
@@ -275,7 +262,7 @@ class VerificationViewModel @Inject constructor(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                errors += "Project documents failed to load: ${error.verificationErrorMessage()}"
+                errors += UiText(R.string.ver_err_project_docs_failed, listOf(error.verificationErrorMessageText()))
             }
 
             if (_state.value.activityId.trim() != id) return@launch
@@ -285,7 +272,7 @@ class VerificationViewModel @Inject constructor(
                     monitoringRecords = records,
                     documents = mergeDocuments(projectDocuments, current.documents),
                     detailLoading = false,
-                    detailError = errors.joinToString("\n").ifBlank { null },
+                    detailError = errors.toList().takeIf { it.isNotEmpty() },
                     methodologyVersion = current.methodologyVersion.ifBlank { detail.methodologyVersion.orEmpty() },
                 )
             }
@@ -300,7 +287,7 @@ class VerificationViewModel @Inject constructor(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                _state.update { it.copy(proofs = LoadState.Error(error.verificationErrorMessage())) }
+                _state.update { it.copy(proofs = LoadState.Error(error.verificationErrorText())) }
             }
         }
     }
@@ -333,7 +320,7 @@ class VerificationViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         evidenceLoading = it.evidenceLoading - evidenceId,
-                        mediaErrors = it.mediaErrors + (evidenceId to error.verificationErrorMessage()),
+                        mediaErrors = it.mediaErrors + (evidenceId to error.verificationErrorText()),
                     )
                 }
             }
@@ -364,7 +351,7 @@ class VerificationViewModel @Inject constructor(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            val message = error.verificationErrorMessage()
+            val message = error.verificationErrorText()
             _state.update { it.copy(mediaErrors = it.mediaErrors + (evidenceId to message)) }
             VoiceDownloadResult(error = message)
         }
@@ -401,7 +388,7 @@ class VerificationViewModel @Inject constructor(
                     it.copy(
                         downloadsInProgress = it.downloadsInProgress - docId,
                         downloadedDocuments = it.downloadedDocuments + (docId to shared),
-                        documentFeedback = it.documentFeedback + (docId to shared.description),
+                        documentFeedback = it.documentFeedback + (docId to shared.descriptionText),
                     )
                 }
             } catch (cancelled: CancellationException) {
@@ -417,7 +404,7 @@ class VerificationViewModel @Inject constructor(
                     it.copy(
                         downloadsInProgress = it.downloadsInProgress - docId,
                         pendingDocumentOpenIds = it.pendingDocumentOpenIds - docId,
-                        documentFeedback = it.documentFeedback + (docId to error.verificationErrorMessage()),
+                        documentFeedback = it.documentFeedback + (docId to error.verificationErrorText()),
                     )
                 }
             }
@@ -454,7 +441,7 @@ class VerificationViewModel @Inject constructor(
                     it.copy(
                         downloadsInProgress = it.downloadsInProgress - key,
                         downloadedDocuments = it.downloadedDocuments + (key to shared),
-                        documentFeedback = it.documentFeedback + (key to shared.description),
+                        documentFeedback = it.documentFeedback + (key to shared.descriptionText),
                     )
                 }
             } catch (cancelled: CancellationException) {
@@ -470,7 +457,7 @@ class VerificationViewModel @Inject constructor(
                     it.copy(
                         downloadsInProgress = it.downloadsInProgress - key,
                         pendingDocumentOpenIds = it.pendingDocumentOpenIds - key,
-                        documentFeedback = it.documentFeedback + (key to error.verificationErrorMessage()),
+                        documentFeedback = it.documentFeedback + (key to error.verificationErrorText()),
                     )
                 }
             }
@@ -490,7 +477,7 @@ class VerificationViewModel @Inject constructor(
         }
     }
 
-    fun setDocumentFeedback(documentId: String, text: String) {
+    fun setDocumentFeedback(documentId: String, text: UiText) {
         _state.update { it.copy(documentFeedback = it.documentFeedback + (documentId to text)) }
     }
 
@@ -516,7 +503,7 @@ class VerificationViewModel @Inject constructor(
                     it.copy(
                         downloadsInProgress = it.downloadsInProgress - key,
                         downloadedProofs = it.downloadedProofs + (key to shared),
-                        proofFeedback = it.proofFeedback + (key to shared.description),
+                        proofFeedback = it.proofFeedback + (key to shared.descriptionText),
                     )
                 }
             } catch (cancelled: CancellationException) {
@@ -532,7 +519,7 @@ class VerificationViewModel @Inject constructor(
                     it.copy(
                         downloadsInProgress = it.downloadsInProgress - key,
                         pendingProofOpenKeys = it.pendingProofOpenKeys - key,
-                        proofFeedback = it.proofFeedback + (key to error.verificationErrorMessage()),
+                        proofFeedback = it.proofFeedback + (key to error.verificationErrorText()),
                     )
                 }
             }
@@ -552,13 +539,14 @@ class VerificationViewModel @Inject constructor(
         }
     }
 
-    fun setProofFeedback(key: String, text: String) {
+    fun setProofFeedback(key: String, text: UiText) {
         _state.update { it.copy(proofFeedback = it.proofFeedback + (key to text)) }
     }
 
-    private fun noViewerMessage(savedToDownloads: Boolean): String =
-        if (savedToDownloads) "Saved to Downloads — no installed viewer opened it"
-        else "Saved to app storage — no installed viewer opened it"
+    private fun noViewerMessage(savedToDownloads: Boolean): UiText =
+        UiText(
+            if (savedToDownloads) R.string.ver_feedback_saved_downloads else R.string.ver_feedback_saved_app_storage,
+        )
 
     fun loadProofPublicUrl(proofId: String) {
         if (proofId.isBlank() || proofId in publicUrlRequested) return
@@ -585,28 +573,28 @@ class VerificationViewModel @Inject constructor(
     fun generateProof() {
         val achievementId = _state.value.achievementId
         if (achievementId.isNullOrBlank()) {
-            _state.update { it.copy(error = "No achievement has been recorded for this activity yet, so there is nothing to prove.") }
+            _state.update { it.copy(error = UiText(R.string.ver_err_no_achievement)) }
             return
         }
-        submit({ "Proof v${it.version} (${it.status}) generated." }, { repository.generateProof(achievementId) }) {
+        submit({ UiText(R.string.ver_msg_proof_generated, listOf(it.version, it.status)) }, { repository.generateProof(achievementId) }) {
             loadProofs(achievementId)
         }
     }
 
     fun markAchieved() {
         val id = _state.value.activityId.trim()
-        submit({ "Recorded: ${it.activity.status}. Provenance anchoring is tracked as a separate event." }, { repository.completeActivity(id) }) { load() }
+        submit({ UiText(R.string.ver_msg_recorded, listOf(it.activity.status)) }, { repository.completeActivity(id) }) { load() }
     }
 
     fun retryAnchor() {
         val id = _state.value.activityId.trim()
-        submit({ "Anchor retry returned ${it.status} on ${chainNetworkLabel(it.event?.network)}." }, { repository.retryAnchor(id) }) { load() }
+        submit({ UiText(R.string.ver_msg_anchor_retry, listOf(it.status, UiText(chainNetworkLabelRes(it.event?.network)))) }, { repository.retryAnchor(id) }) { load() }
     }
 
     fun dispute() {
         val id = _state.value.activityId.trim()
         val reason = _state.value.disputeReason
-        submit({ "Dispute ${it.id} recorded as ${it.status}." }, { repository.dispute(id, reason) }) {
+        submit({ UiText(R.string.ver_msg_dispute, listOf(it.id, it.status)) }, { repository.dispute(id, reason) }) {
             _state.update { it.copy(disputeReason = "") }
             load()
         }
@@ -630,23 +618,23 @@ class VerificationViewModel @Inject constructor(
         if (current.working) return
         val requestId = current.requestId
         if (requestId == null) {
-            _state.update { it.copy(error = "This activity has no verification request assigned yet.") }
+            _state.update { it.copy(error = UiText(R.string.ver_err_no_request)) }
             return
         }
         if (current.decision.isBlank()) {
-            _state.update { it.copy(error = "Choose approve, reject or request corrections before recording a decision.") }
+            _state.update { it.copy(error = UiText(R.string.ver_err_decision_choice)) }
             return
         }
         if (current.notes.isBlank()) {
-            _state.update { it.copy(error = "A written rationale is required with every decision.") }
+            _state.update { it.copy(error = UiText(R.string.ver_err_rationale_required)) }
             return
         }
         if (current.methodologyVersion.isBlank()) {
-            _state.update { it.copy(error = "The methodology version is required before recording a decision.") }
+            _state.update { it.copy(error = UiText(R.string.ver_err_methodology_required)) }
             return
         }
         if (current.password.isBlank()) {
-            _state.update { it.copy(error = "Confirm your password to authorise this action.") }
+            _state.update { it.copy(error = UiText(R.string.ver_err_password_required)) }
             return
         }
         val attemptKey = current.decisionIdempotencyKey.ifBlank { UUID.randomUUID().toString() }
@@ -662,8 +650,8 @@ class VerificationViewModel @Inject constructor(
             }
             try {
                 val ticket = api.stepUp(StepUpRequest(password = current.password, action = ACTION_VERIFICATION_DECISION))
-                check(ticket.stepUpCode.isNotBlank()) { "The server did not issue a confirmation ticket" }
-                check(ticket.action == ACTION_VERIFICATION_DECISION) { "The confirmation ticket is not valid for this action" }
+                if (!(ticket.stepUpCode.isNotBlank())) throw CopyFailure(UiText(R.string.market_err_no_ticket))
+                if (!(ticket.action == ACTION_VERIFICATION_DECISION)) throw CopyFailure(UiText(R.string.market_err_ticket_wrong_action))
                 val recorded = api.decision(
                     requestId,
                     DecisionRequest(
@@ -682,7 +670,7 @@ class VerificationViewModel @Inject constructor(
                         decision = "",
                         decisionStepUpError = false,
                         decisionIdempotencyKey = UUID.randomUUID().toString(),
-                        message = "Decision recorded as ${recorded.status}.",
+                        message = UiText(R.string.ver_msg_decision_recorded, listOf(recorded.status)),
                     )
                 }
                 load()
@@ -694,7 +682,7 @@ class VerificationViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         working = false,
-                        error = formatApiErrorMessage(details),
+                        error = formatApiErrorMessageText(details),
                         decisionStepUpError = details.isStepUpError,
                     )
                 }
@@ -702,7 +690,7 @@ class VerificationViewModel @Inject constructor(
         }
     }
 
-    private fun <T> submit(report: (T) -> String, call: suspend () -> T, then: (() -> Unit)? = null) {
+    private fun <T> submit(report: (T) -> UiText, call: suspend () -> T, then: (() -> Unit)? = null) {
         viewModelScope.launch {
             _state.update { it.copy(working = true, error = null, message = null) }
             try {
@@ -711,7 +699,7 @@ class VerificationViewModel @Inject constructor(
                 _state.update { it.copy(working = false) }
                 throw cancelled
             } catch (error: Exception) {
-                _state.update { it.copy(working = false, error = error.readableMessage()) }
+                _state.update { it.copy(working = false, error = error.readableMessageText()) }
             }
             then?.invoke()
         }

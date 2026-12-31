@@ -1,5 +1,8 @@
 package ke.co.baharilink.baharimrv.domain
 
+import ke.co.baharilink.baharimrv.R
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.ui.components.CopyFailure
 import ke.co.baharilink.baharimrv.data.local.EvidenceEntity
 import ke.co.baharilink.baharimrv.data.local.MonitoringRecordEntity
 import ke.co.baharilink.baharimrv.data.local.MonitoringWithEvidence
@@ -151,8 +154,8 @@ fun MonitoringWithEvidence.toSyncRecord(): SyncRecordDto = SyncRecordDto(
 
 object SyncPayloadFactory {
     fun create(records: List<MonitoringWithEvidence>): SyncBatchRequest {
-        require(records.isNotEmpty()) { "A sync batch requires at least one record" }
-        require(records.size <= MAX_BATCH) { "A sync batch holds at most $MAX_BATCH records" }
+        if (!(records.isNotEmpty())) throw CopyFailure(UiText(R.string.sync_err_batch_empty))
+        if (!(records.size <= MAX_BATCH)) throw CopyFailure(UiText(R.string.sync_err_batch_max, listOf(MAX_BATCH)))
         return SyncBatchRequest(
             records.sortedBy { it.record.clientId }.map {
                 SyncActionDto(type = SYNC_ACTION_TYPE, record = it.toSyncRecord())

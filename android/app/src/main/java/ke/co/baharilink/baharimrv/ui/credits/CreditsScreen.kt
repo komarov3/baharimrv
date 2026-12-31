@@ -1,67 +1,53 @@
 package ke.co.baharilink.baharimrv.ui.credits
 
-import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.remote.CreditBatchDto
 import ke.co.baharilink.baharimrv.data.remote.ListingDto
-import ke.co.baharilink.baharimrv.data.remote.PurchaseResultDto
-import ke.co.baharilink.baharimrv.data.remote.RetirementResultDto
 import ke.co.baharilink.baharimrv.domain.CREDIT_FIELD_CURRENCY
 import ke.co.baharilink.baharimrv.domain.CREDIT_FIELD_ISSUANCE_ID
 import ke.co.baharilink.baharimrv.domain.CREDIT_FIELD_PRICE
@@ -75,33 +61,47 @@ import ke.co.baharilink.baharimrv.domain.SharedDownload
 import ke.co.baharilink.baharimrv.domain.creditListingStatus
 import ke.co.baharilink.baharimrv.domain.openSharedFile
 import ke.co.baharilink.baharimrv.domain.shareSharedFile
+import ke.co.baharilink.baharimrv.ui.UiText
 import ke.co.baharilink.baharimrv.ui.components.ChipTone
 import ke.co.baharilink.baharimrv.ui.components.ContextHeader
+import ke.co.baharilink.baharimrv.ui.components.Disclosure
 import ke.co.baharilink.baharimrv.ui.components.EmptyState
 import ke.co.baharilink.baharimrv.ui.components.ErrorState
-import ke.co.baharilink.baharimrv.ui.components.ExpandableSection
-import ke.co.baharilink.baharimrv.ui.components.KeyValue
-import ke.co.baharilink.baharimrv.ui.components.LedgerCard
+import ke.co.baharilink.baharimrv.ui.components.GroupSheet
 import ke.co.baharilink.baharimrv.ui.components.LoadState
 import ke.co.baharilink.baharimrv.ui.components.LoadingState
 import ke.co.baharilink.baharimrv.ui.components.MicroLabel
-import ke.co.baharilink.baharimrv.ui.components.NavyLedgerCard
+import ke.co.baharilink.baharimrv.ui.components.SheetDefRow
 import ke.co.baharilink.baharimrv.ui.components.StatusChip
-import ke.co.baharilink.baharimrv.ui.components.VerifiedBadge
+import ke.co.baharilink.baharimrv.ui.components.StatusDot
 import ke.co.baharilink.baharimrv.ui.components.chainNetworkLabel
-import ke.co.baharilink.baharimrv.ui.components.formatAmount
-import ke.co.baharilink.baharimrv.ui.components.formatInstant
 import ke.co.baharilink.baharimrv.ui.components.formatPrice
+import ke.co.baharilink.baharimrv.ui.components.groupThousands
+import ke.co.baharilink.baharimrv.ui.components.sheetRow
 import ke.co.baharilink.baharimrv.ui.components.stateTone
+import ke.co.baharilink.baharimrv.ui.marketplace.ActionRow
+import ke.co.baharilink.baharimrv.ui.marketplace.NoticeRow
+import ke.co.baharilink.baharimrv.ui.marketplace.SheetColumn
+import ke.co.baharilink.baharimrv.ui.marketplace.TabularFigures
+import ke.co.baharilink.baharimrv.ui.marketplace.TransferCreditsSheet
+import ke.co.baharilink.baharimrv.ui.marketplace.TransferForm
+import ke.co.baharilink.baharimrv.ui.marketplace.splitPrice
+import ke.co.baharilink.baharimrv.ui.resolve
 
+/**
+ * The seller desk: batches this account registers, the listings built on them, their certificates,
+ * and a custody transfer. Buying, holdings, orders, forward reservations and retirement moved to
+ * `ui/marketplace/MarketplaceScreen.kt`, which is where a carbon buyer is sent instead.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun CreditsScreen(viewModel: CreditsViewModel = hiltViewModel()) {
+fun CreditsScreen(
+    onOpenMarketplace: () -> Unit = {},
+    viewModel: CreditsViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var showPurchaseSheet by remember { mutableStateOf(false) }
-    var showRetirementSheet by remember { mutableStateOf(false) }
-    var showTransferSheet by remember { mutableStateOf(false) }
-    var showSellerSheet by remember { mutableStateOf(false) }
+    var showTransferSheet by rememberSaveable { mutableStateOf(false) }
+    var showSellerSheet by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     var pendingUploadBatchId by rememberSaveable { mutableStateOf<String?>(null) }
     val certificatePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -111,138 +111,79 @@ fun CreditsScreen(viewModel: CreditsViewModel = hiltViewModel()) {
         if (uri != null && batch != null) viewModel.uploadBatchCertificate(batch, uri)
     }
 
+    val messageNotice = state.message?.resolve()
+    val errorNotice = state.error?.resolve()
     LazyColumn(contentPadding = PaddingValues(13.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             ContextHeader(
-                title = "Blue carbon market",
-                subtitle = "Buyer view · listings returned by the registry server",
+                title = stringResource(R.string.cred_title),
+                subtitle = stringResource(R.string.cred_subtitle),
                 trailing = {
                     IconButton(onClick = viewModel::load) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Reload marketplace listings")
+                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.cred_cd_reload))
                     }
                 },
             )
         }
 
-        state.error?.let { error ->
-            item {
-                LedgerCard(contentPadding = 12.dp) {
-                    Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                }
-            }
+        // ── one notice region: tone carries recoverability, each with its own action ──
+        val notices = buildList<Pair<String, ChipTone>> {
+            messageNotice?.let { add(it to ChipTone.POSITIVE) }
+            errorNotice?.let { add(it to ChipTone.ERROR) }
         }
-        state.message?.let { message ->
+        val pendingListing = state.pendingCreatedBatchId != null || state.partialNotice != null
+        if (notices.isNotEmpty() || pendingListing) {
             item {
-                LedgerCard(contentPadding = 12.dp) {
-                    Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                }
-            }
-        }
-
-        if (state.pendingCreatedBatchId != null || state.partialNotice != null) {
-            item {
-                LedgerCard(contentPadding = 12.dp) {
-                    Text(
-                        state.partialNotice ?: "A batch was created, and its marketplace listing has not been created yet.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.tertiary,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = viewModel::retryPendingListing,
-                            enabled = !state.working,
-                            modifier = Modifier.height(48.dp),
-                        ) { Text("Retry listing only") }
-                        TextButton(onClick = viewModel::dismissPendingListing, modifier = Modifier.height(48.dp)) {
-                            Text("Dismiss")
-                        }
+                GroupSheet {
+                    notices.forEachIndexed { index, notice ->
+                        NoticeRow(notice.first, notice.second, divider = index > 0)
                     }
-                }
-            }
-        }
-
-        state.purchase?.let { item { PurchaseReceipt(it, state, viewModel) } }
-        state.retirement?.let { item { RetirementCertificate(it) } }
-
-        when (val listings = state.listings) {
-            LoadState.Loading -> item { LoadingState("Loading marketplace…") }
-            is LoadState.Error -> item { ErrorState(listings.message, viewModel::load) }
-            is LoadState.Success -> {
-                if (listings.data.isEmpty()) {
-                    item { EmptyState("No batches listed", "The server returned no credits available for sale.") }
-                } else {
-                    item { MicroLabel("Available batches · ${listings.data.size}") }
-                    items(listings.data, key = { it.id }) { listing ->
-                        ListingCard(
-                            listing = listing,
-                            selected = state.selectedListing?.id == listing.id,
-                            onSelect = {
-                                viewModel.select(listing)
-                                showPurchaseSheet = true
-                            },
-                        )
-                    }
-                }
-            }
-            null -> item { LoadingState("Loading marketplace…") }
-        }
-
-        if (state.holdings.isNotEmpty()) {
-            item { MicroLabel("My holdings · ${state.holdings.size}") }
-            items(state.holdings, key = { it.batchId }) { holding ->
-                LedgerCard(contentPadding = 12.dp) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(holding.projectName, style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                "${holding.vintage} · ${holding.registryName} · ${holding.ownedTonnes} tCO2e",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (pendingListing) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().sheetRow(divider = notices.isNotEmpty()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            NoticeRow(
+                                state.partialNotice?.resolve()
+                                    ?: stringResource(R.string.cred_notice_no_listing_yet),
+                                ChipTone.WARNING,
+                                divider = notices.isNotEmpty(),
                             )
-                        }
-                        Row {
-                            TextButton(
-                                onClick = {
-                                    viewModel.prefillRetirement(holding)
-                                    showTransferSheet = true
-                                },
-                                modifier = Modifier.height(48.dp),
-                            ) { Text("Transfer") }
-                            TextButton(
-                                onClick = {
-                                    viewModel.prefillRetirement(holding)
-                                    showRetirementSheet = true
-                                },
-                                modifier = Modifier.height(48.dp),
-                            ) { Text("Retire") }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = viewModel::retryPendingListing,
+                                    enabled = !state.working,
+                                    modifier = Modifier.height(48.dp),
+                                ) { Text(stringResource(R.string.cred_action_retry_listing)) }
+                                TextButton(onClick = viewModel::dismissPendingListing, modifier = Modifier.height(48.dp)) {
+                                    Text(stringResource(R.string.cred_action_dismiss))
+                                }
+                            }
                         }
                     }
                 }
             }
         }
 
-        if (state.orders.isNotEmpty()) {
-            item { MicroLabel("Order history · ${state.orders.size}") }
-            items(state.orders, key = { it.id }) { order ->
-                LedgerCard(contentPadding = 12.dp) {
-                    KeyValue("Project", "${order.projectName} · ${order.vintage}")
-                    KeyValue("Quantity", "${order.quantityTonnes} tCO2e")
-                    KeyValue("Total", formatAmount(order.total))
-                    KeyValue("Status", order.status)
+        // The server refuses batch and listing writes for a role without them, so the desk says so
+        // instead of presenting a form that can only fail.
+        if (!state.canManageBatches) {
+            item {
+                GroupSheet {
+                    NoticeRow(
+                        stringResource(R.string.cred_notice_role_blocked),
+                        ChipTone.WARNING,
+                        divider = false,
+                    )
                 }
             }
         }
 
-        item { MicroLabel("Project credit batches") }
+        item { MicroLabel(stringResource(R.string.cred_label_project_batches)) }
         if (state.projects.isEmpty()) {
             item {
                 Text(
-                    "No accessible projects returned by the server.",
+                    stringResource(R.string.cred_empty_projects),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -271,15 +212,18 @@ fun CreditsScreen(viewModel: CreditsViewModel = hiltViewModel()) {
             }
             state.batchesError?.let { batchError ->
                 item {
-                    LedgerCard(contentPadding = 12.dp) {
-                        Text(batchError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    }
+                    GroupSheet { NoticeRow(batchError.resolve(), ChipTone.ERROR, divider = false) }
                 }
             }
             if (state.batchesLoading && state.batches.isEmpty()) {
-                item { LoadingState("Loading project credit batches…") }
+                item { LoadingState(stringResource(R.string.cred_loading_batches)) }
             } else if (state.batches.isEmpty()) {
-                item { EmptyState("No credit batches", "No credit batches are registered for the selected project yet.") }
+                item {
+                EmptyState(
+                    stringResource(R.string.cred_empty_batches_title),
+                    stringResource(R.string.cred_empty_batches_detail),
+                )
+            }
             } else {
                 items(state.batches, key = { it.id }) { batch ->
                     BatchCertificateCard(
@@ -292,14 +236,15 @@ fun CreditsScreen(viewModel: CreditsViewModel = hiltViewModel()) {
                             certificatePicker.launch("*/*")
                         },
                         onDownload = { viewModel.downloadBatchCertificate(batch) },
+                        onTransfer = { viewModel.prefillTransfer(batch) },
                         onOpen = { item ->
                             if (!context.openSharedFile(item)) {
-                                viewModel.reportCertificateActionError("No installed app can open ${item.fileName}.")
+                                viewModel.reportCertificateActionError(UiText(R.string.cred_err_cannot_open, listOf(item.fileName)))
                             }
                         },
                         onShare = { item ->
                             if (!context.shareSharedFile(item)) {
-                                viewModel.reportCertificateActionError("Unable to share ${item.fileName} from this device.")
+                                viewModel.reportCertificateActionError(UiText(R.string.market_err_share_failed, listOf(item.fileName)))
                             }
                         },
                     )
@@ -307,118 +252,78 @@ fun CreditsScreen(viewModel: CreditsViewModel = hiltViewModel()) {
             }
         }
 
+        // The seller's own listings, including the drafts a buyer never sees.
+        item { MicroLabel(stringResource(R.string.cred_label_listings)) }
+        when (val sellerListings = state.sellerListings) {
+            LoadState.Loading -> item { LoadingState(stringResource(R.string.cred_loading_listings)) }
+            is LoadState.Error -> item { ErrorState(sellerListings.text, viewModel::load) }
+            is LoadState.Success -> {
+                if (sellerListings.data.isEmpty()) {
+                    item {
+                        EmptyState(
+                            stringResource(R.string.cred_empty_listings_title),
+                            stringResource(R.string.cred_empty_listings_detail),
+                        )
+                    }
+                } else {
+                    item {
+                        GroupSheet {
+                            sellerListings.data.forEachIndexed { index, listing ->
+                                SellerListingRow(listing, divider = index > 0)
+                            }
+                        }
+                    }
+                }
+            }
+            null -> item { LoadingState(stringResource(R.string.cred_loading_listings)) }
+        }
+
+        // ── one action group: each row states what its sheet does ─────────
+        // Registration is role-gated by the server; the transfer below is not — it is gated on
+        // custody, which only the server can see, so the row stays for every role on this desk.
         item {
-            OutlinedButton(
-                onClick = { showSellerSheet = true },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = MaterialTheme.shapes.small,
-            ) {
-                Text("Register batch / list credits", style = MaterialTheme.typography.labelLarge)
+            GroupSheet {
+                if (state.canManageBatches) {
+                    ActionRow(
+                        label = stringResource(R.string.cred_action_register_label),
+                        detail = stringResource(R.string.cred_detail_register),
+                        divider = false,
+                    ) { showSellerSheet = true }
+                } else {
+                    ActionRow(
+                        label = stringResource(R.string.cred_action_register_label),
+                        detail = stringResource(R.string.cred_detail_role_needed),
+                        divider = false,
+                    ) {
+                        viewModel.update { current ->
+                            current.copy(error = UiText(R.string.cred_err_role_refuses))
+                        }
+                    }
+                }
+                ActionRow(
+                    label = stringResource(R.string.cred_action_transfer_label),
+                    detail = stringResource(R.string.cred_action_transfer_detail),
+                ) {
+                    showTransferSheet = true
+                }
+                // Retirement lives on the Marketplace, and the server authorises it from custody rather
+                // than from a role, so a seller who also holds tonnes needs a route to it from here.
+                ActionRow(
+                    label = stringResource(R.string.cred_action_marketplace_label),
+                    detail = stringResource(R.string.cred_action_marketplace_detail),
+                ) { onOpenMarketplace() }
             }
         }
 
         item {
-            OutlinedButton(
-                onClick = { showRetirementSheet = true },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = MaterialTheme.shapes.small,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.primary
-                )
-            ) {
-                Text("Retire credits from a batch", style = MaterialTheme.typography.labelLarge)
-            }
-        }
-
-        item {
-            ExpandableSection("How an order is authorised") {
+            Disclosure(title = stringResource(R.string.cred_disclosure_title)) {
                 Text(
-                    "A purchase moves real money. This device sends the order with a single-use confirmation ticket minted from your password; the server decides whether it is accepted.",
+                    stringResource(R.string.cred_disclosure_body_one),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    "Prices, quantities and totals are shown exactly as the server returns them. Nothing is added up on this device.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-
-    val listing = state.selectedListing
-    if (showPurchaseSheet && listing != null) {
-        ModalBottomSheet(onDismissRequest = { showPurchaseSheet = false }) {
-            SheetColumn {
-                ContextHeader(
-                    title = "Buy credits",
-                    subtitle = "${listing.projectName} · ${listing.vintage}",
-                    trailing = { TextButton(onClick = { showPurchaseSheet = false }, modifier = Modifier.height(48.dp)) { Text("Close") } },
-                )
-                LedgerCard(contentPadding = 12.dp) {
-                    KeyValue("Price / tonne", formatPrice(listing.pricePerTonne))
-                    KeyValue("Available", "${listing.availableTonnes} t")
-                    KeyValue("Product", listing.productType)
-                    KeyValue("Registry", "${listing.registry.name} · ${listing.registry.status}")
-                    KeyValue("Batch", listing.batchId, monospace = true)
-                    StatusChip(chainNetworkLabel(listing.mode), tone = stateTone(listing.mode))
-                }
-                OutlinedTextField(
-                    value = state.quantityTonnes,
-                    onValueChange = { value -> viewModel.update { it.copy(quantityTonnes = value) } },
-                    label = { Text("Tonnes") },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.small,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text("Payment method", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = state.paymentMethod == "mpesa",
-                        onClick = { viewModel.update { it.copy(paymentMethod = "mpesa") } },
-                        enabled = listing.pricePerTonne.currency.equals("KES", ignoreCase = true) && !state.working,
-                        label = { Text("M-Pesa (KES)") },
-                    )
-                    FilterChip(
-                        selected = state.paymentMethod == "stripe",
-                        onClick = { viewModel.update { it.copy(paymentMethod = "stripe") } },
-                        enabled = !state.working,
-                        label = { Text("Stripe (international)") },
-                    )
-                }
-                if (state.paymentMethod == "mpesa") {
-                    OutlinedTextField(
-                        value = state.paymentPhone,
-                        onValueChange = { value -> viewModel.update { it.copy(paymentPhone = value) } },
-                        label = { Text("M-Pesa phone (e.g. 0712 345 678)") },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.small,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                OutlinedTextField(
-                    value = state.password,
-                    onValueChange = { value -> viewModel.update { it.copy(password = value) } },
-                    label = { Text("Password") },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.small,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Button(
-                    onClick = {
-                        viewModel.purchase()
-                        showPurchaseSheet = false
-                    },
-                    enabled = !state.working && state.quantityTonnes.isNotBlank() && state.password.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                ) { Text(if (state.working) "Sending order…" else "Place order") }
-                Text(
-                    "Payment is verified by M-Pesa or Stripe before credits move. Your password mints a single-use confirmation ticket for the order.",
+                    stringResource(R.string.cred_disclosure_body_two),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -427,90 +332,66 @@ fun CreditsScreen(viewModel: CreditsViewModel = hiltViewModel()) {
     }
 
     if (showTransferSheet) {
-        ModalBottomSheet(onDismissRequest = { showTransferSheet = false }) {
-            SheetColumn {
-                ContextHeader(
-                    title = "Transfer credits",
-                    subtitle = "Secondary custody transfer to another registered account",
-                    trailing = { TextButton(onClick = { showTransferSheet = false }, modifier = Modifier.height(48.dp)) { Text("Close") } },
-                )
-                OutlinedTextField(
-                    value = state.transferBatchId,
-                    onValueChange = { v -> viewModel.update { it.copy(transferBatchId = v) } },
-                    label = { Text("Batch ID") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = state.transferRecipientEmail,
-                    onValueChange = { v -> viewModel.update { it.copy(transferRecipientEmail = v) } },
-                    label = { Text("Recipient email") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = state.transferQuantity,
-                    onValueChange = { v -> viewModel.update { it.copy(transferQuantity = v) } },
-                    label = { Text("Quantity (tCO2e)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = state.transferPassword,
-                    onValueChange = { v -> viewModel.update { it.copy(transferPassword = v) } },
-                    label = { Text("Password") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Button(
-                    onClick = {
-                        viewModel.transfer()
-                        showTransferSheet = false
-                    },
-                    enabled = !state.working && state.transferBatchId.isNotBlank() && state.transferRecipientEmail.isNotBlank() && state.transferQuantity.isNotBlank() && state.transferPassword.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                ) { Text("Send transfer") }
-            }
-        }
+        TransferCreditsSheet(
+            form = TransferForm(
+                batchId = state.transferBatchId,
+                recipientEmail = state.transferRecipientEmail,
+                quantity = state.transferQuantity,
+                password = state.transferPassword,
+                working = state.working,
+            ),
+            onBatchId = { v -> viewModel.update { it.copy(transferBatchId = v) } },
+            onRecipientEmail = { v -> viewModel.update { it.copy(transferRecipientEmail = v) } },
+            onQuantity = { v -> viewModel.update { it.copy(transferQuantity = v) } },
+            onPassword = { v -> viewModel.update { it.copy(transferPassword = v) } },
+            onSubmit = {
+                viewModel.transfer()
+                showTransferSheet = false
+            },
+            onClose = { showTransferSheet = false },
+        )
     }
 
     if (showSellerSheet) {
         ModalBottomSheet(onDismissRequest = { showSellerSheet = false }) {
             SheetColumn {
                 ContextHeader(
-                    title = "List project credits",
-                    subtitle = "Register a batch and optionally create a draft or active listing",
-                    trailing = { TextButton(onClick = { showSellerSheet = false }, modifier = Modifier.height(48.dp)) { Text("Close") } },
+                    title = stringResource(R.string.cred_sheet_title),
+                    subtitle = stringResource(R.string.cred_detail_register),
+                    trailing = { TextButton(onClick = { showSellerSheet = false }, modifier = Modifier.height(48.dp)) { Text(stringResource(R.string.market_close)) } },
                 )
                 val retryListingOnly = state.pendingCreatedBatchId != null
                 val batchFieldsLocked = retryListingOnly || state.working
-                val formError = { key: String -> state.listFormErrors[key] }
+                val formError: @Composable (String) -> String? = { key -> state.listFormErrors[key]?.resolve() }
 
-                if (retryListingOnly) {
-                    LedgerCard(contentPadding = 12.dp) {
-                        Text(
-                            "Batch ${state.pendingCreatedBatchLabel ?: ""} is already saved (ID ${state.pendingCreatedBatchId}). Retrying creates only the marketplace listing.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.tertiary,
-                        )
+                val batchSavedNotice = if (retryListingOnly) {
+                    stringResource(
+                        R.string.cred_notice_batch_saved,
+                        state.pendingCreatedBatchLabel ?: "",
+                        state.pendingCreatedBatchId.toString(),
+                    )
+                } else {
+                    null
+                }
+                val sheetPartialNotice = state.partialNotice?.resolve()
+                val sheetMessage = state.message?.resolve()
+                val sheetError = state.error?.resolve()
+                val sheetNotices = buildList<Pair<String, ChipTone>> {
+                    batchSavedNotice?.let { add(it to ChipTone.WARNING) }
+                    sheetPartialNotice?.let { add(it to ChipTone.WARNING) }
+                    sheetMessage?.let { add(it to ChipTone.POSITIVE) }
+                    sheetError?.let { add(it to ChipTone.ERROR) }
+                }
+                if (sheetNotices.isNotEmpty()) {
+                    GroupSheet {
+                        sheetNotices.forEachIndexed { index, notice ->
+                            NoticeRow(notice.first, notice.second, divider = index > 0)
+                        }
                     }
-                }
-                state.partialNotice?.let { notice ->
-                    LedgerCard(contentPadding = 12.dp) {
-                        Text(notice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
-                    }
-                }
-                state.error?.let { message ->
-                    Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                }
-                state.message?.let { message ->
-                    Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
 
                 if (state.projects.isNotEmpty()) {
-                    MicroLabel("Select project")
+                    MicroLabel(stringResource(R.string.cred_label_select_project))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         state.projects.forEach { project ->
                             val isSelected = state.listProjectId == project.id
@@ -533,7 +414,7 @@ fun CreditsScreen(viewModel: CreditsViewModel = hiltViewModel()) {
                     OutlinedTextField(
                         value = state.listProjectId,
                         onValueChange = { v -> viewModel.update { it.copy(listProjectId = v) } },
-                        label = { Text("Project ID") },
+                        label = { Text(stringResource(R.string.home_field_project_id)) },
                         enabled = !batchFieldsLocked,
                         singleLine = true,
                         isError = formError("projectId") != null,
@@ -541,23 +422,23 @@ fun CreditsScreen(viewModel: CreditsViewModel = hiltViewModel()) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                OutlinedTextField(value = state.listRegistryName, onValueChange = { v -> viewModel.update { it.copy(listRegistryName = v) } }, label = { Text("Registry name") }, enabled = !batchFieldsLocked, singleLine = true, isError = formError(CREDIT_FIELD_REGISTRY_NAME) != null, supportingText = { formError(CREDIT_FIELD_REGISTRY_NAME)?.let { Text(it) } }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = state.listIssuanceId, onValueChange = { v -> viewModel.update { it.copy(listIssuanceId = v) } }, label = { Text("Issuance ID") }, enabled = !batchFieldsLocked, singleLine = true, isError = formError(CREDIT_FIELD_ISSUANCE_ID) != null, supportingText = { formError(CREDIT_FIELD_ISSUANCE_ID)?.let { Text(it) } }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = state.listVintage, onValueChange = { v -> viewModel.update { it.copy(listVintage = v) } }, label = { Text("Vintage year (2000 to ${java.time.Year.now().value + 1})") }, placeholder = { Text("e.g. 2025") }, enabled = !batchFieldsLocked, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = formError(CREDIT_FIELD_VINTAGE) != null, supportingText = { formError(CREDIT_FIELD_VINTAGE)?.let { Text(it) } }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = state.listSerialStart, onValueChange = { v -> viewModel.update { it.copy(listSerialStart = v) } }, label = { Text("Serial start") }, enabled = !batchFieldsLocked, singleLine = true, isError = formError(CREDIT_FIELD_SERIAL_START) != null, supportingText = { formError(CREDIT_FIELD_SERIAL_START)?.let { Text(it) } }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = state.listSerialEnd, onValueChange = { v -> viewModel.update { it.copy(listSerialEnd = v) } }, label = { Text("Serial end") }, enabled = !batchFieldsLocked, singleLine = true, isError = formError(CREDIT_FIELD_SERIAL_END) != null, supportingText = { formError(CREDIT_FIELD_SERIAL_END)?.let { Text(it) } }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = state.listQuantity, onValueChange = { v -> viewModel.update { it.copy(listQuantity = v) } }, label = { Text("Quantity (tCO2e)") }, enabled = !batchFieldsLocked, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = formError(CREDIT_FIELD_QUANTITY) != null, supportingText = { formError(CREDIT_FIELD_QUANTITY)?.let { Text(it) } }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = state.listRegistryName, onValueChange = { v -> viewModel.update { it.copy(listRegistryName = v) } }, label = { Text(stringResource(R.string.cred_field_registry_name)) }, enabled = !batchFieldsLocked, singleLine = true, isError = formError(CREDIT_FIELD_REGISTRY_NAME) != null, supportingText = { formError(CREDIT_FIELD_REGISTRY_NAME)?.let { Text(it) } }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = state.listIssuanceId, onValueChange = { v -> viewModel.update { it.copy(listIssuanceId = v) } }, label = { Text(stringResource(R.string.cred_field_issuance_id)) }, enabled = !batchFieldsLocked, singleLine = true, isError = formError(CREDIT_FIELD_ISSUANCE_ID) != null, supportingText = { formError(CREDIT_FIELD_ISSUANCE_ID)?.let { Text(it) } }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = state.listVintage, onValueChange = { v -> viewModel.update { it.copy(listVintage = v) } }, label = { Text(stringResource(R.string.cred_field_vintage, java.time.Year.now().value + 1)) }, placeholder = { Text(stringResource(R.string.cred_placeholder_vintage)) }, enabled = !batchFieldsLocked, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = formError(CREDIT_FIELD_VINTAGE) != null, supportingText = { formError(CREDIT_FIELD_VINTAGE)?.let { Text(it) } }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = state.listSerialStart, onValueChange = { v -> viewModel.update { it.copy(listSerialStart = v) } }, label = { Text(stringResource(R.string.cred_field_serial_start)) }, enabled = !batchFieldsLocked, singleLine = true, isError = formError(CREDIT_FIELD_SERIAL_START) != null, supportingText = { formError(CREDIT_FIELD_SERIAL_START)?.let { Text(it) } }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = state.listSerialEnd, onValueChange = { v -> viewModel.update { it.copy(listSerialEnd = v) } }, label = { Text(stringResource(R.string.cred_field_serial_end)) }, enabled = !batchFieldsLocked, singleLine = true, isError = formError(CREDIT_FIELD_SERIAL_END) != null, supportingText = { formError(CREDIT_FIELD_SERIAL_END)?.let { Text(it) } }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = state.listQuantity, onValueChange = { v -> viewModel.update { it.copy(listQuantity = v) } }, label = { Text(stringResource(R.string.market_field_quantity_tco2e)) }, enabled = !batchFieldsLocked, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = formError(CREDIT_FIELD_QUANTITY) != null, supportingText = { formError(CREDIT_FIELD_QUANTITY)?.let { Text(it) } }, modifier = Modifier.fillMaxWidth())
 
                 SellerCheckboxRow(
-                    label = "Create a marketplace listing too",
-                    detail = "When unchecked, only the credit batch is registered.",
+                    label = stringResource(R.string.cred_opt_create_listing),
+                    detail = stringResource(R.string.cred_opt_create_listing_detail),
                     checked = state.createListingToo,
                     enabled = !state.working,
                     onCheckedChange = { checked -> viewModel.update { it.copy(createListingToo = checked) } },
                 )
 
                 if (state.createListingToo) {
-                    MicroLabel("Listing product type")
+                    MicroLabel(stringResource(R.string.cred_label_product_type))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("registry_issued", "forward").forEach { option ->
                             if (state.listProductType == option) {
@@ -573,7 +454,7 @@ fun CreditsScreen(viewModel: CreditsViewModel = hiltViewModel()) {
                     OutlinedTextField(
                         value = state.listPrice,
                         onValueChange = { v -> viewModel.update { it.copy(listPrice = v) } },
-                        label = { Text("Price per tonne") },
+                        label = { Text(stringResource(R.string.cred_field_price)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         isError = formError(CREDIT_FIELD_PRICE) != null,
@@ -583,18 +464,21 @@ fun CreditsScreen(viewModel: CreditsViewModel = hiltViewModel()) {
                     OutlinedTextField(
                         value = state.listCurrency,
                         onValueChange = { v -> viewModel.update { it.copy(listCurrency = v.uppercase()) } },
-                        label = { Text("Currency (3-letter ISO code, e.g. USD or KES)") },
+                        label = { Text(stringResource(R.string.cred_field_currency)) },
                         singleLine = true,
                         isError = formError(CREDIT_FIELD_CURRENCY) != null,
                         supportingText = {
                             val errorText = formError(CREDIT_FIELD_CURRENCY)
-                            if (errorText != null) Text(errorText) else Text("Sent explicitly with the listing; default USD can be edited.")
+                            if (errorText != null) Text(errorText) else Text(stringResource(R.string.cred_hint_currency))
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     SellerCheckboxRow(
-                        label = "Publish listing immediately after creation",
-                        detail = "Selected listing status: ${creditListingStatus(state.listPublishImmediately)}. Unchecked creates a draft listing; the project also needs a community revenue share above 0%.",
+                        label = stringResource(R.string.cred_opt_publish),
+                        detail = stringResource(
+                            R.string.cred_opt_publish_detail,
+                            creditListingStatus(state.listPublishImmediately),
+                        ),
                         checked = state.listPublishImmediately,
                         enabled = !state.working,
                         onCheckedChange = { checked -> viewModel.update { it.copy(listPublishImmediately = checked) } },
@@ -608,10 +492,10 @@ fun CreditsScreen(viewModel: CreditsViewModel = hiltViewModel()) {
                 ) {
                     Text(
                         when {
-                            state.working -> "Working…"
-                            retryListingOnly -> "Retry listing only"
-                            state.createListingToo -> "Register batch & create listing"
-                            else -> "Register batch"
+                            state.working -> stringResource(R.string.cred_btn_working)
+                            retryListingOnly -> stringResource(R.string.cred_action_retry_listing)
+                            state.createListingToo -> stringResource(R.string.cred_btn_register_and_list)
+                            else -> stringResource(R.string.cred_btn_register_batch)
                         },
                     )
                 }
@@ -620,273 +504,79 @@ fun CreditsScreen(viewModel: CreditsViewModel = hiltViewModel()) {
                         onClick = viewModel::dismissPendingListing,
                         enabled = !state.working,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
-                    ) { Text("Dismiss pending listing (batch stays saved)") }
+                    ) { Text(stringResource(R.string.cred_btn_dismiss_pending)) }
                 }
             }
         }
     }
-
-    if (showRetirementSheet) {
-        ModalBottomSheet(onDismissRequest = { showRetirementSheet = false }) {
-            SheetColumn {
-                ContextHeader(
-                    title = "Retire credits",
-                    subtitle = "Recorded against the batch the server holds",
-                    trailing = { TextButton(onClick = { showRetirementSheet = false }, modifier = Modifier.height(48.dp)) { Text("Close") } },
-                )
-                OutlinedTextField(
-                    value = state.retirementBatchId,
-                    onValueChange = { value -> viewModel.update { it.copy(retirementBatchId = value) } },
-                    label = { Text("Credit batch ID") },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = state.retirementQuantity,
-                    onValueChange = { value -> viewModel.update { it.copy(retirementQuantity = value) } },
-                    label = { Text("Tonnes") },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.small,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = state.retirementReason,
-                    onValueChange = { value -> viewModel.update { it.copy(retirementReason = value) } },
-                    label = { Text("Reason for retirement") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = state.retirementPassword,
-                    onValueChange = { value -> viewModel.update { it.copy(retirementPassword = value) } },
-                    label = { Text("Password") },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.small,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Button(
-                    onClick = {
-                        viewModel.retire()
-                        showRetirementSheet = false
-                    },
-                    enabled = !state.working && state.retirementBatchId.isNotBlank() && state.retirementQuantity.isNotBlank() &&
-                        state.retirementReason.isNotBlank() && state.retirementPassword.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                ) { Text(if (state.working) "Sending…" else "Retire") }
-            }
-        }
-    }
 }
 
+/**
+ * A listing as its project sees it: the server's own status word (a draft is never rendered like an
+ * active offer), price, and what is still unsold. Read-only — publishing and edits happen through
+ * the batch sheet, and the server decides both.
+ */
 @Composable
-private fun SheetColumn(content: @Composable ColumnScope.() -> Unit) {
+private fun SellerListingRow(listing: ListingDto, divider: Boolean) {
+    val (priceValue, priceUnit) = splitPrice(formatPrice(listing.pricePerTonne), listing.pricePerTonne.currency)
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .imePadding()
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        content = content,
-    )
-}
-
-@Composable
-private fun NavyKeyValue(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top,
+        modifier = Modifier.fillMaxWidth().sheetRow(divider),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = NavyMuted, modifier = Modifier.weight(1f))
-        Spacer(Modifier.size(8.dp))
-        Text(
-            value,
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ListingCard(listing: ListingDto, selected: Boolean, onSelect: () -> Unit) {
-    LedgerCard(
-        modifier = Modifier.clickable(onClick = onSelect),
-        contentPadding = 10.dp,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                listing.projectName,
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val registryVerified = listing.registry.status.uppercase().contains("VERIFIED") ||
-                listing.registry.status.uppercase().contains("ACTIVE")
-            if (registryVerified) VerifiedBadge()
-            StatusChip(listing.registry.name, tone = ChipTone.NEUTRAL)
-        }
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            StatusChip("${listing.availableTonnes} t available", tone = ChipTone.NEUTRAL)
-            StatusChip(
-                text = listing.productType,
-                tone = if (listing.productType.uppercase().contains("PRE")) ChipTone.WARNING else ChipTone.POSITIVE,
-            )
-            StatusChip(listing.registry.status, tone = stateTone(listing.registry.status))
-        }
-        if (listing.coBenefits.isNotEmpty()) {
-            Text(
-                "Co-benefits: ${listing.coBenefits.joinToString(" · ")}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top,
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    "PRICE / TCO₂E",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    formatPrice(listing.pricePerTonne),
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            Button(
-                onClick = onSelect,
-                modifier = Modifier.height(48.dp),
-                shape = MaterialTheme.shapes.small,
-            ) {
-                Text("Buy credits", style = MaterialTheme.typography.labelLarge)
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                "${listing.vintage} · batch",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = MaterialTheme.shapes.extraSmall,
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(
-                    listing.batchId,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                    listing.productType,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Text(
+                    stringResource(
+                        R.string.cred_listing_meta,
+                        listing.vintage,
+                        groupThousands(listing.availableTonnes),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            StatusChip(chainNetworkLabel(listing.mode), tone = stateTone(listing.mode))
-        }
-        if (selected) Text("Selected listing", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-    }
-}
-
-@Composable
-private fun PurchaseReceipt(result: PurchaseResultDto, state: CreditsUiState, viewModel: CreditsViewModel) {
-    val context = LocalContext.current
-    LedgerCard(contentPadding = 12.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (result.status == "pending_payment") "Payment pending" else "Order response", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            StatusChip(result.status, tone = stateTone(result.status))
-        }
-        KeyValue("Quantity", "${result.quantityTonnes} t")
-        KeyValue("Total", formatAmount(result.total))
-        result.paymentProvider?.let { KeyValue("Payment provider", it) }
-        result.batchId.takeIf { it.isNotBlank() }?.let { KeyValue("Batch", it, monospace = true) }
-        result.custodyReference?.let { KeyValue("Custody reference", it, monospace = true) }
-        result.settlementReference?.let { KeyValue("Settlement reference", it, monospace = true) }
-
-        if (result.status == "pending_payment") {
-            result.checkoutUrl?.takeIf { it.isNotBlank() }?.let { url ->
-                Button(
-                    onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                ) { Text("Open Stripe checkout") }
-            } ?: Text(
-                "Enter your M-Pesa PIN on the STK prompt sent to your phone. Credits are held until payment is verified.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Button(
-                onClick = viewModel::checkPaymentStatus,
-                enabled = !state.checkingPayment,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-            ) { Text(if (state.checkingPayment) "Checking…" else "Check payment status") }
-        }
-        state.paymentStatus?.let { ps ->
-            KeyValue("Provider status", ps.status)
-            ps.providerReceipt?.let { KeyValue("Receipt", it, monospace = true) }
-            ps.failureReason?.takeIf { it.isNotBlank() }?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            Column(horizontalAlignment = Alignment.End) {
+                StatusChip(listing.status, tone = stateTone(listing.status))
+                Text(
+                    priceValue,
+                    style = MaterialTheme.typography.titleMedium.merge(TabularFigures),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.End,
+                )
+                priceUnit?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
-        result.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-    }
-}
-
-@Composable
-private fun RetirementCertificate(result: RetirementResultDto) {
-    NavyLedgerCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Retirement certificate", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            StatusChip(result.status, tone = stateTone(result.status))
-        }
-        Text(
-            "${result.quantityTonnes} tCO₂e retired",
-            style = MaterialTheme.typography.headlineSmall,
-            color = NavyEmerald,
-        )
-        NavyKeyValue("Batch", result.batchId)
-        result.registrySerialReference?.let { NavyKeyValue("Registry serial", it) }
-        result.registryCertificateReference?.let { NavyKeyValue("Registry certificate", it) }
-        result.chainReference?.let { NavyKeyValue("Chain reference", it) }
-        result.chainNetwork?.let { NavyKeyValue("Ledger", chainNetworkLabel(it)) }
-        result.retiredAt?.let { NavyKeyValue("Retired", formatInstant(it)) }
-        NavyKeyValue("Integration", chainNetworkLabel(result.mode))
-        result.explorerUrl?.let {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            StatusDot(listing.registry.status, tone = stateTone(listing.registry.status))
             Text(
-                "Explorer: $it",
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                maxLines = 2,
+                "${listing.registry.name} · ${chainNetworkLabel(listing.mode)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        result.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         Text(
-            "Revenue split (contract-enforced)",
+            stringResource(R.string.cred_listing_batch_ref, listing.batchId),
             style = MaterialTheme.typography.labelSmall,
-            color = NavyMuted,
-        )
-        Text(
-            "community 60 · project 25 · platform 15",
-            style = MaterialTheme.typography.bodySmall,
             fontFamily = FontFamily.Monospace,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -921,61 +611,106 @@ private fun BatchCertificateCard(
     downloaded: SharedDownload?,
     onUpload: () -> Unit,
     onDownload: () -> Unit,
+    onTransfer: () -> Unit,
     onOpen: (SharedDownload) -> Unit,
     onShare: (SharedDownload) -> Unit,
 ) {
-    LedgerCard(contentPadding = 12.dp) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(batch.registryIssuanceId, style = MaterialTheme.typography.titleSmall)
+    // One disclosure per batch: the status the card used to print twice now appears once, with its tone.
+    Disclosure(
+        title = batch.registryIssuanceId,
+        subtitle = if (batch.certificateName.isNullOrBlank()) {
+            stringResource(R.string.cred_cert_none)
+        } else {
+            stringResource(R.string.cred_cert_named, batch.certificateName)
+        },
+    ) {
+        GroupSheet {
+            Row(
+                modifier = Modifier.fillMaxWidth().sheetRow(divider = false),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
                 Text(
-                    "${batch.registryName} · ${batch.vintage} · ${batch.availableQuantity}/${batch.quantity} t available",
-                    style = MaterialTheme.typography.bodySmall,
+                    stringResource(R.string.plant_label_status),
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
                 )
+                StatusDot(batch.status, tone = stateTone(batch.status))
             }
-            StatusChip(batch.status, tone = stateTone(batch.status))
-        }
-        Text("Status: ${batch.status}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            if (batch.certificateName.isNullOrBlank()) "No registry certificate attached" else "Certificate: ${batch.certificateName}",
-            style = MaterialTheme.typography.bodySmall,
-            color = if (batch.certificateName.isNullOrBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-        )
-        batch.certificateSha256?.let { sha ->
-            Text("SHA-256 $sha", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        if (working) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                Text("Working on certificate…", style = MaterialTheme.typography.bodySmall)
+            SheetDefRow(
+                stringResource(R.string.cred_row_registry_vintage),
+                "${batch.registryName} · ${batch.vintage}",
+            )
+            SheetDefRow(
+                stringResource(R.string.cred_row_available),
+                stringResource(
+                    R.string.cred_row_available_value,
+                    groupThousands(batch.availableQuantity),
+                    groupThousands(batch.quantity),
+                ),
+            )
+            batch.certificateSha256?.let { sha ->
+                SheetDefRow("SHA-256", sha, monospace = true)
             }
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!batch.certificateName.isNullOrBlank()) {
-                OutlinedButton(onClick = onDownload, enabled = !working, modifier = Modifier.height(48.dp)) {
-                    Text("Download certificate")
+            if (working) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().sheetRow(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text(stringResource(R.string.cred_cert_working), style = MaterialTheme.typography.bodySmall)
                 }
             }
-            if (canUpload) {
-                Button(onClick = onUpload, enabled = !working, modifier = Modifier.height(48.dp)) {
-                    Text(if (batch.certificateName.isNullOrBlank()) "Upload certificate" else "Replace certificate")
+            if (!batch.certificateName.isNullOrBlank() || canUpload) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().sheetRow(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!batch.certificateName.isNullOrBlank()) {
+                            OutlinedButton(onClick = onDownload, enabled = !working, modifier = Modifier.height(48.dp)) {
+                                Text(stringResource(R.string.cred_btn_download_certificate))
+                            }
+                        }
+                        if (canUpload) {
+                            Button(onClick = onUpload, enabled = !working, modifier = Modifier.height(48.dp)) {
+                                Text(
+                                    stringResource(
+                                        if (batch.certificateName.isNullOrBlank()) {
+                                            R.string.cred_btn_upload_certificate
+                                        } else {
+                                            R.string.cred_btn_replace_certificate
+                                        },
+                                    )
+                                )
+                            }
+                        }
+                    }
                 }
             }
-        }
-        downloaded?.let { item ->
-            Text(item.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { onOpen(item) }, modifier = Modifier.height(48.dp)) { Text("Open") }
-                OutlinedButton(onClick = { onShare(item) }, modifier = Modifier.height(48.dp)) { Text("Share") }
+            // A batch reference is the one field the transfer sheet needs and was typed by hand for.
+            Column(
+                modifier = Modifier.fillMaxWidth().sheetRow(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(onClick = onTransfer, modifier = Modifier.height(48.dp)) {
+                    Text(stringResource(R.string.cred_btn_fill_transfer))
+                }
+            }
+            downloaded?.let { item ->
+                Column(
+                    modifier = Modifier.fillMaxWidth().sheetRow(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(item.descriptionText.resolve(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { onOpen(item) }, modifier = Modifier.height(48.dp)) { Text(stringResource(R.string.market_action_open)) }
+                        OutlinedButton(onClick = { onShare(item) }, modifier = Modifier.height(48.dp)) { Text(stringResource(R.string.market_action_share)) }
+                    }
+                }
             }
         }
     }
 }
-
-private val NavyEmerald = Color(0xFF71DBB9)
-private val NavyMuted = Color(0xFFB4C9DA)

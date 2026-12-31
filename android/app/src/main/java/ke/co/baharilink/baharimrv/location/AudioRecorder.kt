@@ -6,20 +6,26 @@ import android.net.Uri
 import android.os.Build
 import java.io.File
 import java.util.UUID
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.local.EvidenceKind
 import ke.co.baharilink.baharimrv.data.repository.EvidenceSelection
+import ke.co.baharilink.baharimrv.util.LocalePreferences
 
 class AudioRecorder(private val context: Context) {
     private var recorder: MediaRecorder? = null
     private var output: File? = null
     private var startedAtEpochMs: Long = 0L
 
+    /** Copy in the language picked inside the app, not the device default. */
+    private val appCopy: android.content.res.Resources
+        get() = LocalePreferences.wrapContext(context).resources
+
     val isRecording: Boolean get() = recorder != null
     var lastError: String? = null
         private set
 
     fun start() {
-        check(recorder == null) { "A voice observation is already recording" }
+        check(recorder == null) { appCopy.getString(R.string.loc_err_voice_already_recording) }
         runCatching { cleanupOldCaptureTempFiles(context.cacheDir) }
         val file = File(context.cacheDir, "voice-${UUID.randomUUID()}.m4a")
         val mediaRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(context) else MediaRecorder()
@@ -43,7 +49,7 @@ class AudioRecorder(private val context: Context) {
             runCatching { file.delete() }
             recorder = null
             output = null
-            lastError = "Voice recording could not start"
+            lastError = appCopy.getString(R.string.mon_error_voice_start)
             throw error
         }
     }
@@ -61,14 +67,14 @@ class AudioRecorder(private val context: Context) {
         try {
             mediaRecorder.stop()
         } catch (error: Exception) {
-            lastError = "Recording could not be saved"
+            lastError = appCopy.getString(R.string.mon_error_recording_not_saved)
             runCatching { file?.delete() }
             return null
         } finally {
             runCatching { mediaRecorder.release() }
         }
         if (file == null || !file.isFile || file.length() <= 0L) {
-            lastError = "Recording could not be saved"
+            lastError = appCopy.getString(R.string.mon_error_recording_not_saved)
             runCatching { file?.delete() }
             return null
         }

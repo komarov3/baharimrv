@@ -1,6 +1,8 @@
 package ke.co.baharilink.baharimrv.domain
 
+import androidx.annotation.StringRes
 import java.time.Instant
+import ke.co.baharilink.baharimrv.R
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
@@ -10,10 +12,16 @@ data class SatellitePassWindow(
     val windowEnd: String?,
 )
 
+/**
+ * A pass worth a notification, named by string resource rather than sentence. The selection rules are
+ * pure Kotlin and run in a background worker, so there is no composition and no Resources to render
+ * against here; the worker resolves these ids through the locale the user picked.
+ */
 data class SatelliteAlert(
     val dedupeKey: String,
-    val title: String,
-    val message: String,
+    @StringRes val titleId: Int,
+    @StringRes val messageId: Int,
+    val args: List<Any>,
 )
 
 private val ALERT_TIME_FORMAT: DateTimeFormatter =
@@ -40,9 +48,9 @@ fun selectSatelliteAlerts(
                 val key = "$projectId|$start|upcoming"
                 alerts[key] = SatelliteAlert(
                     dedupeKey = key,
-                    title = "Predicted Sentinel-2 window within 24 hours",
-                    message = "$projectName: estimated orbit window around ${ALERT_TIME_FORMAT.format(start)} " +
-                        "(predicted schedule, not a confirmed acquisition)",
+                    titleId = R.string.notify_satellite_upcoming_title,
+                    messageId = R.string.notify_satellite_upcoming_body,
+                    args = listOf(projectName, ALERT_TIME_FORMAT.format(start)),
                 )
             }
             "processed" -> {
@@ -53,9 +61,9 @@ fun selectSatelliteAlerts(
                 val key = "$projectId|$end|recent"
                 alerts[key] = SatelliteAlert(
                     dedupeKey = key,
-                    title = "Sentinel-2 pass processed recently",
-                    message = "$projectName: a pass window ended ${ALERT_TIME_FORMAT.format(end)}; " +
-                        "check satellite monitoring for current NDVI availability",
+                    titleId = R.string.notify_satellite_processed_title,
+                    messageId = R.string.notify_satellite_processed_body,
+                    args = listOf(projectName, ALERT_TIME_FORMAT.format(end)),
                 )
             }
         }

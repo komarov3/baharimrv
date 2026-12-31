@@ -1,6 +1,7 @@
 package ke.co.baharilink.baharimrv.ui.planting
 
 import android.graphics.Bitmap
+import ke.co.baharilink.baharimrv.ui.components.readableMessageText
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -10,8 +11,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import ke.co.baharilink.baharimrv.data.remote.ActivityDetailDto
 import ke.co.baharilink.baharimrv.data.repository.ProjectRepository
+import ke.co.baharilink.baharimrv.ui.UiText
 import ke.co.baharilink.baharimrv.ui.components.LoadState
-import ke.co.baharilink.baharimrv.ui.components.readableMessage
+import ke.co.baharilink.baharimrv.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,7 +37,7 @@ data class PlantingDetailUiState(
     val imageRef: PlantingPhotoRef? = null,
     val image: LoadState<ImageBitmap>? = null,
     val renaming: Boolean = false,
-    val renameError: String? = null,
+    val renameError: UiText? = null,
 )
 
 @HiltViewModel
@@ -58,7 +60,7 @@ class PlantingDetailViewModel @Inject constructor(
                 }
                 onSuccess()
             } catch (e: Exception) {
-                _state.update { it.copy(renaming = false, renameError = e.readableMessage()) }
+                _state.update { it.copy(renaming = false, renameError = e.readableMessageText()) }
             }
         }
     }
@@ -70,7 +72,7 @@ class PlantingDetailViewModel @Inject constructor(
                 val detail = repository.activityDetail(activityId)
                 _state.update { it.copy(detail = LoadState.Success(detail)) }
             } catch (e: Exception) {
-                _state.update { it.copy(detail = LoadState.Error(e.readableMessage())) }
+                _state.update { it.copy(detail = LoadState.Error(e.readableMessageText())) }
             }
         }
     }
@@ -95,7 +97,7 @@ class PlantingDetailViewModel @Inject constructor(
                 }
                 coroutineContext.ensureActive()
                 if (bitmap == null) {
-                    _state.update { it.copy(image = LoadState.Error("Could not decode the evidence image.")) }
+                    _state.update { it.copy(image = LoadState.Error(UiText(R.string.plant_err_decode_image))) }
                 } else {
                     _state.update { it.copy(image = LoadState.Success(bitmap.asImageBitmap())) }
                 }
@@ -104,7 +106,7 @@ class PlantingDetailViewModel @Inject constructor(
             } catch (e: Exception) {
                 // A cancelled blocking read may fail with an I/O exception instead.
                 coroutineContext.ensureActive()
-                _state.update { it.copy(image = LoadState.Error(e.readableMessage())) }
+                _state.update { it.copy(image = LoadState.Error(e.readableMessageText())) }
             }
         }
     }

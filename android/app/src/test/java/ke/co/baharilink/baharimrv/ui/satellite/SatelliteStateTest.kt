@@ -5,6 +5,7 @@ import ke.co.baharilink.baharimrv.data.remote.SatelliteOverlayDto
 import ke.co.baharilink.baharimrv.data.remote.SatellitePassDto
 import ke.co.baharilink.baharimrv.data.remote.SatelliteRefreshDto
 import ke.co.baharilink.baharimrv.ui.components.LoadState
+import ke.co.baharilink.baharimrv.ui.uiLiteral
 import kotlinx.coroutines.CancellationException
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -41,25 +42,25 @@ class SatelliteStateTest {
     fun rateLimitUsesServerMessage() {
         val message = "This project has already requested 6 imagery refreshes in the last hour. Try again later."
         val failure = httpError(429, """{"error":{"code":"satellite_refresh_rate_limited","message":"$message"}}""").satelliteFailure()
-        assertEquals(message, (failure as SatelliteFailure.Error).message)
+        assertEquals(uiLiteral(message), (failure as SatelliteFailure.Error).text)
     }
 
     @Test
     fun rateLimitWithForeignCodeFallsBack() {
         val failure = httpError(429, """{"error":{"code":"something_else","message":"raw worker trace"}}""").satelliteFailure()
-        assertEquals(SATELLITE_RATE_LIMIT_MESSAGE, (failure as SatelliteFailure.Error).message)
+        assertEquals(SATELLITE_RATE_LIMIT_TEXT, (failure as SatelliteFailure.Error).text)
     }
 
     @Test
     fun rateLimitWithMalformedBodyFallsBack() {
         val failure = httpError(429, "not json").satelliteFailure()
-        assertEquals(SATELLITE_RATE_LIMIT_MESSAGE, (failure as SatelliteFailure.Error).message)
+        assertEquals(SATELLITE_RATE_LIMIT_TEXT, (failure as SatelliteFailure.Error).text)
     }
 
     @Test
     fun serverErrorIsAnErrorNotSandbox() {
         val failure = httpError(500, """{"error":{"code":"internal","message":"boom"}}""").satelliteFailure()
-        assertTrue((failure as SatelliteFailure.Error).message.contains("500"))
+        assertEquals(listOf<Any>(500), (failure as SatelliteFailure.Error).text.args)
     }
 
     @Test

@@ -1,10 +1,12 @@
 package ke.co.baharilink.baharimrv.ui.projects
 
 import android.Manifest
+import ke.co.baharilink.baharimrv.ui.resolve
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,25 +26,33 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.Locale
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.domain.boundaryPolygon
 import ke.co.baharilink.baharimrv.domain.closeRing
+import ke.co.baharilink.baharimrv.domain.formatCoordinateAccuracy
 import ke.co.baharilink.baharimrv.domain.isValidBoundary
 import ke.co.baharilink.baharimrv.domain.ringAreaHectares
 import ke.co.baharilink.baharimrv.domain.ringCentroid
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.ui.components.BahariAppBar
 import ke.co.baharilink.baharimrv.ui.components.BahariButton
 import ke.co.baharilink.baharimrv.ui.components.BahariButtonVariant
-import ke.co.baharilink.baharimrv.ui.components.BahariCard
 import ke.co.baharilink.baharimrv.ui.components.BahariChip
 import ke.co.baharilink.baharimrv.ui.components.BoundaryCaptureMap
 import ke.co.baharilink.baharimrv.ui.components.ChipColor
+import ke.co.baharilink.baharimrv.ui.components.GroupHeading
+import ke.co.baharilink.baharimrv.ui.components.MapOverlayLabel
+import ke.co.baharilink.baharimrv.ui.components.StickyFooter
 import ke.co.baharilink.baharimrv.ui.components.recentGpsFix
 
 private enum class CaptureMode { TAP, WALK }
@@ -64,11 +74,26 @@ fun AddPlotScreen(
     var mode by remember { mutableStateOf(CaptureMode.TAP) }
     val vertices = remember { mutableStateListOf<Pair<Double, Double>>() }
     var gpsAccuracy by remember { mutableStateOf<Double?>(null) }
-    var message by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<UiText?>(null) }
 
     val ring = remember(vertices.toList()) { closeRing(vertices.toList()) }
     val surveyed = vertices.size >= 3 && isValidBoundary(ring)
     val derivedArea = if (surveyed) ringAreaHectares(ring) else null
+
+    // Same sentences, same rule, each one printed under the field it indicts instead of in a
+    // pile below the form. Anything else (permission / no-fix copy) stays general.
+    val nameCodeMessage = message.takeIf { it == UiText(R.string.proj_err_name_code_required) }
+    val coordsMessage = message.takeIf { it == UiText(R.string.proj_err_capture_or_coords) }
+    val areaMessage = message.takeIf { it == UiText(R.string.proj_err_area_hectares) }
+    val generalMessage = message?.takeIf {
+        it != nameCodeMessage && it != coordsMessage && it != areaMessage
+    }
+    val stampPoint = if (surveyed && derivedArea != null) ringCentroid(ring)
+    else latitude.toDoubleOrNull()?.let { la -> longitude.toDoubleOrNull()?.let { lo -> la to lo } }
+    val mapStamp = listOfNotNull(
+        stampPoint?.let { "${it.first}, ${it.second}" },
+        gpsAccuracy?.let { "±${formatCoordinateAccuracy(it)} m" },
+    ).joinToString(" · ")
 
     LaunchedEffect(state.savedPlotId) {
         if (state.savedPlotId != null) onSaved()
@@ -84,10 +109,10 @@ fun AddPlotScreen(
                 longitude = fix.longitude.toString()
                 gpsAccuracy = fix.accuracyM
             } else {
-                message = "Location is unavailable. Enter coordinates manually."
+                message = UiText(R.string.proj_msg_location_unavailable)
             }
         } else {
-            message = "Location permission denied. Enter coordinates manually."
+            message = UiText(R.string.proj_msg_location_denied)
         }
     }
 
@@ -103,7 +128,7 @@ fun AddPlotScreen(
                 longitude = fix.longitude.toString()
                 gpsAccuracy = fix.accuracyM
             } else {
-                message = "Location is unavailable. Enter coordinates manually."
+                message = UiText(R.string.proj_msg_location_unavailable)
             }
         }
     }
@@ -120,113 +145,181 @@ fun AddPlotScreen(
             vertices.add(fix.longitude to fix.latitude)
             gpsAccuracy = fix.accuracyM
         } else {
-            message = "Location is unavailable. Move outdoors or tap the map instead."
+            message = UiText(R.string.proj_msg_location_unavailable_walk)
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("Add plot", style = MaterialTheme.typography.titleLarge)
+    Column(modifier = Modifier.fillMaxSize()) {
+        // The screen opened on a bare title with no back control; the project it writes into
+        // is now visible in the bar, and the arrow uses the app's own "Back" label.
+        BahariAppBar(title = stringResource(R.string.proj_add_plot_title), subtitle = projectId, onBack = onBack)
 
-        BahariCard {
-            OutlinedTextField(value = siteName, onValueChange = { siteName = it }, label = { Text("Site name") }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text("Plot code") }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-        }
-
-        BahariCard {
-            Text("Plot boundary", style = MaterialTheme.typography.titleSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BahariChip("Tap corners", selected = mode == CaptureMode.TAP, color = ChipColor.GREEN, onClick = { mode = CaptureMode.TAP })
-                BahariChip("Walk perimeter", selected = mode == CaptureMode.WALK, color = ChipColor.GREEN, onClick = { mode = CaptureMode.WALK })
-            }
-            BoundaryCaptureMap(
-                vertices = vertices,
-                tapEnabled = { mode == CaptureMode.TAP },
-                onVertex = { lon, lat -> vertices.add(lon to lat) },
-                modifier = Modifier.fillMaxWidth().height(260.dp),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BahariButton(onClick = { if (vertices.isNotEmpty()) vertices.removeAt(vertices.size - 1) }, variant = BahariButtonVariant.OUTLINED, small = true, enabled = vertices.isNotEmpty()) { Text("Undo") }
-                BahariButton(onClick = { vertices.clear() }, variant = BahariButtonVariant.GHOST, small = true, enabled = vertices.isNotEmpty()) { Text("Clear") }
-                if (mode == CaptureMode.WALK) {
-                    BahariButton(onClick = { recordVertex() }, variant = BahariButtonVariant.GREEN, small = true) { Text("Record GPS vertex") }
-                }
-            }
-            Text(
-                if (mode == CaptureMode.TAP) "Tap the map to drop each corner of the plot. Drop at least three."
-                else "Walk the plot edge and record a GPS vertex at each corner.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (surveyed && derivedArea != null) {
-                Text(
-                    "Surveyed outline · derived ${String.format(Locale.US, "%.2f", derivedArea)} ha",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = siteName,
+                    onValueChange = { siteName = it },
+                    label = { Text(stringResource(R.string.proj_field_site_name)) },
+                    singleLine = true,
+                    isError = nameCodeMessage != null,
+                    supportingText = { nameCodeMessage?.let { Text(it.resolve()) } },
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.weight(1f),
                 )
-            } else {
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it },
+                    label = { Text(stringResource(R.string.proj_field_plot_code)) },
+                    singleLine = true,
+                    isError = nameCodeMessage != null,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                GroupHeading(stringResource(R.string.proj_group_plot_boundary))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BahariChip(stringResource(R.string.proj_chip_tap_corners), selected = mode == CaptureMode.TAP, color = ChipColor.GREEN, onClick = { mode = CaptureMode.TAP })
+                    BahariChip(stringResource(R.string.proj_chip_walk_perimeter), selected = mode == CaptureMode.WALK, color = ChipColor.GREEN, onClick = { mode = CaptureMode.WALK })
+                }
+                Box(modifier = Modifier.fillMaxWidth().height(260.dp)) {
+                    BoundaryCaptureMap(
+                        vertices = vertices,
+                        tapEnabled = { mode == CaptureMode.TAP },
+                        onVertex = { lon, lat -> vertices.add(lon to lat) },
+                        modifier = Modifier.matchParentSize(),
+                    )
+                    // The fix this screen already holds and uploads, stamped where it is read:
+                    // a bare figure, because the provider that answered is not recorded.
+                    if (mapStamp.isNotBlank()) {
+                        MapOverlayLabel(mapStamp, modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BahariButton(onClick = { if (vertices.isNotEmpty()) vertices.removeAt(vertices.size - 1) }, variant = BahariButtonVariant.OUTLINED, small = true, enabled = vertices.isNotEmpty()) { Text(stringResource(R.string.proj_action_undo)) }
+                    BahariButton(onClick = { vertices.clear() }, variant = BahariButtonVariant.GHOST, small = true, enabled = vertices.isNotEmpty()) { Text(stringResource(R.string.proj_action_clear)) }
+                    if (mode == CaptureMode.WALK) {
+                        BahariButton(onClick = { recordVertex() }, variant = BahariButtonVariant.GREEN, small = true) { Text(stringResource(R.string.proj_action_record_gps_vertex)) }
+                    }
+                }
                 Text(
-                    "Approximate · point + stated area until an outline is captured",
+                    if (mode == CaptureMode.TAP) stringResource(R.string.proj_hint_tap_corners)
+                    else stringResource(R.string.proj_hint_walk_perimeter),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (surveyed && derivedArea != null) {
+                    Text(
+                        stringResource(
+                            R.string.proj_plot_surveyed_derived_ha,
+                            String.format(Locale.US, "%.2f", derivedArea),
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                } else {
+                    Text(
+                        stringResource(R.string.proj_plot_approximate_fallback),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                GroupHeading(stringResource(R.string.proj_group_approximate_fallback))
+                Text(
+                    stringResource(R.string.proj_addplot_fallback_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = area,
+                    onValueChange = { area = it },
+                    label = { Text(stringResource(R.string.proj_field_area_ha)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    isError = areaMessage != null,
+                    supportingText = { areaMessage?.let { Text(it.resolve()) } },
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = latitude,
+                        onValueChange = { latitude = it },
+                        label = { Text(stringResource(R.string.mon_field_latitude)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        isError = coordsMessage != null,
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = longitude,
+                        onValueChange = { longitude = it },
+                        label = { Text(stringResource(R.string.proj_field_longitude)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        isError = coordsMessage != null,
+                        supportingText = { coordsMessage?.let { Text(it.resolve()) } },
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                BahariButton(onClick = { requestLocation() }, variant = BahariButtonVariant.OUTLINED, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.proj_action_use_current_location)) }
+                generalMessage?.let {
+                    Text(it.resolve(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
+            state.error?.let {
+                Text(it.resolve(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
         }
 
-        BahariCard {
-            Text("Approximate fallback", style = MaterialTheme.typography.titleSmall)
-            Text(
-                "Used only when no outline is captured. The satellite sample becomes a square of this area around the point.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedTextField(value = area, onValueChange = { area = it }, label = { Text("Area (ha)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = latitude, onValueChange = { latitude = it }, label = { Text("Latitude") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = longitude, onValueChange = { longitude = it }, label = { Text("Longitude") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
-            BahariButton(onClick = { requestLocation() }, variant = BahariButtonVariant.OUTLINED, modifier = Modifier.fillMaxWidth()) { Text("Use current location") }
-        }
-
-        if (message.isNotBlank()) {
-            Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        }
-        state.error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        }
-
-        BahariButton(
-            onClick = {
-                message = ""
-                if (siteName.isBlank() || code.isBlank()) {
-                    message = "Site name and plot code are required."
-                    return@BahariButton
-                }
-                if (surveyed && derivedArea != null) {
-                    val (lat, lon) = ringCentroid(ring)
-                    viewModel.save(
-                        projectId, siteName, code, lat, lon,
-                        String.format(Locale.US, "%.6f", derivedArea),
-                        boundaryPolygon(ring), gpsAccuracy,
-                    )
-                } else {
-                    val lat = latitude.toDoubleOrNull()
-                    val lon = longitude.toDoubleOrNull()
-                    if (lat == null || lon == null) {
-                        message = "Capture an outline or enter coordinates."
+        StickyFooter {
+            BahariButton(
+                onClick = {
+                    message = null
+                    if (siteName.isBlank() || code.isBlank()) {
+                        message = UiText(R.string.proj_err_name_code_required)
                         return@BahariButton
                     }
-                    if (area.toDoubleOrNull() == null) {
-                        message = "Enter the plot area in hectares."
-                        return@BahariButton
+                    if (surveyed && derivedArea != null) {
+                        val (lat, lon) = ringCentroid(ring)
+                        viewModel.save(
+                            projectId, siteName, code, lat, lon,
+                            String.format(Locale.US, "%.6f", derivedArea),
+                            boundaryPolygon(ring), gpsAccuracy,
+                        )
+                    } else {
+                        val lat = latitude.toDoubleOrNull()
+                        val lon = longitude.toDoubleOrNull()
+                        if (lat == null || lon == null) {
+                            message = UiText(R.string.proj_err_capture_or_coords)
+                            return@BahariButton
+                        }
+                        if (area.toDoubleOrNull() == null) {
+                            message = UiText(R.string.proj_err_area_hectares)
+                            return@BahariButton
+                        }
+                        viewModel.save(projectId, siteName, code, lat, lon, area, null, gpsAccuracy)
                     }
-                    viewModel.save(projectId, siteName, code, lat, lon, area, null, gpsAccuracy)
-                }
-            },
-            variant = BahariButtonVariant.GREEN,
-            enabled = !state.saving,
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (state.saving) "Saving…" else "Save plot") }
-        BahariButton(onClick = onBack, variant = BahariButtonVariant.OUTLINED, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+                },
+                variant = BahariButtonVariant.GREEN,
+                enabled = !state.saving,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(if (state.saving) stringResource(R.string.plant_saving) else stringResource(R.string.proj_action_save_plot)) }
+            BahariButton(onClick = onBack, variant = BahariButtonVariant.OUTLINED, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.common_back)) }
+        }
     }
 }

@@ -7,11 +7,14 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.local.MonitoringWithEvidence
 import ke.co.baharilink.baharimrv.data.local.ProjectSelectionStore
 import ke.co.baharilink.baharimrv.data.local.SessionMetadataStore
+import ke.co.baharilink.baharimrv.data.local.capabilities
 import ke.co.baharilink.baharimrv.data.remote.MethodologyDto
 import ke.co.baharilink.baharimrv.data.remote.PlotDto
+import ke.co.baharilink.baharimrv.data.remote.ConditionsDto
 import ke.co.baharilink.baharimrv.data.remote.ProjectActivityDto
 import ke.co.baharilink.baharimrv.data.remote.ProjectRowDto
 import ke.co.baharilink.baharimrv.data.repository.CaptureInput
@@ -26,7 +29,10 @@ import ke.co.baharilink.baharimrv.location.DeviceLocationRepository
 import ke.co.baharilink.baharimrv.location.cleanupOldCaptureTempFiles
 import ke.co.baharilink.baharimrv.location.deleteTemporaryCameraFile
 import ke.co.baharilink.baharimrv.location.isTemporaryVoiceFile
-import ke.co.baharilink.baharimrv.ui.components.readableMessage
+import androidx.annotation.StringRes
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.ui.components.readableMessageText
+import ke.co.baharilink.baharimrv.ui.components.CopyFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +56,25 @@ fun CoordinateSource.toStorageValue(): String = when (this) {
 fun coordinateSourceFromProviderSource(source: String): CoordinateSource =
     if (source == COORDINATE_SOURCE_NETWORK) CoordinateSource.NETWORK else CoordinateSource.DEVICE_FIX
 
+
+fun formatEnvironmentObservationSnippet(conditions: ConditionsDto): String {
+    val parts = mutableListOf<String>()
+    conditions.tideSummary?.takeIf { it.isNotBlank() }?.let { parts.add("Tide: $it") }
+    conditions.weatherSummary?.takeIf { it.isNotBlank() }?.let { parts.add("Weather: $it") }
+    if (parts.isEmpty()) return ""
+    val sourceTag = conditions.fetchedAt?.takeIf { it.isNotBlank() }
+        ?.let { " (Open-Meteo, $it)" } ?: " (Open-Meteo)"
+    return parts.joinToString("; ") + sourceTag
+}
+
+fun appendEnvironmentToObservations(existing: String, snippet: String, maxLength: Int): String {
+    val clean = snippet.trim()
+    if (clean.isEmpty() || maxLength <= 0) return existing
+    if (existing.contains(clean)) return existing
+    val combined = if (existing.isBlank()) clean else existing.trimEnd() + "\n" + clean
+    return if (combined.length <= maxLength) combined else combined.take(maxLength)
+}
+
 data class MonitorUiState(
     val projectId: String = "",
     val plotId: String = "",
@@ -64,6 +89,9 @@ data class MonitorUiState(
     val averageHeight: String = "",
     val species: String = "",
     val observations: String = "",
+    val environmentLoading: Boolean = false,
+    val environmentError: UiText? = null,
+    val environmentInserted: Boolean = false,
     val attested: Boolean = false,
     val evidence: List<EvidenceSelection> = emptyList(),
     val records: List<MonitoringWithEvidence> = emptyList(),
@@ -72,12 +100,12 @@ data class MonitorUiState(
     val failedEvidenceCount: Int = 0,
     val conflictCount: Int = 0,
     val failedCount: Int = 0,
-    val offlineNotice: String? = null,
+    val offlineNotice: List<UiText>? = null,
     val locating: Boolean = false,
     val saving: Boolean = false,
     val recording: Boolean = false,
-    val message: String? = null,
-    val error: String? = null,
+    val message: UiText? = null,
+    val error: UiText? = null,
     // dropdowns
     val availableProjects: List<ProjectRowDto> = emptyList(),
     val availablePlots: List<PlotDto> = emptyList(),
@@ -87,7 +115,10 @@ data class MonitorUiState(
     val plotsLoading: Boolean = false,
     val activitiesLoading: Boolean = false,
     val methodologiesLoading: Boolean = false,
+    val canCapture: Boolean = false,
 )
+
+private fun <T> required(value: T?, @StringRes messageId: Int): T = value ?: throw CopyFailure(UiText(messageId))
 
 @HiltViewModel
 class MonitorViewModel @Inject constructor(
@@ -101,10 +132,16 @@ class MonitorViewModel @Inject constructor(
     private val _state = MutableStateFlow(MonitorUiState())
     val state = _state.asStateFlow()
 
-    private val referenceIssues = LinkedHashMap<String, String>()
+    private val referenceIssues = LinkedHashMap<String, UiText>()
     private var lastLoadedProjectId: String? = null
 
     init {
+        // monitoring.go accepts a record from manager, admin, or the monitor assigned to the plot.
+        viewModelScope.launch {
+            sessionMetadata.session.collect { session ->
+                _state.update { it.copy(canCapture = session.capabilities.canCapture) }
+            }
+        }
         viewModelScope.launch { repository.records.collect { records -> _state.update { it.copy(records = records) } } }
         viewModelScope.launch {
             combine(
@@ -146,9 +183,14 @@ class MonitorViewModel @Inject constructor(
         }
     }
 
-    private fun noteReferenceIssue(source: String, message: String?) {
+    /**
+     * Issues are named [UiText]s so the surface resolves them in composition: switching language
+     * re-renders the banner instead of leaving English baked into the state. The repository's own
+     * offline notices arrive as named copy for the same reason.
+     */
+    private fun noteReferenceIssue(source: String, message: UiText?) {
         if (message == null) referenceIssues.remove(source) else referenceIssues[source] = message
-        val combined = referenceIssues.values.distinct().joinToString(" ").ifBlank { null }
+        val combined = referenceIssues.values.distinct().toList().takeIf { it.isNotEmpty() }
         _state.update { it.copy(offlineNotice = combined) }
     }
 
@@ -177,7 +219,7 @@ class MonitorViewModel @Inject constructor(
                 throw cancelled
             } catch (error: Exception) {
                 _state.update { it.copy(projectsLoading = false) }
-                noteReferenceIssue("projects", "Projects could not be refreshed (${error.readableMessage()})")
+                noteReferenceIssue("projects", UiText(R.string.mon_notice_projects_refresh, listOf(error.readableMessageText())))
             }
         }
     }
@@ -193,7 +235,7 @@ class MonitorViewModel @Inject constructor(
                 throw cancelled
             } catch (error: Exception) {
                 _state.update { it.copy(methodologiesLoading = false) }
-                noteReferenceIssue("methodologies", "Methodologies could not be refreshed (${error.readableMessage()})")
+                noteReferenceIssue("methodologies", UiText(R.string.mon_notice_methodologies_refresh, listOf(error.readableMessageText())))
             }
         }
     }
@@ -210,7 +252,7 @@ class MonitorViewModel @Inject constructor(
         lastLoadedProjectId = projectId
         _state.update { it.copy(plotsLoading = true, activitiesLoading = true) }
         viewModelScope.launch {
-            var plotsError: String? = null
+            var plotsError: UiText? = null
             try {
                 val plots = projectRepository.loadCachedPlots(projectId)
                 _state.update { current ->
@@ -220,9 +262,9 @@ class MonitorViewModel @Inject constructor(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                plotsError = error.readableMessage()
+                plotsError = error.readableMessageText()
                 _state.update { it.copy(plotsLoading = false) }
-                noteReferenceIssue("plots", "Plots could not be loaded: $plotsError")
+                noteReferenceIssue("plots", UiText(R.string.mon_notice_plots_load, listOf(plotsError!!)))
             }
 
             var activities: List<ProjectActivityDto> = emptyList()
@@ -237,7 +279,7 @@ class MonitorViewModel @Inject constructor(
                 throw cancelled
             } catch (error: Exception) {
                 _state.update { it.copy(activitiesLoading = false) }
-                noteReferenceIssue("activities", "Activities could not be loaded: ${error.readableMessage()}")
+                noteReferenceIssue("activities", UiText(R.string.mon_notice_activities_load, listOf(error.readableMessageText())))
             }
 
             // Merge server-submitted history for this project's activities (bounded to 10).
@@ -255,6 +297,56 @@ class MonitorViewModel @Inject constructor(
     }
 
     fun update(transform: (MonitorUiState) -> MonitorUiState) = _state.update(transform)
+
+    fun autofillEnvironmentIntoObservations() {
+        val current = _state.value
+        if (current.environmentLoading) return
+        if (current.projectId.isBlank()) {
+            _state.update { it.copy(environmentError = UiText(R.string.mon_env_need_location), environmentInserted = false) }
+            return
+        }
+        val plotId = current.plotId.trim().ifBlank { null }
+        val lat = current.latitude.trim().toDoubleOrNull()
+        val lon = current.longitude.trim().toDoubleOrNull()
+        val hasGps = lat != null && lon != null && lat in -90.0..90.0 && lon in -180.0..180.0
+        if (plotId == null && !hasGps) {
+            _state.update { it.copy(environmentError = UiText(R.string.mon_env_need_location), environmentInserted = false) }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(environmentLoading = true, environmentError = null, environmentInserted = false) }
+            try {
+                val cond = projectRepository.conditions(
+                    current.projectId,
+                    plotId = plotId,
+                    lat = if (plotId == null) lat else null,
+                    lon = if (plotId == null) lon else null,
+                )
+                val snippet = formatEnvironmentObservationSnippet(cond)
+                if (snippet.isEmpty()) {
+                    _state.update { it.copy(environmentLoading = false, environmentError = UiText(R.string.mon_env_unavailable)) }
+                } else {
+                    _state.update {
+                        it.copy(
+                            observations = appendEnvironmentToObservations(it.observations, snippet, MonitoringRepository.MAX_OBSERVATIONS_LENGTH),
+                            environmentLoading = false,
+                            environmentError = null,
+                            environmentInserted = true,
+                        )
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _state.update {
+                    it.copy(
+                        environmentLoading = false,
+                        environmentError = UiText(R.string.mon_env_unavailable),
+                    )
+                }
+            }
+        }
+    }
 
     fun locate() {
         viewModelScope.launch {
@@ -274,7 +366,7 @@ class MonitorViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         locating = false,
-                        error = "${error.readableMessage()} Coordinates in Plot & GPS are marked unverified until a device fix is read.",
+                        error = UiText(R.string.mon_error_locate_unverified, listOf(error.readableMessageText())),
                     )
                 }
             }
@@ -331,9 +423,9 @@ class MonitorViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 repository.retryRecord(clientId)
-                _state.update { it.copy(message = "Queued for sync retry", error = null) }
+                _state.update { it.copy(message = UiText(R.string.mon_msg_queued_retry), error = null) }
             } catch (error: Exception) {
-                _state.update { it.copy(error = error.readableMessage()) }
+                _state.update { it.copy(error = error.readableMessageText()) }
             }
         }
     }
@@ -344,12 +436,12 @@ class MonitorViewModel @Inject constructor(
                 repository.copyAsNewDraft(clientId)
                 _state.update {
                     it.copy(
-                        message = "New draft saved — original conflict kept until you discard it",
+                        message = UiText(R.string.mon_msg_new_draft_saved),
                         error = null,
                     )
                 }
             } catch (error: Exception) {
-                _state.update { it.copy(error = error.readableMessage()) }
+                _state.update { it.copy(error = error.readableMessageText()) }
             }
         }
     }
@@ -358,9 +450,9 @@ class MonitorViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 repository.discardUnsyncedDraft(clientId)
-                _state.update { it.copy(message = "Local draft and its local media were deleted", error = null) }
+                _state.update { it.copy(message = UiText(R.string.mon_msg_local_deleted), error = null) }
             } catch (error: Exception) {
-                _state.update { it.copy(error = error.readableMessage()) }
+                _state.update { it.copy(error = error.readableMessageText()) }
             }
         }
     }
@@ -373,17 +465,17 @@ class MonitorViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         message = when (result) {
-                            ke.co.baharilink.baharimrv.data.repository.SyncRunResult.EMPTY -> "Nothing queued to sync"
-                            ke.co.baharilink.baharimrv.data.repository.SyncRunResult.SUCCESS -> "Sync complete"
-                            ke.co.baharilink.baharimrv.data.repository.SyncRunResult.RETRY -> "Some items still pending — retry queued"
-                            ke.co.baharilink.baharimrv.data.repository.SyncRunResult.FAILURE -> "Some items could not sync — review failed records"
+                            ke.co.baharilink.baharimrv.data.repository.SyncRunResult.EMPTY -> UiText(R.string.mon_msg_sync_empty)
+                            ke.co.baharilink.baharimrv.data.repository.SyncRunResult.SUCCESS -> UiText(R.string.mon_msg_sync_success)
+                            ke.co.baharilink.baharimrv.data.repository.SyncRunResult.RETRY -> UiText(R.string.mon_msg_sync_retry)
+                            ke.co.baharilink.baharimrv.data.repository.SyncRunResult.FAILURE -> UiText(R.string.mon_msg_sync_failure)
                         },
                     )
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                _state.update { it.copy(error = error.readableMessage()) }
+                _state.update { it.copy(error = error.readableMessageText()) }
             }
         }
     }
@@ -397,12 +489,12 @@ class MonitorViewModel @Inject constructor(
                     projectId = current.projectId,
                     plotId = current.plotId,
                     activityId = current.activityId,
-                    latitude = requireNotNull(current.latitude.toDoubleOrNull()) { "Latitude is required" },
-                    longitude = requireNotNull(current.longitude.toDoubleOrNull()) { "Longitude is required" },
-                    gpsAccuracyMeters = requireNotNull(current.gpsAccuracy.toDoubleOrNull()) { "Location accuracy is required" },
-                    plantedCount = requireNotNull(current.plantedCount.toIntOrNull()) { "Planted count is required" },
-                    aliveCount = requireNotNull(current.aliveCount.toIntOrNull()) { "Alive count is required" },
-                    averageHeightMeters = requireNotNull(current.averageHeight.toDoubleOrNull()) { "Average height is required" },
+                    latitude = required(current.latitude.toDoubleOrNull(), R.string.mon_err_latitude_required),
+                    longitude = required(current.longitude.toDoubleOrNull(), R.string.mon_err_longitude_required),
+                    gpsAccuracyMeters = required(current.gpsAccuracy.toDoubleOrNull(), R.string.mon_err_accuracy_required),
+                    plantedCount = required(current.plantedCount.toIntOrNull(), R.string.mon_err_planted_count_required),
+                    aliveCount = required(current.aliveCount.toIntOrNull(), R.string.mon_err_alive_count_required),
+                    averageHeightMeters = required(current.averageHeight.toDoubleOrNull(), R.string.mon_err_average_height_required),
                     species = current.species,
                     methodologyVersion = current.methodologyVersion,
                     attested = current.attested,
@@ -436,11 +528,11 @@ class MonitorViewModel @Inject constructor(
                         observations = "",
                         attested = false,
                         evidence = emptyList(),
-                        message = "Saved on device as $clientId. Sync will run when the network is available.",
+                        message = UiText(R.string.mon_msg_saved_on_device, listOf(clientId)),
                     )
                 }
             } catch (error: Exception) {
-                _state.update { it.copy(saving = false, error = error.readableMessage()) }
+                _state.update { it.copy(saving = false, error = error.readableMessageText()) }
             }
         }
     }

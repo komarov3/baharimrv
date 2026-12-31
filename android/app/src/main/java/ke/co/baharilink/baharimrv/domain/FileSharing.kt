@@ -1,5 +1,9 @@
 package ke.co.baharilink.baharimrv.domain
 
+import ke.co.baharilink.baharimrv.R
+import ke.co.baharilink.baharimrv.ui.UiText
+import ke.co.baharilink.baharimrv.util.LocalePreferences
+
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Context
@@ -21,12 +25,12 @@ data class SharedDownload(
     val contentUri: Uri,
     val savedToDownloads: Boolean,
 ) {
-    val description: String
-        get() = if (savedToDownloads) {
-            "$fileName saved to Downloads and ready to open or share."
-        } else {
-            "$fileName ready to open or share (app storage)."
-        }
+    /** Named by resource so the surface renders the sentence in the language the user picked. */
+    val descriptionText: UiText
+        get() = UiText(
+            if (savedToDownloads) R.string.share_saved_downloads else R.string.share_saved_app_storage,
+            listOf(fileName),
+        )
 }
 
 suspend fun Context.saveSharedDownload(
@@ -83,13 +87,17 @@ suspend fun Context.saveSharedDownload(
     )
 }
 
+/** Chooser titles in the language picked inside the app, not the device default. */
+private val Context.appCopy: android.content.res.Resources
+    get() = LocalePreferences.wrapContext(this).resources
+
 fun Context.openSharedFile(item: SharedDownload): Boolean {
     val view = Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(item.contentUri, item.mimeType)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     return runCatching {
-        startActivity(Intent.createChooser(view, "Open ${item.fileName}"))
+        startActivity(Intent.createChooser(view, appCopy.getString(R.string.share_chooser_open, item.fileName)))
         true
     }.getOrElse { it is ActivityNotFoundException && false }
 }
@@ -101,7 +109,7 @@ fun Context.shareSharedFile(item: SharedDownload): Boolean {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     return runCatching {
-        startActivity(Intent.createChooser(send, "Share ${item.fileName}"))
+        startActivity(Intent.createChooser(send, appCopy.getString(R.string.share_chooser_share, item.fileName)))
         true
     }.getOrDefault(false)
 }
