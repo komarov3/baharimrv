@@ -11,6 +11,24 @@ import (
 	"gorm.io/gorm"
 )
 
+func decodedKey(raw []byte, key string) (any, bool) {
+	var m map[string]any
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return nil, false
+	}
+	v, ok := m[key]
+	return v, ok
+}
+
+func jsonMustMarshal(t *testing.T, v any) []byte {
+	t.Helper()
+	raw, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
 func TestBuildMonitoringRecordViewCarriesPlotCoordinateFlag(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open("file:monitoring_flag_view?mode=memory&cache=shared"), &gorm.Config{})
 	if err != nil {
@@ -53,6 +71,34 @@ func TestBuildMonitoringRecordViewCarriesPlotCoordinateFlag(t *testing.T) {
 	}
 	if view.CoordinateFlagLabel != "Inside surveyed plot boundary · GPS ±12 m" {
 		t.Fatalf("unexpected label: %q", view.CoordinateFlagLabel)
+	}
+
+	mockRec := rec
+	mockRec.LocationMocked = true
+	mockView := r.buildMonitoringRecordView(mockRec, r.plotReferenceForPlotID(surveyed.ID))
+	// The same coordinates, the same accuracy, the same provenance — and a different verdict, because
+	// the phone said the fix was injected. The source stays "gps": the device reported GPS, and it
+	// reported it was spoofed. Those are separate facts and collapsing them would lose one.
+	if mockView.CoordinateFlagLevel != "warning" || mockView.CoordinateSource != "gps" {
+		t.Fatalf("mocked gps should stay gps and become warning: %+v", mockView)
+	}
+	if mockView.CoordinateFlagLabel != "Device reported a mock location · Inside surveyed plot boundary · GPS ±12 m" {
+		t.Fatalf("unexpected mock label: %q", mockView.CoordinateFlagLabel)
+	}
+	if !mockView.LocationMocked {
+		t.Fatal("the view must carry the device's claim, not only the derived label")
+	}
+	var mockDecoded map[string]any
+	if err := json.Unmarshal(jsonMustMarshal(t, mockView), &mockDecoded); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := mockDecoded["locationMocked"]; !ok || got != true {
+		t.Fatalf("expected locationMocked=true in the record JSON: %v", mockDecoded["locationMocked"])
+	}
+	// An unmocked record has to answer false rather than drop the key: someone reading the API must be
+	// able to tell "the device said no" from "that build never asked".
+	if got, ok := decodedKey(jsonMustMarshal(t, view), "locationMocked"); !ok || got != false {
+		t.Fatalf("expected locationMocked=false for an ordinary record: %v present=%v", got, ok)
 	}
 
 	// Same coordinates resolved through the activity -> plot path used by the list endpoint.

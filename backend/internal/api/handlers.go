@@ -290,6 +290,7 @@ type monitoringRecordView struct {
 	Signed                bool           `json:"signed"`
 	LowAccuracy           bool           `json:"lowAccuracy"`
 	CoordinateSource      string         `json:"coordinateSource"`
+	LocationMocked        bool           `json:"locationMocked"`
 	CoordinateFlagLevel   string         `json:"coordinateFlagLevel"`
 	PlotContainment       string         `json:"plotContainment"`
 	PlotContainmentBasis  string         `json:"plotContainmentBasis"`
@@ -426,10 +427,13 @@ func (r *router) buildMonitoringRecordView(rec models.MonitoringRecord, ref geo.
 		coordinateSource = "unrecorded"
 	}
 	flag := geo.EvaluateCoordinateFlag(ref, rec.Latitude, rec.Longitude, rec.GPSAccuracyMeters, coordinateSource)
+	if rec.LocationMocked {
+		flag = geo.ApplyMockLocation(flag)
+	}
 	view := monitoringRecordView{
 		ID: rec.ID, ClientID: rec.ClientID, MonitorID: rec.MonitorID,
 		Signed: rec.Signed, LowAccuracy: rec.GPSAccuracyMeters > 100,
-		CoordinateSource: coordinateSource, ContentCommitment: rec.ContentCommitment,
+		CoordinateSource: coordinateSource, LocationMocked: rec.LocationMocked, ContentCommitment: rec.ContentCommitment,
 		CoordinateFlagLevel: flag.Level, PlotContainment: flag.Containment,
 		PlotContainmentBasis: flag.ContainmentBasis, DistanceOutsideMeters: flag.DistanceOutsideMeters,
 		CoordinateFlagLabel: flag.Label,

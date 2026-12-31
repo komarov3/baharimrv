@@ -74,11 +74,16 @@ type EvidenceManifestItem struct {
 	SHA256    string `json:"sha256"`
 }
 
+// Location is the capture geometry exactly as the device reported it. Mocked is asserted by the
+// device rather than measured by the platform, and absent means false for every client that predates
+// the field. It is deliberately outside the content commitment; see the migration comment in
+// database/migrations/postgres/000025_location_mocked.sql.
 type Location struct {
 	Latitude       float64 `json:"latitude"`
 	Longitude      float64 `json:"longitude"`
 	AccuracyMetres float64 `json:"accuracyMetres"`
 	Source         string  `json:"source,omitempty"`
+	Mocked         bool    `json:"mocked,omitempty"`
 }
 
 type Attestation struct {
@@ -229,8 +234,9 @@ func (s *Service) syncOne(ctx context.Context, userID string, payload Payload) (
 		MethodologyVersion: activity.MethodologyVersion, SchemaVersion: payload.SchemaVersion,
 		Latitude: payload.Location.Latitude, Longitude: payload.Location.Longitude,
 		GPSAccuracyMeters: payload.Location.AccuracyMetres, CoordinateSource: normalizeCoordinateSource(payload.Location.Source),
-		AliveCount:   payload.AliveCount,
-		PlantedCount: payload.PlantedCount, AverageHeightMetres: money.Quantity(height),
+		LocationMocked: payload.Location.Mocked,
+		AliveCount:     payload.AliveCount,
+		PlantedCount:   payload.PlantedCount, AverageHeightMetres: money.Quantity(height),
 		Species: datatypes.JSON(species), Observations: payload.Observations, Attestation: payload.Attestation.Statement,
 		AttestationHash:  canon.HashBytes([]byte(payload.Attestation.Statement)),
 		EvidenceManifest: datatypes.JSON(manifest), ContentCommitment: commitment,

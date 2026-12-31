@@ -309,6 +309,7 @@ type MonitoringRecord struct {
 	Longitude           float64        `json:"longitude"`
 	GPSAccuracyMeters   float64        `gorm:"column:gps_accuracy_meters" json:"gpsAccuracyMeters"`
 	CoordinateSource    string         `gorm:"type:text;not null;default:'unrecorded'" json:"coordinateSource"`
+	LocationMocked      bool           `gorm:"not null;default:false" json:"locationMocked"`
 	AliveCount          int            `json:"aliveCount"`
 	PlantedCount        int            `json:"plantedCount"`
 	AverageHeightMetres string         `gorm:"column:average_height_metres;type:numeric(20,4)" json:"averageHeightMetres"`

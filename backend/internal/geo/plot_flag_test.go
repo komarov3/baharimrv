@@ -169,6 +169,31 @@ func TestEvaluateCoordinateFlagParityTable(t *testing.T) {
 	}
 }
 
+func TestApplyMockLocationEscalatesAndNeverSoftens(t *testing.T) {
+	ok := CoordinateFlag{Level: CoordinateFlagOK, Label: "Inside surveyed plot boundary · GPS ±12 m"}
+	got := ApplyMockLocation(ok)
+	if got.Level != CoordinateFlagWarning {
+		t.Fatalf("an ok flag with a mocked fix must surface as warning, got %s", got.Level)
+	}
+	want := "Device reported a mock location · Inside surveyed plot boundary · GPS ±12 m"
+	if got.Label != want {
+		t.Fatalf("label:\n got %q\nwant %q", got.Label, want)
+	}
+
+	// A warning keeps its own reason; the mock notice goes in front rather than replacing it.
+	outside := CoordinateFlag{Level: CoordinateFlagWarning, Label: "~100 m outside surveyed plot boundary · GPS ±18 m"}
+	got = ApplyMockLocation(outside)
+	if got.Level != CoordinateFlagWarning || got.Label != "Device reported a mock location · "+outside.Label {
+		t.Fatalf("warning escalation: %+v", got)
+	}
+
+	// Idempotent: applying it twice cannot stack the prefix or wander away from warning.
+	twice := ApplyMockLocation(ApplyMockLocation(ok))
+	if twice.Label != want || twice.Level != CoordinateFlagWarning {
+		t.Fatalf("double application changed the result: %+v", twice)
+	}
+}
+
 func TestEvaluateCoordinateFlagOutsideDistanceRounded(t *testing.T) {
 	surveyed := BuildPlotReference([]byte(flagTestPolygon), -4.0, 39.0, "2.2")
 	// ~120 m north of north edge: 120/111320 = 0.00107797 deg.

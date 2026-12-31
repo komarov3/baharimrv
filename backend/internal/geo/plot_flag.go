@@ -191,6 +191,23 @@ func EvaluateCoordinateFlag(ref PlotReference, lat, lon, accuracyMeters float64,
 	}
 }
 
+// MockLocationLabel prefixes a flag whose capture the device reported as mocked.
+const MockLocationLabel = "Device reported a mock location"
+
+// ApplyMockLocation escalates a coordinate flag for a device-reported mock fix. It can only make a
+// record look worse: "ok" and "caution" become "warning", and a warning keeps its own reason with the
+// mock notice in front of it. Mirrored by Android's withMockLocationFinding in PlotCoordinateFlag.kt —
+// change both sides and the parity table together.
+func ApplyMockLocation(flag CoordinateFlag) CoordinateFlag {
+	if flag.Level != CoordinateFlagWarning {
+		flag.Level = CoordinateFlagWarning
+	}
+	if !strings.HasPrefix(flag.Label, MockLocationLabel) {
+		flag.Label = MockLocationLabel + " · " + flag.Label
+	}
+	return flag
+}
+
 func normalizeFlagSource(source string) string {
 	switch strings.TrimSpace(strings.ToLower(source)) {
 	case "gps":
