@@ -8,16 +8,21 @@
 # Modules deployed:
 #   roles            — AdminCap, ManagerCap, MonitorCap, VerifierCap
 #   notary           — ProvenanceAnchor (conservation provenance)
-#   identity         — IdentityDocument + IdentityRegistry
-#   project_ledger   — ProjectLedger (NGO / buyer contribution tracking)
+#   project_ledger   — ProjectImpactLedger (NGO / buyer contribution tracking)
 #   planting_record  — PlantingRecord (mangrove MRV)
 #   restoration      — RestorationClaim + FulfillmentRecord
 #   certificates     — ConservationCertificate NFTs
 #   carbon_credit    — CarbonCredit tokens + CarbonCreditRegistry
 #   mrv_registry     — MRVAttestation registry (links records to proofs)
 #
-# Shared objects created on deploy (captured in deploy/.admin-keys):
-#   AnchorRegistry, IdentityRegistry, MRVRegistry, CarbonCreditRegistry
+# Shared objects created by this package's init (captured in deploy/.admin-keys):
+#   AnchorRegistry (notary), MRVRegistry (mrv_registry), CarbonCreditRegistry
+#   (carbon_credit). AdminCap is transferred to the publisher, not shared.
+#
+# IdentityRegistry is NOT created by this deploy — it belongs to the separate
+# bahari_identity package. This script keeps whatever IDENTITY_REGISTRY_OBJECT_ID is
+# already recorded in .admin-keys (or in the environment) instead of pretending it
+# captured one.
 #
 # Usage:
 #   ./deploy/deploy-chain.sh        # deploy
@@ -91,9 +96,9 @@ for c in data.get('objectChanges', []):
     [[ -n "${pkg_id}" ]] || { echo "${raw}"; error "Publish failed — no packageId found"; }
     success "Package published: ${pkg_id}"
 
-    # Extract shared object IDs from objectChanges
-    # Shared objects: AnchorRegistry, IdentityRegistry, MRVRegistry,
-    #                 CarbonCreditRegistry, CapRegistry
+    # Extract shared object IDs from objectChanges.
+    # This publish creates exactly three shared registries plus an owned AdminCap.
+    # IdentityRegistry cannot appear here — see the header note.
     local shared_ids
     shared_ids=$(echo "${raw}" | python3 -c "
 import sys, json
@@ -106,7 +111,7 @@ for c in data.get('objectChanges', []):
     oid = c.get('objectId', '')
     if not oid: continue
     if 'notary::AnchorRegistry' in t:     results['ANCHOR_REGISTRY'] = oid
-    if 'identity::IdentityRegistry' in t: results['IDENTITY_REGISTRY'] = oid
+    # No identity::IdentityRegistry branch: this package never creates that object.
     if 'mrv_registry::MRVRegistry' in t:  results['MRV_REGISTRY'] = oid
     if 'carbon_credit::CarbonCreditRegistry' in t: results['CARBON_CREDIT_REGISTRY'] = oid
     if 'roles::AdminCap' in t:            results['ADMIN_CAP'] = oid
@@ -114,7 +119,15 @@ for k,v in results.items():
     print(f'{k}={v}')
 " 2>/dev/null || true)
 
-    local anchor_reg="" identity_reg="" mrv_reg="" carbon_reg="" admin_cap_id=""
+    local anchor_reg="" mrv_reg="" carbon_reg="" admin_cap_id=""
+    # IdentityRegistry comes from the bahari_identity publish, so carry forward the id
+    # already on record (env wins) instead of reporting it as uncaptured. The
+    # <fill-after-deploy> placeholder is deliberately not treated as a value.
+    local identity_reg="${IDENTITY_REGISTRY_OBJECT_ID:-}"
+    if [[ -z "${identity_reg}" && -f "${KEYS_FILE}" ]]; then
+        identity_reg=$(grep "^IDENTITY_REGISTRY_OBJECT_ID=" "${KEYS_FILE}" | cut -d= -f2 || true)
+        [[ "${identity_reg}" == 0x* ]] || identity_reg=""
+    fi
     while IFS='=' read -r key val; do
         case "${key}" in
             ANCHOR_REGISTRY)          anchor_reg="${val}" ;;

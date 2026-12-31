@@ -51,13 +51,29 @@ ConservationCertificate (soul-bound, one per tourist, created by Jahazi)
 
 | Module | Owner | Description |
 |---|---|---|
-| `roles.move` | BahariMRV | AdminCap, ManagerCap, MonitorCap, VerifierCap, ContributionCap |
-| `notary.move` | BahariMRV | ProvenanceAnchor — cryptographic commitment anchoring |
-| `identity.move` | BahariMRV | DID provisioning for users, projects, operators |
-| `project_ledger.move` | BahariMRV | ProjectImpactLedger, PlantingLedgerEntry, ContributionLedgerEntry |
+| `roles.move` | BahariMRV | AdminCap, ManagerCap, MonitorCap, VerifierCap |
+| `notary.move` | BahariMRV | ProvenanceAnchor — cryptographic commitment anchoring — and the shared AnchorRegistry |
+| `mrv_registry.move` | BahariMRV | MRVRegistry, MRVAttestation |
+| `carbon_credit.move` | BahariMRV | CarbonCredit, CarbonCreditRegistry |
+| `project_ledger.move` | BahariMRV | ProjectImpactLedger, PlantingLedgerEntry, ContributionLedgerEntry, ContributionCap |
 | `planting_record.move` | BahariMRV | PlantingRecord — privacy-safe field data summary |
 | `restoration.move` | BahariMRV | RestorationClaimAnchor, RestorationFulfillmentRecord |
 | `certificates.move` | BahariMRV | ConservationCertificate — soul-bound tourist impact NFT |
+
+This table is `ls chain/sources/`: eight modules, and no `identity.move` among them.
+DID provisioning is the separate `bahari_identity` package
+(`0x931ed065a3b38921008d7be033d84605b58db10dfb9bb687ed4d3f8fbda8acf9`), which this
+package does not depend on in `sources/` — only its dev tests reference it.
+
+This table is `ls chain/sources/`: eight modules, and no `identity.move` among them.
+DID provisioning is the separate `bahari_identity` package
+(`0x931ed065a3b38921008d7be033d84605b58db10dfb9bb687ed4d3f8fbda8acf9`), which this
+package does not depend on in `sources/` — only its dev tests reference it.
+
+This table is `ls chain/sources/`: eight modules, and no `identity.move` among them.
+DID provisioning is the separate `bahari_identity` package
+(`0x931ed065a3b38921008d7be033d84605b58db10dfb9bb687ed4d3f8fbda8acf9`), which this
+package does not depend on in `sources/` — only its dev tests reference it.
 
 ---
 
@@ -289,7 +305,7 @@ The executor service is at `BahariMRV/executor/` (TypeScript, `@iota/iota-sdk`).
 
 | Operation | Called when | Move call | Status |
 |---|---|---|---|
-| `provision_identity` | User registered | `identity::provision_identity` | ✅ |
+| `provision_identity` | User registered | `identity::provision_identity` — in `bahari_identity`, **not** `conservation_chain` | ✅ |
 | `anchor` | Provenance event confirmed | `notary::anchor_sponsored` | ✅ |
 | `create_ledger` | Project created | `project_ledger::create_ledger` | ✅ |
 | `link_jahazi` | Project linked to Jahazi | `project_ledger::link_jahazi` | ✅ |
@@ -365,19 +381,30 @@ All new chain operation types and methods are implemented in:
 - `BahariLinkClientService.appendContributionEntry()` — POSTs to `POST /api/v1/chain/contribution-entry`
 - `BahariLinkClientService.issueCertificateOnChain()` — POSTs to `POST /api/v1/chain/issue-certificate`
 - `ConservationProject.iotaLedgerObjectId` — Prisma schema field added
+
+```prisma
 iotaLedgerObjectId  String?  // IOTA ProjectImpactLedger object ID
 ```
 
 ---
 
-## 12. Test coverage required
+## 12. Test coverage — 15 written, 15 passing locally, 0 covered by CI
 
-## 12. Test coverage — ✅ IMPLEMENTED (15/15 passing)
+All tests are in `tests/conservation_chain_tests.move`, and the 15 names in the table
+below are exactly the 15 `fun test_*` in that file (checked 2026-12-31).
 
-All tests are in `tests/conservation_chain_tests.move`. Run with:
+What "passing" means here, because it is not what it looks like: the run needs the
+`bahari_identity` dev-dependency, and that dependency is commented out in the
+committed `chain/Move.toml`. On the committed manifest the command below exits 1 with
+"Invalid 'use'. Unbound module: 'bahari_identity::identity'". The 15/15 result was
+produced on a copy of this package with the dependency restored from a local path
+(see `chain/Move.toml`), and no CI job runs it — `.github/workflows/chain.yml` has a
+job literally named `iota move test (BLOCKED - see job log)` that is gated to
+schedule/dispatch and reports the failure instead of pretending otherwise.
+
 ```bash
 iota move test --skip-fetch-latest-git-deps
-# Test result: OK. Total tests: 15; passed: 15; failed: 0
+# On a copy with bahari_identity pinned: OK. Total tests: 15; passed: 15; failed: 0
 ```
 
 | Test | Description | Status |

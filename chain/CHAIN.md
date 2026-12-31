@@ -1,17 +1,33 @@
 # BahariMRV — conservation_chain Move Package
 
 On-chain contracts for IOTA Rebased Testnet. Handles conservation provenance
-anchoring, IOTA Identity DID provisioning, and soul-bound conservation
-certificates for tourist contributors.
+anchoring, MRV attestations, carbon credit tokens, project impact ledgers, and
+soul-bound conservation certificates for tourist contributors.
+
+IOTA Identity DID provisioning is not in this package. It lives in the separate
+`bahari_identity` package, published on testnet as
+`0x931ed065a3b38921008d7be033d84605b58db10dfb9bb687ed4d3f8fbda8acf9`. See
+`chain/Move.toml` for why it is not a dependency here, and why `iota move test`
+therefore fails on this manifest.
 
 ## Modules
 
+Eight modules, every one of them in `conservation_chain` (`chain/sources/`, measured
+2026-12-31 against the files, not against this table):
+
 | Module | Purpose |
 |---|---|
-| `roles.move` | Role capabilities: AdminCap, ManagerCap, MonitorCap, VerifierCap |
-| `notary.move` | Immutable provenance anchors — evidence_submitted / achieved_unverified / achievement_verified |
-| `identity.move` | IOTA Identity DID provisioning for users, projects, and operators |
-| `certificates.move` | Soul-bound conservation impact certificates for tourist funders |
+| `roles.move` | AdminCap, ManagerCap, MonitorCap, VerifierCap. `init` transfers the AdminCap to the publisher — it is an owned object, not a shared one |
+| `notary.move` | Immutable provenance anchors — evidence_submitted / achieved_unverified / achievement_verified — and the shared `AnchorRegistry` |
+| `mrv_registry.move` | Shared `MRVRegistry` and the `MRVAttestation` objects that link catch and conservation records to proof references |
+| `carbon_credit.move` | Mintable, transferable, retirable `CarbonCredit` tokens and the shared `CarbonCreditRegistry` |
+| `project_ledger.move` | `ProjectImpactLedger` — a shared per-project accumulator written by BahariMRV and Jahazi; also defines `ContributionCap` |
+| `planting_record.move` | `PlantingRecord` — privacy-safe frozen summary of a verified planting event |
+| `restoration.move` | `RestorationClaimAnchor` and `RestorationFulfillmentRecord`, bridging tourist contributions to activities |
+| `certificates.move` | Soul-bound `ConservationCertificate` for tourist funders |
+
+There is no `identity.move` under `chain/sources/`. The DID entry functions the
+executor calls are `bahari_identity::identity`, a different published package.
 
 ## Why not reuse EcoTrack's `plastic_chain`?
 
@@ -79,9 +95,15 @@ IOTA_EXPLORER_URL=https://explorer.rebased.iota.org/testnet
 
 ### After deployment: extract shared object IDs
 
-The `init` functions create two shared objects on deployment:
-- `AnchorRegistry` (from notary.move)
-- `IdentityRegistry` (from identity.move)
+Three `init` functions each create one shared object when this package is published:
+- `AnchorRegistry` (`sources/notary.move:110`)
+- `MRVRegistry` (`sources/mrv_registry.move:100`)
+- `CarbonCreditRegistry` (`sources/carbon_credit.move:125`)
+
+`sources/roles.move:64` also runs at publish, but it transfers `AdminCap` to the
+sender rather than sharing it. `IdentityRegistry` is not created here at all — it was
+created by the `bahari_identity` package's own `init`, so its object id comes from
+that earlier publish transaction.
 
 These object IDs are needed by the executor service. Find them in the publish
 transaction output under "Created Objects", or query:
@@ -90,10 +112,14 @@ transaction output under "Created Objects", or query:
 iota client objects --address $(iota client active-address)
 ```
 
-Set in executor service config:
+Set in executor service config. All four are read at `executor/src/index.ts:40-43`,
+and the handler that needs one throws rather than guessing: `ANCHOR_` at `:311`,
+`IDENTITY_` at `:225`, `CARBON_CREDIT_` at `:725`, `MRV_` at `:841`.
 ```bash
-ANCHOR_REGISTRY_OBJECT_ID=<object ID>
-IDENTITY_REGISTRY_OBJECT_ID=<object ID>
+ANCHOR_REGISTRY_OBJECT_ID=<object ID>          # created by this package
+MRV_REGISTRY_OBJECT_ID=<object ID>             # created by this package
+CARBON_CREDIT_REGISTRY_OBJECT_ID=<object ID>   # created by this package
+IDENTITY_REGISTRY_OBJECT_ID=<object ID>        # from the bahari_identity publish tx
 ```
 
 ## Local development version mismatch

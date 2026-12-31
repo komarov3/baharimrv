@@ -71,5 +71,7 @@ echo "  IOTA_EXECUTOR_URL=<your executor service URL>"
 echo "  IOTA_EXPLORER_URL=https://explorer.rebased.iota.org/testnet"
 echo "═══════════════════════════════════════════"
 echo ""
-echo "Find shared object IDs (AnchorRegistry, IdentityRegistry):"
+echo "Find the shared object IDs this package creates (AnchorRegistry,",
+echo "  MRVRegistry, CarbonCreditRegistry). IdentityRegistry is NOT one of them —",
+echo "  it came from the separate bahari_identity package."
 echo "  iota client objects --address \$(iota client active-address)"
