@@ -18,7 +18,10 @@
     "test": "npm run test:api && npm run test:web",
     "test:api": "cd backend && go test ./...",
     "test:web": "npm run test --workspace baharimrv-web",
-    "typecheck": "npm run typecheck --workspace baharimrv-web"
+    "typecheck": "npm run typecheck --workspace baharimrv-web",
+    "lint:web": "npm run lint --workspace baharimrv-web",
+    "lint:admin": "npm run lint --workspace baharimrv-admin-dashboard",
+    "lint": "npm run lint:web && npm run lint:admin"
   },
   "engines": {
     "node": ">=22"

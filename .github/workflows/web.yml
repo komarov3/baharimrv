@@ -12,9 +12,11 @@
 #   * web/package.json scripts: dev, build ("tsc --noEmit && vite build"), typecheck,
 #     test ("vitest run"), test:watch.
 #   * admin-dashboard/package.json scripts: dev, build, typecheck, test.
-#   * Neither package has a lint script and neither has an ESLint config file
-#     (no web/.eslintrc*, no web/eslint.config.*), so there is NO lint step here.
-#     Introducing a linter is tracked in TODO.md rather than pretended at.
+#   * Both packages now have a lint script and a flat ESLint config (web/eslint.config.js,
+#     admin-dashboard/eslint.config.js), added 2027-01-01 with eslint 9.39.5, typescript-eslint
+#     8.79.0, eslint-plugin-react-hooks 5.2.0 and eslint-plugin-react-refresh 0.4.26. Both exit 0:
+#     web reports 0 errors / 3 warnings, admin-dashboard 0 errors / 56 warnings, and only the
+#     error half of that is a gate. The warning counts are TODO.md item 13's, not a passing score.
 # Tests that exist, counted from the tree rather than recalled: web has 2 spec files with
 #   10 `it`/`test` declarations (src/lib/environment.test.ts, src/lib/api.refresh.test.ts);
 #   admin-dashboard has 3 with 23 (src/lib/adminActions.test.ts 15, src/lib/useApiData.test.ts
@@ -73,6 +75,10 @@ jobs:
       - name: npm ci
         run: npm ci --no-audit --no-fund
 
+      # Warnings do not fail this step; 3 exist in web and 56 in admin-dashboard. Errors do.
+      - name: Lint
+        run: npm run lint --workspace baharimrv-web
+
       - name: Typecheck
         run: npm run typecheck --workspace baharimrv-web
 
@@ -105,6 +111,9 @@ jobs:
 
       - name: npm ci
         run: npm ci --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint --workspace baharimrv-admin-dashboard
 
       - name: Typecheck
         run: npm run typecheck --workspace baharimrv-admin-dashboard
