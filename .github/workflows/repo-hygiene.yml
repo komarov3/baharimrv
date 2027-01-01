@@ -3,7 +3,15 @@
 # Added 2027-01-01. Nothing in this workflow has run on a GitHub runner; item 1 is still
 # open, so "verified" below means verified on the macOS arm64 machine that wrote it.
 # What was run, verbatim, against this repository:
-#   bash scripts/check-tracked-artifacts.sh  -> exit 0, "ALL CLEAN (647 tracked files)"
+#   bash scripts/check-tracked-artifacts.sh  -> exit 0, "ALL CLEAN (649 tracked files)"
+# The 649 is what `git ls-files` counts at 48e122e, the commit that added this file and the gate
+# itself: item 22 removed 26 tracked artifacts and added 2, so the earlier 647 is not reproducible
+# from any commit and the number is pinned here rather than quoted bare.
+#   python3 -I scripts/check-migration-parity.py  -> exit 0, "MIGRATION PARITY OK (static half;
+#       live half skipped)" - which is exactly the migration-parity job below, no DSN on purpose.
+#   python3 -I scripts/check-migration-parity.py --pg-dsn <local Postgres 16.9>  -> exit 0 on the
+#       fixed tree ("same 59 tables", "same column names on all 59 shared tables", "same 115
+#       uniqueness shapes") and 3 findings on the tree before this slice - TODO.md item 14.
 # It was also run against a `git archive a5002e0^` tree, where it exits 1 and names
 # backend/tmp-mrv-server as tracked-but-ignored - the exact silent no-op TODO item 19
 # describes - plus backend/server (26,302,834 bytes), which item 19 left behind.
@@ -30,6 +38,34 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # TODO.md item 14. The live half of the gate needs a Postgres server and runs in the
+  # postgres-parity job of go.yml instead. This is the half that needs no service at all: pairing
+  # by change name, the single declared Postgres-only exception, the number-offset rule, and
+  # INSERT OR IGNORE vs unqualified ON CONFLICT DO NOTHING on every pair.
+  migration-parity:
+    name: the two embedded migration sets describe one schema
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: static parity checks
+        shell: bash
+        # pipefail for the same reason as go.yml:76-81: tee alone would make a failing gate green.
+        run: |
+          set -euo pipefail
+          python3 -I scripts/check-migration-parity.py | tee "$RUNNER_TEMP/parity.txt"
+
+      - name: publish the findings
+        shell: bash
+        if: always()
+        run: |
+          {
+            echo "## Migration parity (static half)"
+            echo '```'
+            cat "$RUNNER_TEMP/parity.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   tracked-artifacts:
     name: no build output, dev databases or dead ignore rules
     runs-on: ubuntu-latest
@@ -39,7 +75,7 @@ jobs:
       - name: check tracked files
         shell: bash
         # pipefail is required: GitHub's default `bash -e {0}` leaves the pipeline's status as
-        # tee's, which would turn a failing gate into a green check - the same reason go.yml:74-79
+        # tee's, which would turn a failing gate into a green check - the same reason go.yml:76-81
         run: |
           set -euo pipefail
           bash scripts/check-tracked-artifacts.sh | tee "$RUNNER_TEMP/hygiene.txt"

@@ -28,6 +28,7 @@ on:
       - "backend/go.mod"
       - "backend/go.sum"
       - "backend/internal/database/migrations/**"
+      - "scripts/check-migration-parity.py"
       - ".github/workflows/go.yml"
   pull_request:
     paths:
@@ -35,6 +36,7 @@ on:
       - "backend/go.mod"
       - "backend/go.sum"
       - "backend/internal/database/migrations/**"
+      - "scripts/check-migration-parity.py"
       - ".github/workflows/go.yml"
   workflow_dispatch:
 
@@ -156,8 +158,10 @@ jobs:
           echo "Repository is gofmt-clean."
 
   # NOT part of push/PR runs: no container runtime on the authoring machine can start the
-  # `postgres:16` image, so this stays opt-in. Its command has nonetheless run against a
-  # Postgres 16.9 built from source, which is what found the 000019 bug (TODO.md item 14).
+  # `postgres:16` image, so this stays opt-in. Its commands have nonetheless run against a
+  # Postgres 16.9 built from source, which is what found the 000019 bug (TODO.md item 14). The
+  # parity step below was run that way too, against a DSN on port 54329 rather than the service's
+  # 5432 - the only difference between the two lines. Nothing here has run on a GitHub runner.
   postgres-parity:
     name: Postgres migration parity (manual)
     if: github.event_name == 'workflow_dispatch'
@@ -184,6 +188,23 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - name: migration parity gate (live, both engines)
+        shell: bash
+        env:
+          BAHARIMRV_TEST_POSTGRES_DSN: "postgresql://baharimrv:baharimrv@127.0.0.1:5432/baharimrv_test?sslmode=disable"
+        # Applies the postgres set to a throwaway schema and the sqlite set to a temp file, then
+        # diffs table names, per-table column names and uniqueness shapes. --require-live so a
+        # missing service turns red instead of skipping green. psql ships on ubuntu-latest, but the
+        # install branch is explicit because no job in this repository has ever run on a runner
+        # (TODO.md item 1), so that assumption is stated rather than trusted.
+        run: |
+          set -euo pipefail
+          command -v psql >/dev/null 2>&1 || {
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends postgresql-client
+          }
+          psql --version
+          python3 -I ../scripts/check-migration-parity.py --require-live
       - name: go test (Postgres DSN set)
         env:
           # lib/pq-free DSN; migrations run from

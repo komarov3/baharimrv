@@ -261,6 +261,100 @@ func TestSplitKeepsThePostgresDoBlockWhole(t *testing.T) {
 	}
 }
 
+// TestNoSemicolonInsideMigrationComments pins the defect this slice really hit. splitStatements
+// cuts on every semicolon it cannot attribute to a quoted literal or a dollar-quoted body, and it
+// has no notion of a comment, so a semicolon written in prose ends the statement early and hands
+// the driver a fragment starting mid-sentence. Two PARITY comments added for TODO.md item 14 did
+// that, and database.Open failed with `syntax error at or near "this"` on
+// 000026_backfill_jahazi_index.sql. Nothing upstream could see it: psql reads a whole file, so
+// Postgres accepted the comment, which is why scripts/check-migration-parity.py carries the same
+// rule as a static check rather than relying on its live half to notice.
+func TestNoSemicolonInsideMigrationComments(t *testing.T) {
+	for _, driver := range []string{"postgres", "sqlite"} {
+		entries, err := migrationFiles.ReadDir("migrations/" + driver)
+		if err != nil {
+			t.Fatalf("list %s migrations: %v", driver, err)
+		}
+		for _, entry := range entries {
+			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".sql") {
+				continue
+			}
+			contents, err := migrationFiles.ReadFile("migrations/" + driver + "/" + entry.Name())
+			if err != nil {
+				t.Fatalf("read %s: %v", entry.Name(), err)
+			}
+			for _, at := range semicolonsInsideComments(string(contents)) {
+				t.Errorf("%s/%s:%d:%d: a `;` inside a comment ends its statement early; reword the comment",
+					driver, entry.Name(), at.line, at.column)
+			}
+		}
+	}
+}
+
+type commentRune struct{ line, column int }
+
+// semicolonsInsideComments reports every `;` that sits inside a `--` line comment or a /* */ block
+// comment. Quote and dollar-quoted skipping mirrors splitStatements exactly, because the point is to
+// predict what that function does, not what a SQL parser would accept. A `--` inside a string
+// literal is therefore not a comment, and a `;` inside a real statement is not a finding.
+func semicolonsInsideComments(contents string) []commentRune {
+	runes := []rune(contents)
+	var found []commentRune
+	line, lineStart := 1, 0
+	// advance walks over runes[from:to] updating the line cursor for embedded newlines.
+	advance := func(from, to int) {
+		for j := from; j < to && j < len(runes); j++ {
+			if runes[j] == '\n' {
+				line++
+				lineStart = j + 1
+			}
+		}
+	}
+	for i := 0; i < len(runes); i++ {
+		character := runes[i]
+		switch {
+		case character == '\n':
+			line++
+			lineStart = i + 1
+		case character == '\'' || character == '"':
+			end := quotedEnd(runes, i)
+			advance(i, end)
+			i = end - 1
+		case character == '$':
+			if end := dollarQuotedEnd(runes, i); end > i {
+				advance(i, end)
+				i = end - 1
+			}
+		case character == '-' && i+1 < len(runes) && runes[i+1] == '-':
+			for j := i; j < len(runes) && runes[j] != '\n'; j++ {
+				if runes[j] == ';' {
+					found = append(found, commentRune{line: line, column: j - lineStart + 1})
+				}
+			}
+		case character == '/' && i+1 < len(runes) && runes[i+1] == '*':
+			for j := i + 2; j+1 < len(runes); j++ {
+				if runes[j] == '\n' {
+					line++
+					lineStart = j + 1
+					continue
+				}
+				if runes[j] == '*' && runes[j+1] == '/' {
+					break
+				}
+				if runes[j] == ';' {
+					found = append(found, commentRune{line: line, column: j - lineStart + 1})
+				}
+			}
+			// step past the block so its contents are not re-read as SQL
+			for i < len(runes) && !(runes[i] == '*' && i+1 < len(runes) && runes[i+1] == '/') {
+				i++
+			}
+			i++
+		}
+	}
+	return found
+}
+
 func TestSplitStatements(t *testing.T) {
 	cases := []struct {
 		name string

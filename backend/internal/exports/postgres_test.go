@@ -36,17 +36,23 @@ func openPostgresFixtureDB(t *testing.T) *gorm.DB {
 		t.Fatalf("create schema: %v", err)
 	}
 	if pool, err := admin.DB(); err == nil {
+		// Registered first so it runs last: cleanups unwind in reverse order, and the pool has to
+		// outlive the DROP SCHEMA that goes through it.
 		t.Cleanup(func() { _ = pool.Close() })
 	}
+	// The drop is registered before database.Open applies the migrations, because Open is the call
+	// that fails. A migration error aborts this fixture with t.Fatalf, and a cleanup registered after
+	// it would never be registered at all - which is how eight exports_* schemas survived the run
+	// that TODO.md item 14 records as the semicolon defect.
+	t.Cleanup(func() {
+		if err := admin.Exec("DROP SCHEMA IF EXISTS " + schema + " CASCADE").Error; err != nil {
+			t.Errorf("drop schema %s: %v", schema, err)
+		}
+	})
 	db, err := database.Open(dsn+"&search_path="+schema, false)
 	if err != nil {
 		t.Fatalf("migrate into %s: %v", schema, err)
 	}
-	t.Cleanup(func() {
-		if err := db.Exec("DROP SCHEMA " + schema + " CASCADE").Error; err != nil {
-			t.Errorf("drop schema %s: %v", schema, err)
-		}
-	})
 	var current string
 	if err := db.Raw("SELECT current_schema()").Scan(&current).Error; err != nil {
 		t.Fatalf("current_schema: %v", err)
@@ -70,8 +76,10 @@ func TestPostgresDownloadWindowClosesAndRemovesTheFile(t *testing.T) {
 }
 
 // TestPostgresDialectSpecificMigrationsTook is the ledger check: the Postgres set carries
-// one change SQLite has no twin for, and the newest migration must actually have reached
-// the schema rather than only being recorded as applied.
+// one change SQLite has no twin for, and the newest migrations must actually have reached
+// the schema rather than only being recorded as applied. 000026 is the parity backfill from
+// TODO.md item 14, so its index is checked here too; scripts/check-migration-parity.py is what
+// proves both dialects converge, and this is the Go-side proof Postgres took the change at all.
 func TestPostgresDialectSpecificMigrationsTook(t *testing.T) {
 	db := openPostgresFixtureDB(t)
 	var versions []string
@@ -79,7 +87,10 @@ func TestPostgresDialectSpecificMigrationsTook(t *testing.T) {
 		t.Fatalf("read ledger: %v", err)
 	}
 	joined := strings.Join(versions, "\n")
-	for _, want := range []string{"000001_init.sql", "000010_satellite_tile_zoom.sql", "000025_location_mocked.sql"} {
+	for _, want := range []string{
+		"000001_init.sql", "000010_satellite_tile_zoom.sql",
+		"000025_location_mocked.sql", "000026_backfill_jahazi_index.sql",
+	} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("migration %s never recorded itself (ledger has %d rows)", want, len(versions))
 		}
@@ -99,5 +110,15 @@ func TestPostgresDialectSpecificMigrationsTook(t *testing.T) {
 		if found != 1 {
 			t.Fatalf("%s.%s missing from a migrated Postgres schema", column.table, column.name)
 		}
+	}
+	var idx int
+	if err := db.Raw(
+		"SELECT COUNT(*) FROM pg_indexes WHERE schemaname = current_schema() AND indexname = ?",
+		"idx_restoration_requests_matched_activity_id",
+	).Scan(&idx).Error; err != nil {
+		t.Fatalf("inspect the parity index: %v", err)
+	}
+	if idx != 1 {
+		t.Fatalf("idx_restoration_requests_matched_activity_id missing from a migrated Postgres schema")
 	}
 }
