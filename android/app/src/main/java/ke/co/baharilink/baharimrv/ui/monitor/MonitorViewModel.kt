@@ -304,15 +304,15 @@ class MonitorViewModel @Inject constructor(
                 noteReferenceIssue("activities", UiText(R.string.mon_notice_activities_load, listOf(error.readableMessageText())))
             }
 
-            // Merge server-submitted history for this project's activities (bounded to 10).
+            // Merge server-submitted history for all of this project's activities; surface partial failure.
             val merged = runCatching {
                 repository.mergeServerHistory(
                     activityIds = activities.map { it.id },
                     projectId = projectId,
                     plotIdByActivityId = activities.associate { it.id to it.plotId },
                 )
-            }.getOrDefault(false)
-            if (merged) noteReferenceIssue("history", null)
+            }.getOrElse { if (it is CancellationException) throw it else false }
+            noteReferenceIssue("history", if (merged) null else UiText(R.string.mon_notice_history_refresh))
         }
     }
 

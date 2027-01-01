@@ -30,7 +30,7 @@ import (
 // MaxRows bounds one artefact. An unbounded export of monitoring_records would be
 // written to the same disk that holds evidence, and the admin console has no use for
 // more than a few tens of thousands of rows; RowCount records what was actually
-// written so truncation is visible instead of silent.
+// written. A capped job and an exact-boundary register share the same RowCount.
 const MaxRows = 50000
 
 const (

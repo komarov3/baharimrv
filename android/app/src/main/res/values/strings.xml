@@ -1848,4 +1848,5 @@
     <string name="mon_coord_ack_body">%1$s. The record keeps this flag and a reviewer sees it. Save these observations anyway?</string>
     <string name="mon_coord_ack_confirm">Confirm and save</string>
     <string name="mon_coord_ack_back">Go back</string>
+    <string name="mon_notice_history_refresh">Server history could not be fully refreshed; some activity records may be missing</string>
 </resources>

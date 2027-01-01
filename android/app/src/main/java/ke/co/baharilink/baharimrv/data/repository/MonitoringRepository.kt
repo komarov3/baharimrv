@@ -634,9 +634,9 @@ class MonitoringRepository @Inject constructor(
     }
 
     /**
-     * Pulls server records for a bounded list of activities and merges them into
-     * Room without clobbering conflicts or overwriting rows updated concurrently.
-     * Returns true when all requested activity fetches succeeded online.
+     * Pulls server records for every distinct activity id given, with nothing dropped by
+     * position, into Room without clobbering conflicts or overwriting rows updated
+     * concurrently. Returns true when all requested activity fetches succeeded online.
      */
     suspend fun mergeServerHistory(
         activityIds: List<String>,
@@ -645,8 +645,8 @@ class MonitoringRepository @Inject constructor(
     ): Boolean = withContext(Dispatchers.IO) {
         val currentUserId = owner() ?: return@withContext false
         var allSucceeded = true
-        val boundedIds = activityIds.filter { it.isNotBlank() }.distinct().take(MAX_HISTORY_ACTIVITIES)
-        for (activityId in boundedIds) {
+        val ids = activityIds.filter { it.isNotBlank() }.distinct()
+        for (activityId in ids) {
             val remote = try {
                 api.activityMonitoringRecords(activityId)
             } catch (cancelled: CancellationException) {
@@ -772,7 +772,6 @@ class MonitoringRepository @Inject constructor(
     companion object {
         const val SCHEMA_VERSION = 1
         const val MAX_OBSERVATIONS_LENGTH = 4000
-        private const val MAX_HISTORY_ACTIVITIES = 10
         // Process-wide lock: manual sync and WorkManager must never run concurrently.
         private val syncMutex = Mutex()
     }

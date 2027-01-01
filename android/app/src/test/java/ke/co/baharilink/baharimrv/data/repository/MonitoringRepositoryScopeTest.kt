@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import java.util.concurrent.TimeUnit
 import ke.co.baharilink.baharimrv.data.local.BahariMrvDatabase
+import ke.co.baharilink.baharimrv.R
 import ke.co.baharilink.baharimrv.data.local.EvidenceEntity
 import ke.co.baharilink.baharimrv.data.local.EvidenceKind
 import ke.co.baharilink.baharimrv.data.local.EvidenceUploadState
@@ -32,11 +33,13 @@ import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -233,6 +236,93 @@ class MonitoringRepositoryScopeTest {
             assertTrue(File(context.filesDir, "evidence/legacy/media").exists())
         } finally {
             db.close()
+        }
+    }
+
+    private fun historyRowJson(serverId: String, clientId: String) = """
+        [{"id":"$serverId","clientId":"$clientId","monitorId":"monitor-a","species":"Rhizophora mucronata","plantedCount":10,"aliveCount":9,"averageHeightMetres":"1.4","syncStatus":"submitted"}]
+    """.trimIndent()
+
+    @Test
+    fun serverHistoryPullsEveryActivityAndMergesItOnce() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, BahariMrvDatabase::class.java).build()
+        val owner = Owner("monitor-a")
+        try {
+            val repository = MonitoringRepository(
+                context, db, db.monitoringDao(), db.evidenceDao(), api, NoopScheduler(), owner,
+                AuthRepository(api, Secrets(), owner),
+            )
+            val ids = (1..25).map { "act-%02d".format(it) }
+            ids.forEach { id ->
+                server.enqueue(MockResponse().setHeader("Content-Type", "application/json")
+                    .setBody(historyRowJson("srv-$id", "c-$id")))
+            }
+            val input = listOf("") + ids + listOf(ids.first())
+            assertTrue(repository.mergeServerHistory(input, "p1", ids.associateWith { "plot-$it" }))
+            assertEquals(25, server.requestCount)
+            val paths = (1..25).map { requireNotNull(server.takeRequest(2, TimeUnit.SECONDS)).path }
+            assertEquals(ids.map { "/api/v1/activities/$it/monitoring-records" }, paths)
+            val rows = db.monitoringDao().allRecords("monitor-a")
+            assertEquals(25, rows.size)
+            val last = rows.first { it.activityId == "act-25" }
+            assertEquals("srv-act-25", last.serverId)
+            assertEquals("plot-act-25", last.plotId)
+            assertEquals("c-act-25", last.clientId)
+
+            // A second refresh of the same project re-fetches everything and inserts no duplicates.
+            repeat(25) { server.enqueue(MockResponse().setHeader("Content-Type", "application/json").setBody("[]")) }
+            assertTrue(repository.mergeServerHistory(ids, "p1"))
+            assertEquals(50, server.requestCount)
+            assertEquals(25, db.monitoringDao().allRecords("monitor-a").size)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun aFailedActivityLeavesOthersMergedAndReportsFalse() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, BahariMrvDatabase::class.java).build()
+        val owner = Owner("monitor-a")
+        try {
+            val repository = MonitoringRepository(
+                context, db, db.monitoringDao(), db.evidenceDao(), api, NoopScheduler(), owner,
+                AuthRepository(api, Secrets(), owner),
+            )
+            val ids = (1..23).map { "act-%02d".format(it) }
+            val failed = setOf("act-05", "act-23")
+            ids.forEach { id ->
+                if (id in failed) {
+                    server.enqueue(MockResponse().setResponseCode(503).setBody("{}"))
+                } else {
+                    server.enqueue(MockResponse().setHeader("Content-Type", "application/json")
+                        .setBody(historyRowJson("srv-$id", "c-$id")))
+                }
+            }
+            assertFalse("two failed fetches must not report full success", repository.mergeServerHistory(ids, "p1"))
+            assertEquals(23, server.requestCount)
+            assertEquals(21, db.monitoringDao().allRecords("monitor-a").size)
+            assertTrue(db.monitoringDao().allRecords("monitor-a").none { it.activityId == "act-23" })
+
+            // Signed-out / unknown owner stays refused without any network call.
+            owner.id = null
+            assertFalse(repository.mergeServerHistory(ids, "p1"))
+            assertEquals(23, server.requestCount)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun theHistoryNoticeHasBothLocales() {
+        val en = context.getString(R.string.mon_notice_history_refresh)
+        assertTrue(en.contains("Server history"))
+        RuntimeEnvironment.setQualifiers("+sw")
+        try {
+            val sw = context.getString(R.string.mon_notice_history_refresh)
+            assertEquals("Imeshindikana kusasisha rekodi za seva kikamilifu; baadhi ya rekodi za shughuli zinaweza kukosekana", sw)
+            assertNotEquals(en, sw)
+        } finally {
+            RuntimeEnvironment.setQualifiers("")
         }
     }
 }

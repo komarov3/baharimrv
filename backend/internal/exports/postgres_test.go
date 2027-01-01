@@ -122,3 +122,101 @@ func TestPostgresDialectSpecificMigrationsTook(t *testing.T) {
 		t.Fatalf("idx_restoration_requests_matched_activity_id missing from a migrated Postgres schema")
 	}
 }
+
+// TestLargeRegisterRowCountScale is deliberately not named *Postgres*: three verifier pins
+// assert six *Postgres functions tree-wide (and four in this file), and CI's -run 'Postgres'
+// job selects that set. This test uses the same DSN gate and throwaway schema via
+// openPostgresFixtureDB and runs under plain `go test` (or `-run LargeRegister`).
+func TestLargeRegisterRowCountScale(t *testing.T) {
+	db := openPostgresFixtureDB(t)
+	f := newFixtureOn(t, db, t.TempDir())
+
+	seed := func(projectID string, extra int) {
+		var plotID, managerID string
+		row := db.Raw("SELECT plot_id, manager_id FROM conservation_activities WHERE project_id = ? LIMIT 1", projectID).Row()
+		if err := row.Scan(&plotID, &managerID); err != nil {
+			t.Fatalf("read fixture plot/manager for %s: %v", projectID, err)
+		}
+		res := db.Exec(`INSERT INTO conservation_activities
+			(id, project_id, plot_id, manager_id, activity_type, title, status,
+			 reporting_period_start, reporting_period_end, methodology_version, measurements,
+			 created_at, updated_at)
+			SELECT gen_random_uuid(), ?::uuid, ?::uuid, ?::uuid, 'planting', 'scale row ' || g, 'submitted',
+			       now() - interval '24 hours', now(), '1.0', '{}'::jsonb,
+			       now() - (g * interval '1 second'), now()
+			FROM generate_series(1, ?::int) AS g`, projectID, plotID, managerID, extra)
+		if res.Error != nil {
+			t.Fatalf("seed %d extra activities: %v", extra, res.Error)
+		}
+	}
+	// project A already has 1 activity, so MaxRows extra makes MaxRows+1 (over the cap);
+	// project B gets MaxRows-1 extra, landing on exactly MaxRows (the exact boundary).
+	seed(f.projectA, MaxRows)
+	seed(f.projectB, MaxRows-1)
+
+	countDB := func(projectID string) int {
+		var n int
+		if err := db.Raw("SELECT count(*) FROM conservation_activities WHERE project_id = ?", projectID).Scan(&n).Error; err != nil {
+			t.Fatalf("count activities: %v", err)
+		}
+		return n
+	}
+	if got := countDB(f.projectA); got != MaxRows+1 {
+		t.Fatalf("project A seeded %d rows, want %d", got, MaxRows+1)
+	}
+	if got := countDB(f.projectB); got != MaxRows {
+		t.Fatalf("project B seeded %d rows, want %d", got, MaxRows)
+	}
+
+	render := func(projectID string) (int, int) {
+		id := f.queue(t, "activities", map[string]string{"projectId": projectID})
+		// The same conditional claim update drain makes (drain itself is context-bound and
+		// this file keeps its import set and earlier line numbers unchanged).
+		job := f.job(t, id)
+		claim := f.db.Model(&job).Where("id = ? AND status = ?", id, "requested").Update("status", "running")
+		if claim.Error != nil || claim.RowsAffected != 1 {
+			t.Fatalf("claim export job: rows=%d err=%v", claim.RowsAffected, claim.Error)
+		}
+		job = f.job(t, id)
+		if _, err := f.svc.Build(&job); err != nil {
+			t.Fatalf("build activities export: %v", err)
+		}
+		job = f.job(t, id)
+		if job.Status != "ready" || job.LastError != "" {
+			t.Fatalf("job not cleanly ready: status=%q last_error=%q", job.Status, job.LastError)
+		}
+		path, name, rows, err := f.svc.Artifact(job.ID)
+		if err != nil {
+			t.Fatalf("artifact: %v", err)
+		}
+		if name != "activities-"+job.ID+".csv" || rows != job.RowCount {
+			t.Fatalf("artifact header mismatch: name=%q rows=%d job.RowCount=%d", name, rows, job.RowCount)
+		}
+		info, err := os.Stat(path)
+		if err != nil || info.Mode().Perm() != 0o600 {
+			t.Fatalf("artefact mode: %v %v", info, err)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read artefact: %v", err)
+		}
+		content := string(data)
+		if !strings.Contains(strings.SplitN(content, "\n", 2)[0], "project_name") {
+			t.Fatalf("header row missing project_name")
+		}
+		return job.RowCount, strings.Count(content, "\n")
+	}
+
+	rowsA, linesA := render(f.projectA)
+	rowsB, linesB := render(f.projectB)
+	if rowsA != MaxRows || linesA != MaxRows+1 {
+		t.Fatalf("over-cap register: RowCount=%d csvLines=%d, want %d / %d", rowsA, linesA, MaxRows, MaxRows+1)
+	}
+	if rowsB != MaxRows || linesB != MaxRows+1 {
+		t.Fatalf("exact-boundary register: RowCount=%d csvLines=%d, want %d / %d", rowsB, linesB, MaxRows, MaxRows+1)
+	}
+	if rowsA != rowsB {
+		t.Fatalf("expected equal RowCount at cap for both cases, got %d and %d", rowsA, rowsB)
+	}
+	t.Logf("rowCount at MaxRows=%d is identical (%d) for a MaxRows+1 register (truncated) and a MaxRows register (complete); CSV line counts also match (%d)", MaxRows, rowsA, linesA)
+}

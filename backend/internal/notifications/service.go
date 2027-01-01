@@ -21,9 +21,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/baharilink/baharimrv/internal/models"
@@ -33,9 +36,11 @@ import (
 
 // Service sends notifications through available channels and persists them in DB.
 type Service struct {
-	db         *gorm.DB
-	httpClient *http.Client
-	logger     *slog.Logger
+	db           *gorm.DB
+	httpClient   *http.Client
+	logger       *slog.Logger
+	smsBaseURL   string
+	emailBaseURL string
 }
 
 // NewService creates a notification service. When provider credentials are
@@ -43,9 +48,11 @@ type Service struct {
 // without external services.
 func NewService(db *gorm.DB) *Service {
 	return &Service{
-		db:         db,
-		httpClient: &http.Client{Timeout: 15 * time.Second},
-		logger:     slog.Default().With("component", "notifications"),
+		db:           db,
+		httpClient:   &http.Client{Timeout: 15 * time.Second},
+		logger:       slog.Default().With("component", "notifications"),
+		smsBaseURL:   "https://api.twilio.com",
+		emailBaseURL: "https://api.resend.com",
 	}
 }
 
@@ -85,14 +92,28 @@ func (s *Service) Notify(ctx context.Context, userID, title, body, notifType str
 
 	// SMS (Twilio) and email (Resend) are best-effort side effects of the same
 	// event; an unread in-app row survives either one failing.
+	// External sends outlive the caller's request, so detach cancellation (nil-safe:
+	// some tests pass a nil context); httpClient.Timeout still bounds each call.
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx = context.WithoutCancel(ctx)
 	if user.Phone != "" {
-		go s.sendSMS(user.Phone, body)
+		go func(to string) {
+			if err := s.sendSMS(ctx, to, body); err != nil {
+				s.logger.Error("external SMS not accepted by provider", "userId", userID, "error", err)
+			}
+		}(user.Phone)
 	}
 	if user.Email != "" {
-		go s.sendEmail(user.Email, title, body)
+		go func(to string) {
+			if err := s.sendEmail(ctx, to, title, body); err != nil {
+				s.logger.Error("external email not accepted by provider", "userId", userID, "error", err)
+			}
+		}(user.Email)
 	}
 
-	s.logger.Info("notification sent", "userId", userID, "type", notifType, "id", notif.ID)
+	s.logger.Info("in-app notification persisted", "userId", userID, "type", notifType, "id", notif.ID)
 	return nil
 }
 
@@ -194,30 +215,83 @@ func (s *Service) NotifyCertificateIssued(ctx context.Context, pmID, certCode, t
 
 // ── Channel implementations ──────────────────────────────────────────────────
 
-func (s *Service) sendSMS(to, message string) {
+// sendSMS posts to Twilio's Messages endpoint when all three Twilio variables are set.
+// A nil return with credentials set means Twilio accepted the message into its queue
+// (HTTP 2xx) — never that a handset received it. Without complete credentials it logs
+// a [DEV] line and sends nothing.
+func (s *Service) sendSMS(ctx context.Context, to, message string) error {
 	sid := os.Getenv("TWILIO_ACCOUNT_SID")
 	token := os.Getenv("TWILIO_AUTH_TOKEN")
 	from := os.Getenv("TWILIO_FROM_NUMBER")
 
 	if sid == "" || token == "" || from == "" {
-		s.logger.Debug("[DEV] SMS notification", "to", to, "body", message)
-		return
+		s.logger.Debug("[DEV] SMS notification (not sent externally; Twilio credentials incomplete)", "to", to, "body", message)
+		return nil
 	}
 
-	// Twilio SMS send (same pattern as Jahazi's NotificationService)
-	_ = sid // actual Twilio integration deferred to production setup
-	s.logger.Debug("SMS sent", "to", to, "body", message)
+	form := url.Values{"To": {to}, "From": {from}, "Body": {message}}
+	endpoint := strings.TrimRight(s.smsBaseURL, "/") + "/2010-04-01/Accounts/" + url.PathEscape(sid) + "/Messages.json"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
+	if err != nil {
+		return fmt.Errorf("build Twilio request: %w", err)
+	}
+	req.SetBasicAuth(sid, token)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("Twilio send: %w", err)
+	}
+	defer resp.Body.Close()
+	snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("Twilio returned %s: %s", resp.Status, strings.TrimSpace(string(snippet)))
+	}
+	s.logger.Info("SMS accepted by Twilio", "to", to, "status", resp.StatusCode)
+	return nil
 }
 
-func (s *Service) sendEmail(to, subject, body string) {
+// defaultEmailFrom is Resend's documented shared sender for unverified domains;
+// set RESEND_FROM to a sender on a verified domain for production delivery.
+const defaultEmailFrom = "BahariMRV <onboarding@resend.dev>"
+
+// sendEmail posts to Resend's /emails API when RESEND_API_KEY is set. A nil return
+// means Resend accepted the message (HTTP 2xx), not that it reached an inbox.
+func (s *Service) sendEmail(ctx context.Context, to, subject, body string) error {
 	key := os.Getenv("RESEND_API_KEY")
 	if key == "" {
-		s.logger.Debug("[DEV] Email notification", "to", to, "subject", subject)
-		return
+		s.logger.Debug("[DEV] Email notification (not sent externally; RESEND_API_KEY unset)", "to", to, "subject", subject)
+		return nil
 	}
+	from := os.Getenv("RESEND_FROM")
+	if from == "" {
+		from = defaultEmailFrom
+	}
+	payload, err := json.Marshal(map[string]any{
+		"from": from, "to": []string{to}, "subject": subject, "text": body,
+	})
+	if err != nil {
+		return fmt.Errorf("encode Resend payload: %w", err)
+	}
+	endpoint := strings.TrimRight(s.emailBaseURL, "/") + "/emails"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(string(payload)))
+	if err != nil {
+		return fmt.Errorf("build Resend request: %w", err)
+	}
+	req.Header.Set("Authorization", "Bearer "+key)
+	req.Header.Set("Content-Type", "application/json")
 
-	// Resend email send
-	s.logger.Debug("Email sent", "to", to, "subject", subject)
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("Resend send: %w", err)
+	}
+	defer resp.Body.Close()
+	snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("Resend returned %s: %s", resp.Status, strings.TrimSpace(string(snippet)))
+	}
+	s.logger.Info("Email accepted by Resend", "to", to, "status", resp.StatusCode)
+	return nil
 }
 
 // ── Reading the feed ─────────────────────────────────────────────────────────

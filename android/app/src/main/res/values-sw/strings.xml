@@ -1827,4 +1827,5 @@
     <string name="mon_coord_ack_body">%1$s. Rekodi itabaki na alama hii na mkaguzi ataiiona. Uhesajili uchunguzi huu hata hivyo?</string>
     <string name="mon_coord_ack_confirm">Thibitisha na uhifadhi</string>
     <string name="mon_coord_ack_back">Rudi nyuma</string>
+    <string name="mon_notice_history_refresh">Imeshindikana kusasisha rekodi za seva kikamilifu; baadhi ya rekodi za shughuli zinaweza kukosekana</string>
 </resources>
