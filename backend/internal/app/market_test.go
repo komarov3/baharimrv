@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"path/filepath"
@@ -13,6 +14,13 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/datatypes"
 )
+
+type fixtureKYCVerifier struct{ mode string }
+
+func (v fixtureKYCVerifier) Mode() string { return v.mode }
+func (v fixtureKYCVerifier) CheckAccount(_ context.Context, _, _ string) (bool, string, error) {
+	return true, "fixture KYC approval", nil
+}
 
 func newLiveMarketFixture(t *testing.T) *fixture {
 	t.Helper()
@@ -49,6 +57,8 @@ func newLiveMarketFixture(t *testing.T) *fixture {
 		t.Fatalf("build live market app: %v", err)
 	}
 	f := &fixture{t: t, app: built, emu: emu}
+	// Item 5 refuses live gateway charges without a live KYC verifier; payment tests supply one explicitly.
+	built.Market.SetKYCVerifier(fixtureKYCVerifier{mode: "live"})
 	methodology := models.Methodology{
 		ID: uuid.NewString(), Code: "LIVE-MANGROVE", Name: "Live test methodology", Version: "1.0",
 		RequiredEvidence: "Verified plot", Estimation: datatypes.JSON(`{"tonnes_co2_per_tree":"0.006250","period_years":1}`),

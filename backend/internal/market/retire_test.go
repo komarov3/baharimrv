@@ -13,6 +13,7 @@ import (
 	"github.com/baharilink/baharimrv/internal/database"
 	"github.com/baharilink/baharimrv/internal/models"
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -176,5 +177,96 @@ func TestRetireLiveHonestConfirmation(t *testing.T) {
 				t.Fatalf("unverified retirement must not burn on-chain credits, got %d calls", chainSpy.retireCalls)
 			}
 		})
+	}
+}
+
+type modeKYCStub struct {
+	mode    string
+	approve bool
+	err     error
+	calls   int
+}
+
+func (s *modeKYCStub) Mode() string { return s.mode }
+func (s *modeKYCStub) CheckAccount(context.Context, string, string) (bool, string, error) {
+	s.calls++
+	return s.approve, "modeKYCStub decision", s.err
+}
+
+func TestUnconfiguredKYCDoesNotApproveAccounts(t *testing.T) {
+	uv := unconfiguredKYCVerifier{}
+	ok, reason, err := uv.CheckAccount(context.Background(), "buyer-1", models.RoleBuyer)
+	if err != nil {
+		t.Fatalf("CheckAccount returned error: %v", err)
+	}
+	if ok {
+		t.Fatalf("unconfigured verifier must never vouch for an account; got true (%s)", reason)
+	}
+	if uv.Mode() != "unconfigured" {
+		t.Fatalf("mode changed to %q", uv.Mode())
+	}
+}
+
+func TestLiveGatewayPurchaseRequiresLiveKYCVerifier(t *testing.T) {
+	ctx := context.Background()
+	call := func(svc *Service) error {
+		_, err := svc.purchaseWithGateway(ctx, "buyer-1", PurchaseInput{},
+			models.MarketplaceListing{}, models.CreditBatch{}, models.ConservationProject{},
+			decimal.NewFromInt(100), decimal.NewFromInt(1))
+		return err
+	}
+	cases := []struct {
+		name string
+		v    KYCVerifier
+	}{{"nil verifier", nil}, {"unconfigured", unconfiguredKYCVerifier{}},
+		{"sandbox-mode verifier", &modeKYCStub{mode: "sandbox", approve: true}}}
+	for _, tc := range cases {
+		stub, _ := tc.v.(*modeKYCStub)
+		svc := &Service{kycVerifier: tc.v}
+		err := call(svc)
+		if !errors.Is(err, ErrForbidden) || !strings.Contains(err.Error(), "live KYC verifier") {
+			t.Fatalf("%s: got %v, want ErrForbidden naming the live KYC verifier", tc.name, err)
+		}
+		if stub != nil && stub.calls != 0 {
+			t.Fatalf("%s: mode gate must refuse before calling CheckAccount, calls=%d", tc.name, stub.calls)
+		}
+	}
+	svc := &Service{}
+	svc.SetKYCVerifier(&modeKYCStub{mode: "live", approve: true})
+	err := call(svc)
+	if errors.Is(err, ErrForbidden) || !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("a Mode()==live verifier must pass the mode gate and fail next at gatewayReady; got %v", err)
+	}
+}
+
+func TestResaleGatewayPurchaseRunsLiveKYCGate(t *testing.T) {
+	ctx := context.Background()
+	call := func(svc *Service) error {
+		_, err := svc.purchaseResaleWithGateway(ctx, "buyer-1", ResalePurchaseInput{},
+			models.ResaleListing{}, decimal.NewFromInt(1))
+		return err
+	}
+	// A nil *gorm.DB on Service proves refusal happens before stock/DB work.
+	for _, v := range []KYCVerifier{nil, unconfiguredKYCVerifier{}, &modeKYCStub{mode: "sandbox"}} {
+		svc := &Service{kycVerifier: v}
+		err := call(svc)
+		if !errors.Is(err, ErrForbidden) {
+			t.Fatalf("non-live verifier %#v: got %v, want ErrForbidden before DB access", v, err)
+		}
+	}
+	deny := &modeKYCStub{mode: "live", approve: false}
+	err := call(&Service{kycVerifier: deny})
+	if !errors.Is(err, ErrForbidden) || deny.calls != 1 {
+		t.Fatalf("live verifier denial: err=%v calls=%d, want ErrForbidden and 1 CheckAccount call", err, deny.calls)
+	}
+	failing := &modeKYCStub{mode: "live", err: errors.New("vendor timeout")}
+	err = call(&Service{kycVerifier: failing})
+	if !errors.Is(err, ErrUnavailable) || failing.calls != 1 {
+		t.Fatalf("live verifier error: err=%v calls=%d, want ErrUnavailable and 1 CheckAccount call", err, failing.calls)
+	}
+	ok := &modeKYCStub{mode: "live", approve: true}
+	err = call(&Service{kycVerifier: ok})
+	if errors.Is(err, ErrForbidden) || !errors.Is(err, ErrUnavailable) || ok.calls != 1 {
+		t.Fatalf("live verifier approval: err=%v calls=%d, want ErrUnavailable from gatewayReady and 1 CheckAccount call", err, ok.calls)
 	}
 }

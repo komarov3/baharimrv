@@ -195,9 +195,41 @@ func (s *Service) initiateGatewayCharge(ctx context.Context, gw PaymentGateway, 
 	return order, nil
 }
 
+func (s *Service) liveKYCGateError() error {
+	mode := "nil"
+	if s.kycVerifier != nil {
+		mode = s.kycVerifier.Mode()
+	}
+	return fmt.Errorf("%w: live gateway purchases require a live KYC verifier (mode %s)", ErrForbidden, mode)
+}
+
+func (s *Service) requireLiveGatewayKYCMode() error {
+	if s.kycVerifier == nil || s.kycVerifier.Mode() != "live" {
+		return s.liveKYCGateError()
+	}
+	return nil
+}
+
+func (s *Service) requireLiveGatewayKYC(ctx context.Context, buyerID string) error {
+	if s.kycVerifier == nil || s.kycVerifier.Mode() != "live" {
+		return s.liveKYCGateError()
+	}
+	approved, reason, err := s.kycVerifier.CheckAccount(ctx, buyerID, models.RoleBuyer)
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrUnavailable, err)
+	}
+	if !approved {
+		return fmt.Errorf("%w: %s", ErrForbidden, reason)
+	}
+	return nil
+}
+
 // purchaseWithGateway reserves stock atomically and initiates a live charge.
 // Custody events and revenue allocations are written only on verified settlement.
 func (s *Service) purchaseWithGateway(ctx context.Context, buyerID string, in PurchaseInput, listing models.MarketplaceListing, batch models.CreditBatch, project models.ConservationProject, unitPrice, quantity decimal.Decimal) (PurchaseResult, error) {
+	if err := s.requireLiveGatewayKYCMode(); err != nil {
+		return PurchaseResult{}, err
+	}
 	gw, err := s.gatewayReady()
 	if err != nil {
 		return PurchaseResult{}, err
@@ -591,6 +623,9 @@ func truncateStr(s string, max int) string {
 // purchaseResaleWithGateway reserves secondary listing inventory and initiates a
 // live charge; custody moves from seller to buyer only on verified payment.
 func (s *Service) purchaseResaleWithGateway(ctx context.Context, buyerID string, in ResalePurchaseInput, listing models.ResaleListing, qty decimal.Decimal) (TransferResult, error) {
+	if err := s.requireLiveGatewayKYC(ctx, buyerID); err != nil {
+		return TransferResult{}, err
+	}
 	gw, err := s.gatewayReady()
 	if err != nil {
 		return TransferResult{}, err

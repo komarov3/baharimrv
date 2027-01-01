@@ -501,6 +501,8 @@ func newConfiguredLiveFixture(t *testing.T, mutate func(*config.Config)) *fixtur
 		t.Fatalf("build configured live app: %v", err)
 	}
 	f := &fixture{t: t, app: built, emu: emu}
+	// Item 5 refuses live gateway charges without a live KYC verifier; payment tests supply one explicitly.
+	built.Market.SetKYCVerifier(fixtureKYCVerifier{mode: "live"})
 	methodology := models.Methodology{
 		ID: uuid.NewString(), Code: "LIVE-MANGROVE", Name: "Live test methodology", Version: "1.0",
 		RequiredEvidence: "Verified plot", Estimation: datatypes.JSON(`{"tonnes_co2_per_tree":"0.006250","period_years":1}`),
@@ -968,6 +970,24 @@ func TestLivePaymentsFailClosedWhenCredentialsMissing(t *testing.T) {
 	buyer := f.register(models.RoleBuyer, "nocreds")
 	_, usdListing := f.makeReconciledBatch(w.manager, admin, w.projectID, "USD", "30.00", "10.000000", "NC-USD")
 	_, kesListing := f.makeReconciledBatch(w.manager, admin, w.projectID, "KES", "4000.00", "10.000000", "NC-KES")
+
+	// Item 5: before provider credentials are even consulted, live gateway charges refuse a non-live KYC verifier.
+	for _, mode := range []string{"", "unconfigured"} {
+		f.app.Market.SetKYCVerifier(fixtureKYCVerifier{mode: mode})
+		rKYC := f.call(http.MethodPost, "/api/v1/marketplace/purchases", buyer.token, map[string]any{
+			"listingId": usdListing, "quantityTonnes": "1.000000", "paymentMethod": "stripe",
+			"stepUpCode": f.stepUp(buyer.token, "marketplace_purchase"), "idempotencyKey": uuid.NewString(),
+		})
+		if rKYC.status != http.StatusForbidden || !strings.Contains(string(rKYC.raw), "live KYC verifier") {
+			t.Fatalf("expected 403 fail-closed without live KYC verifier (mode %q), got %d %s", mode, rKYC.status, rKYC.raw)
+		}
+	}
+	var kycOrders int64
+	f.app.DB.Model(&models.PaymentOrder{}).Count(&kycOrders)
+	if kycOrders != 0 {
+		t.Fatalf("KYC refusals must precede order creation, found %d orders", kycOrders)
+	}
+	f.app.Market.SetKYCVerifier(fixtureKYCVerifier{mode: "live"})
 
 	rStripe := f.call(http.MethodPost, "/api/v1/marketplace/purchases", buyer.token, map[string]any{
 		"listingId": usdListing, "quantityTonnes": "1.000000", "paymentMethod": "stripe",
