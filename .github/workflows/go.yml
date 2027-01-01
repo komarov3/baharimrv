@@ -155,9 +155,9 @@ jobs:
           fi
           echo "Repository is gofmt-clean."
 
-  # NOT part of push/PR runs: no service can be validated from the authoring
-  # machine (no container runtime here), so this is opt-in. It exercises the one
-  # test that otherwise skips: internal/database/database_test.go:113.
+  # NOT part of push/PR runs: no container runtime on the authoring machine can start the
+  # `postgres:16` image, so this stays opt-in. Its command has nonetheless run against a
+  # Postgres 16.9 built from source, which is what found the 000019 bug (TODO.md item 14).
   postgres-parity:
     name: Postgres migration parity (manual)
     if: github.event_name == 'workflow_dispatch'
@@ -189,4 +189,4 @@ jobs:
           # lib/pq-free DSN; migrations run from
           # backend/internal/database/migrations/postgres.
           BAHARIMRV_TEST_POSTGRES_DSN: "postgresql://baharimrv:baharimrv@127.0.0.1:5432/baharimrv_test?sslmode=disable"
-        run: go test -count=1 -run 'Postgres' -v ./internal/database/
+        run: go test -count=1 -run 'Postgres' -v ./internal/database/ ./internal/exports/

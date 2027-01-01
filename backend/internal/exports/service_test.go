@@ -34,7 +34,14 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	root := filepath.Join(dir, "artifacts")
+	return newFixtureOn(t, db, filepath.Join(dir, "artifacts"))
+}
+
+// newFixtureOn seeds the same two projects onto an already-migrated database so the
+// projections can be rendered against SQLite (here) and against a real Postgres server
+// (postgres_test.go) from one set of assertions.
+func newFixtureOn(t *testing.T, db *gorm.DB, root string) *fixture {
+	t.Helper()
 	svc, err := NewService(db, root)
 	if err != nil {
 		t.Fatalf("service: %v", err)
@@ -114,7 +121,15 @@ func seedProject(t *testing.T, db *gorm.DB, name string, twist string) string {
 		AvailableQuantity: "100", Status: "issued", AdapterMode: "sandbox", CreatedAt: now, UpdatedAt: now}).Error; err != nil {
 		t.Fatalf("batch: %v", err)
 	}
-	if err := db.Create(&models.Purchase{ID: uuid.NewString(), ListingID: uuid.NewString(), BatchID: batchID,
+	// The listing is a row of its own because purchases.listing_id is a NOT NULL FK. SQLite
+	// does not enforce it unless asked, so only the Postgres run notices it was missing.
+	listingID := uuid.NewString()
+	if err := db.Create(&models.MarketplaceListing{ID: listingID, BatchID: batchID, ProjectID: projectID,
+		ProductType: "blue_carbon_credit", PricePerTonne: "120.00", Currency: "KES",
+		Status: "active", CreatedAt: now, UpdatedAt: now}).Error; err != nil {
+		t.Fatalf("listing: %v", err)
+	}
+	if err := db.Create(&models.Purchase{ID: uuid.NewString(), ListingID: listingID, BatchID: batchID,
 		BuyerID: monitorID, Quantity: "20", GrossAmount: "2400", Currency: "KES", PaymentMode: "mpesa",
 		PaymentReference: "REF-" + projectID[:8], Status: "settled", CreatedAt: now}).Error; err != nil {
 		t.Fatalf("purchase: %v", err)
@@ -181,7 +196,12 @@ func readCSV(t *testing.T, path string) [][]string {
 // TestEveryKindRendersAgainstTheRealSchema is the main guard: the projections are raw
 // SQL, so nothing but running them against the migrated tables proves the columns exist.
 func TestEveryKindRendersAgainstTheRealSchema(t *testing.T) {
-	f := newFixture(t)
+	renderEveryKind(t, newFixture(t))
+}
+
+// renderEveryKind holds the body so postgres_test.go can run exactly these assertions
+// against a real server. Nothing in it changed from the SQLite-only version.
+func renderEveryKind(t *testing.T, f *fixture) {
 	ids := map[string]string{}
 	for _, kind := range Kinds() {
 		ids[kind] = f.queue(t, kind, nil)
@@ -235,7 +255,10 @@ func TestEveryKindRendersAgainstTheRealSchema(t *testing.T) {
 }
 
 func TestProjectFilterBoundsTheRows(t *testing.T) {
-	f := newFixture(t)
+	filterBoundsRows(t, newFixture(t))
+}
+
+func filterBoundsRows(t *testing.T, f *fixture) {
 	id := f.queue(t, "activities", map[string]string{"projectId": f.projectA})
 	if _, err := f.svc.ProcessOnce(context.Background()); err != nil {
 		t.Fatalf("process: %v", err)
@@ -296,7 +319,10 @@ func TestFormulaCellsAreNeutralisedButCoordinatesAreNot(t *testing.T) {
 }
 
 func TestDownloadWindowClosesAndRemovesTheFile(t *testing.T) {
-	f := newFixture(t)
+	windowClosesAfterExpiry(t, newFixture(t))
+}
+
+func windowClosesAfterExpiry(t *testing.T, f *fixture) {
 	id := f.queue(t, "users", nil)
 	if _, err := f.svc.ProcessOnce(context.Background()); err != nil {
 		t.Fatalf("process: %v", err)

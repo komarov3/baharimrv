@@ -2,6 +2,16 @@
 -- mangrove methodology and add explicit non-demo reference methodologies.
 -- Estimation parameters remain local planning baselines and are replaced by
 -- registry-reconciled figures for issued credits.
+--
+-- Every INSERT here ends in an unqualified `ON CONFLICT DO NOTHING`, matching
+-- `INSERT OR IGNORE` in the SQLite twin (000018_production_methodologies.sql). The
+-- qualified form this file used to carry — `ON CONFLICT (id)` — arbitrates only the
+-- primary key, while the UPDATE immediately below renames the demo row to
+-- 'MED-MANGROVE-STD' and the first INSERT then offers that same code under a new id.
+-- methodologies.code is UNIQUE (000001_init.sql:142), so the collision is real and
+-- unhandled: on a fresh database the whole migration aborted with
+-- `duplicate key value violates unique constraint "methodologies_code_key"`, which is
+-- why a real Postgres server is in the loop for this set at all.
 
 UPDATE methodologies
 SET code = 'MED-MANGROVE-STD',
@@ -19,7 +29,7 @@ VALUES (
     CAST('{"period_years":1,"source":"BahariMRV baseline planning parameter. Registry-issued credits require external registry reconciliation.","survival_threshold_pct":70,"tonnes_co2_per_tree":"0.006250"}' AS jsonb),
     '2026-12-30T00:00:00Z',
     '2026-12-30T00:00:00Z'
-) ON CONFLICT (id) DO NOTHING;
+) ON CONFLICT DO NOTHING;
 
 INSERT INTO methodologies (id, code, name, version, required_evidence, estimation, created_at, updated_at)
 VALUES (
@@ -31,7 +41,7 @@ VALUES (
     CAST('{"period_years":1,"source":"BahariMRV baseline planning parameter. Registry-issued credits require external registry reconciliation.","survival_threshold_pct":70,"tonnes_co2_per_tree":"0.002000"}' AS jsonb),
     '2026-12-30T00:00:00Z',
     '2026-12-30T00:00:00Z'
-) ON CONFLICT (id) DO NOTHING;
+) ON CONFLICT DO NOTHING;
 
 INSERT INTO methodologies (id, code, name, version, required_evidence, estimation, created_at, updated_at)
 VALUES (
@@ -43,4 +53,4 @@ VALUES (
     CAST('{"period_years":1,"source":"BahariMRV baseline planning parameter. Registry-issued credits require external registry reconciliation.","survival_threshold_pct":70,"tonnes_co2_per_tree":"0.001000"}' AS jsonb),
     '2026-12-30T00:00:00Z',
     '2026-12-30T00:00:00Z'
-) ON CONFLICT (id) DO NOTHING;
+) ON CONFLICT DO NOTHING;

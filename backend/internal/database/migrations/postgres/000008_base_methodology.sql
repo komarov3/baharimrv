@@ -1,4 +1,9 @@
 -- Add estimation column to methodologies (reference data for project creation)
+-- The seed below uses an unqualified ON CONFLICT on purpose: methodologies.code is
+-- UNIQUE (000001_init.sql:142), so a database that already holds this code under another
+-- id must skip the row instead of aborting the migration. `ON CONFLICT (id)` only
+-- arbitrates the id, and the SQLite twin of this file writes `INSERT OR IGNORE`, which
+-- ignores any conflict — this is the Postgres spelling of the same intent.
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
@@ -19,4 +24,4 @@ VALUES (
     CAST('{"period_years":1,"source":"Demo parameter set. Not a verified allometric equation.","survival_threshold_pct":70,"tonnes_co2_per_tree":"0.006250"}' AS jsonb),
     '2026-11-01 13:32:04.709358+00',
     '2026-11-01 13:32:04.709358+00'
-) ON CONFLICT (id) DO NOTHING;
+) ON CONFLICT DO NOTHING;
