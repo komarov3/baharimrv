@@ -27,6 +27,40 @@
 #     all three workspace manifests: web 21 declared entries, admin-dashboard 13, executor 7
 #     — 0 missing, 0 unexpected, 0 version drift; `npm ci --dry-run` agrees (119 adds, 0
 #     removals, 0 changes, every add an optional platform binary). A hosted run is unproven.
+#   * Item 21 (npm advisories), measured 2027-01-01 with npm 10.9.2 at the repository root:
+#     `npm audit --json --package-lock-only` -> 12 vulnerable packages, 4 moderate / 5 high / 3 critical,
+#     which is 25 distinct (GHSA, package) advisory pairs behind them. `scripts/check-npm-advisories.py`
+#     re-derives production reachability from this lockfile: 23 of the 25 pairs are dev-only, on vite,
+#     vitest, @vitest/mocker, tinypool, esbuild, parse5, ws and semver - `jsdom` and `vite-node` appear in
+#     npm's package list but contribute no pairs of their own because npm attributes their advisories to
+#     the dependency below them - and **2 are production: valibot high (ReDoS in EMOJI_REGEX) and
+#     moderate, via executor -> @iota/iota-sdk@0.5.0 -> valibot@0.36.0**. web and admin-dashboard carry no
+#     production advisory at all; their production closures are 13 and 10 lock entries and none of it is
+#     flagged. The gate is green against scripts/npm-advisory-baseline.json, which after the bumps below
+#     accepts the 19 remaining pairs (2 valibot reviewed 2027-01-31, 17 dev-only 2027-03-31), and it was
+#     run against a control plus 12 injected regressions - new advisory, stale acceptance, expired review,
+#     severity/range/reachability drift, a real fix nobody recorded, non-JSON output, empty output,
+#     missing lock, missing baseline - in /tmp/bmrv-advis/inject/: 13/13 met, and each regression exits 1.
+#     `npm audit fix` WAS applied on 2027-01-01: `added 0 removed 0 changed 3 audited 401`, and a
+#     package-lock.json diff of exactly 9 inserted / 9 deleted lines (version, resolved and integrity for
+#     each). It removed 6 of the 25 pairs - the five `ws` highs and the one `semver` moderate - and took
+#     the package census from 12 (4 moderate / 5 high / 3 critical) to 10 (3 moderate / 4 high / 3
+#     critical), leaving 19 pairs at critical=4 / high=3 / moderate=11 / low=1. After it, `npm run
+#     lint|typecheck|test|build --workspace baharimrv-web` and the same four for
+#     `baharimrv-admin-dashboard` all exit 0: web 0 errors / 3 warnings, 2 files / 10 tests;
+#     admin-dashboard 0 errors / 56 warnings, 3 files / 23 tests.
+#     The third bump is the instructive one and a census keyed on (GHSA, package) cannot see it: vite is
+#     9 pairs before and 9 after, but `nodes` for vite goes from 3 paths to 2. The hoisted copy was
+#     6.4.5, inside the critical GHSA-p4f5-76q4-ffq7 range `>=4.0.0 <6.4.6`, and 6.4.6 is out of it;
+#     `node_modules/vitest/node_modules/vite` and `node_modules/vite-node/node_modules/vite`, both 5.4.21,
+#     stay flagged because vitest 2.1.9 pins them. That is a real security gain this file and the gate
+#     report as no change. The "119 adds" in the `npm ci --dry-run` line above are installs of optional
+#     platform binaries the lock already records - they appear in neither diff, and they were never the
+#     reason to hesitate about a three-package in-range fix.
+#     What remains is 19 pairs: 17 dev-only over vite (9), vitest (2), @vitest/mocker (2), tinypool (2),
+#     esbuild (1), parse5 (1), all cleared by one bump (vitest 2.1.9 => 5.1.2, jsdom 25.0.1 => 29.1.1),
+#     plus the 2 production valibot pairs, whose only fix is the @iota/iota-sdk 0.5 => 1.10.1 major that
+#     changes the anchor call contract. Item 21 leaves both as dated decisions, not silent acceptance.
 # An earlier version of this header stated admin-dashboard had "no *.test.ts files", and the
 # test step below was gated on that sentence. It was false in the commit that added this file:
 # `c813204` — an ancestor of `7d59f5d`, landed the same day — had already committed all three
@@ -39,16 +73,28 @@ on:
     paths:
       - "web/**"
       - "admin-dashboard/**"
+      - "executor/**"
       - "package.json"
       - "package-lock.json"
+      - "scripts/check-npm-advisories.py"
+      - "scripts/npm-advisory-baseline.json"
       - ".github/workflows/web.yml"
   pull_request:
     paths:
       - "web/**"
       - "admin-dashboard/**"
+      - "executor/**"
       - "package.json"
       - "package-lock.json"
+      - "scripts/check-npm-advisories.py"
+      - "scripts/npm-advisory-baseline.json"
       - ".github/workflows/web.yml"
+  schedule:
+    # Mondays 03:17 UTC. npm's advisory database changes without a commit in this repository -
+    # TODO.md item 21 measured the same lock going from 10 printed vulnerabilities to 12 purely because
+    # of that - so a gate that only runs on push cannot see an advisory being published against a
+    # version that has been locked for months.
+    - cron: "17 3 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -59,6 +105,42 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # TODO.md item 21. Needs no install: the repository has one root lockfile, so `npm audit
+  # --package-lock-only` describes all three workspaces - web, admin-dashboard and executor - from the
+  # committed bytes, which is also what `npm ci` above will install.
+  advisories:
+    name: npm advisories are decided, not tolerated
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: audit the committed lockfile
+        shell: bash
+        # `npm audit --json` exits 1 whenever it finds anything, which is every run today. Under
+        # pipefail a bare `npm audit | python3 gate` would report the *gate's* verdict only by accident
+        # and would mask npm's own failure, so npm writes a file and the gate reads the file. The gate
+        # then fails loudly on empty or non-JSON input (item 14's lesson, applied).
+        run: |
+          set -euo pipefail
+          npm audit --json --package-lock-only > "$RUNNER_TEMP/audit.json" || true
+          python3 -I scripts/check-npm-advisories.py \
+            --audit "$RUNNER_TEMP/audit.json" | tee "$RUNNER_TEMP/advisories.txt"
+
+      - name: publish the census
+        shell: bash
+        if: always()
+        run: |
+          {
+            echo "## npm advisories (root lockfile, all three workspaces)"
+            echo '```'
+            cat "$RUNNER_TEMP/advisories.txt" 2>/dev/null || echo "(the gate did not produce output)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   web:
     name: web (typecheck / test / build)
     runs-on: ubuntu-latest
@@ -72,8 +154,11 @@ jobs:
           # The only lockfile in the repository lives at the root.
           cache-dependency-path: package-lock.json
 
+      # `--no-audit` is gone: it was the half of TODO.md item 21 that said the install step is told not
+      # to look. npm ci never fails on an advisory, so this prints the census into the log and the
+      # advisories job below is what decides. `--no-fund` stays - funding noise is not information.
       - name: npm ci
-        run: npm ci --no-audit --no-fund
+        run: npm ci --no-fund
 
       # Warnings do not fail this step; 3 exist in web and 56 in admin-dashboard. Errors do.
       - name: Lint
@@ -110,7 +195,7 @@ jobs:
           cache-dependency-path: package-lock.json
 
       - name: npm ci
-        run: npm ci --no-audit --no-fund
+        run: npm ci --no-fund
 
       - name: Lint
         run: npm run lint --workspace baharimrv-admin-dashboard

@@ -1,0 +1,221 @@
+{
+  "_readme": "Accepted npm advisories for the BahariMRV workspaces, and the input to scripts/check-npm-advisories.py. This file is not a mute list: the gate re-derives what is production-reachable from package-lock.json on every run (packages/, not npm's dev marker), fails on any advisory not listed here, on any entry listed here that npm no longer reports, on any severity/range/reachability drift, and on any entry whose review_by date has passed. Adding a line is a decision someone has to make in a diff; removing one is a fix. Known limitation: entries are keyed on (ghsa, package), so the file cannot see a node-level improvement that leaves a package flagged. The 2027-01-01 vite bump took `nodes` for vite from 3 paths to 2 - the hoisted copy left the critical GHSA-p4f5-76q4-ffq7 range >=4.0.0 <6.4.6 - while the pair count stayed at 9 because the nested copies are still in range. That gain is invisible in this file and in the gate's ok line; it is only visible in `npm audit --json`.",
+  "accepted_at": "2027-01-01",
+  "audit_command": "npm audit --json --package-lock-only   (npm 10.9.2, run at the repository root)",
+  "lockfile": "package-lock.json",
+  "advisories": [
+    {
+      "ghsa": "GHSA-5gmw-xhrv-c9v3",
+      "package": "tinypool",
+      "severity": "critical",
+      "range": "<=2.1.0",
+      "fix": "vitest@5.1.2-major",
+      "production_in": [],
+      "accept": "until-review",
+      "review_by": "2027-03-31",
+      "reason": "vitest worker pool; resolved by the same major."
+    },
+    {
+      "ghsa": "GHSA-85c8-ppgw-ccpr",
+      "package": "tinypool",
+      "severity": "critical",
+      "range": "<2.1.2",
+      "fix": "vitest@5.1.2-major",
+      "production_in": [],
+      "accept": "until-review",
+      "review_by": "2027-03-31",
+      "reason": "vitest worker pool; resolved by the same major."
+    },
+    {
+      "ghsa": "GHSA-p4f5-76q4-ffq7",
+      "package": "vite",
+      "severity": "critical",
+      "range": ">=4.0.0 <6.4.6",
+      "fix": "vitest@5.1.2-major",
+      "production_in": [],
+      "accept": "until-review",
+      "review_by": "2027-03-31",
+      "reason": "Dev tooling, and after the 2027-01-01 bumps it is only the two nested copies: `node_modules/vitest/node_modules/vite` and `node_modules/vite-node/node_modules/vite`, both 5.4.21, which vitest 2.1.9 pins. The hoisted vite is 6.4.6 and sits out of every flagged range. All 9 titles are dev-surface: 5 are the dev server (path traversal in optimized-deps `.map` handling, fs.deny bypass on Windows alternate paths, server.fs.allow scope, cross-origin script via custom middleware, and GHSA-p4f5-76q4-ffq7 network-exposed dev server RCE) and 4 are launch-editor (NTLMv2 hash disclosure over UNC paths, missing % escaping, editor flag misinterpretation, fs.existsSync bypass). None is reachable from `npm run build` output."
+    },
+    {
+      "ghsa": "GHSA-5xrq-8626-4rwp",
+      "package": "vitest",
+      "severity": "critical",
+      "range": "<3.2.6",
+      "fix": "vitest@5.1.2-major",
+      "production_in": [],
+      "accept": "until-review",
+      "review_by": "2027-03-31",
+      "reason": "Test runner only. dev-only by the lock closure, and the fix is vitest 2.1.9 -> 5.1.2 (major), TODO.md item 21 Do (1)."
+    },
+    {
+      "ghsa": "GHSA-wp8c-jm64-5g84",
+      "package": "parse5",
+      "severity": "high",
+      "range": ">=7.0.0 <8.1.1",
+      "fix": "jsdom@29.1.1-major",
+      "production_in": [],
+      "accept": "until-review",
+      "review_by": "2027-03-31",
+      "reason": "HTML parser under jsdom; resolved by the jsdom major. This is also the only reason `jsdom` and `@iota/iota-sdk` show up as affected packages in npm's list without adding advisory pairs of their own: npm reports them through the advisory attached to the dependency below (`jsdom` via parse5, `@iota/iota-sdk` via valibot), so the pair count is 19 while npm's package count is 10."
+    },
+    {
+      "ghsa": "GHSA-vqpr-j7v3-hqw9",
+      "package": "valibot",
+      "severity": "high",
+      "range": ">=0.31.0 <1.2.0",
+      "fix": "@iota/iota-sdk@1.10.1-major",
+      "production_in": [
+        "executor"
+      ],
+      "accept": "until-review",
+      "review_by": "2027-01-31",
+      "reason": "The only production-reachable advisories in the repository: executor -> @iota/iota-sdk@0.5.0 -> valibot@0.36.0 (the high is a ReDoS in EMOJI_REGEX, the moderate is flatten() throwing on inherited Object prototype keys in record() issue paths). npm's fix is the 0.5 -> 1.10.1 major, whose `isSemVerMajor` npm sets to true, and 1.10.1 is not the same call surface this repo anchors with (chain/Move.lock, published-version 1; item 17 and the AdminCap custody block), so the bump needs the executor's anchor path re-verified rather than `npm audit fix`. Review before the next chain slice."
+    },
+    {
+      "ghsa": "GHSA-587h-7wmj-h5pm",
+      "package": "vite",
+      "severity": "high",
+      "range": "<=6.4.3",
+      "fix": "vitest@5.1.2-major",
+      "production_in": [],
+      "accept": "until-review",
+      "review_by": "2027-03-31",
+      "reason": "Dev tooling, and after the 2027-01-01 bumps it is only the two nested copies: `node_modules/vitest/node_modules/vite` and `node_modules/vite-node/node_modules/vite`, both 5.4.21, which vitest 2.1.9 pins. The hoisted vite is 6.4.6 and sits out of every flagged range. All 9 titles are dev-surface: 5 are the dev server (path traversal in optimized-deps `.map` handling, fs.deny bypass on Windows alternate paths, server.fs.allow scope, cross-origin script via custom middleware, and GHSA-p4f5-76q4-ffq7 network-exposed dev server RCE) and 4 are launch-editor (NTLMv2 hash disclosure over UNC paths, missing % escaping, editor flag misinterpretation, fs.existsSync bypass). None is reachable from `npm run build` output."
+    },
+    {
+      "ghsa": "GHSA-82fw-gwwq-j7x9",
+      "package": "@vitest/mocker",
+      "severity": "moderate",
+      "range": ">=2.1.0 <4.1.11",
+      "fix": "vitest@5.1.2-major",
+      "production_in": [],
+      "accept": "until-review",
+      "review_by": "2027-03-31",
+      "reason": "Nested under vitest; resolved by the same major."
+    },
+    {
+      "ghsa": "GHSA-qxg6-89mg-rqv8",
+      "package": "@vitest/mocker",
+      "severity": "moderate",
+      "range": ">=2.1.0-beta.7 <4.1.12",
+      "fix": "vitest@5.1.2-major",
+      "production_in": [],
+      "accept": "until-review",
+      "review_by": "2027-03-31",
+      "reason": "Nested under vitest; resolved by the same major."
+    },
+    {
+      "ghsa": "GHSA-67mh-4wv8-2f99",
+      "package": "esbuild",
+      "severity": "moderate",
+      "range": "<=0.24.2",
+      "fix": "vitest@5.1.2-major",
+      "production_in": [],
+      "accept": "until-review",
+      "review_by": "2027-03-31",
+      "reason": "vite's bundler; resolved by the same major."
+    },
+    {
+      "ghsa": "GHSA-5qjj-4xww-7phc",
+      "package": "valibot",
+      "severity": "moderate",
+      "range": "<=1.4.1",
+      "fix": "@iota/iota-sdk@1.10.1-major",
+      "production_in": [
+        "executor"
+      ],
+      "accept": "until-review",
+      "review_by": "2027-01-31",
+      "reason": "The only production-reachable advisories in the repository: executor -> @iota/iota-sdk@0.5.0 -> valibot@0.36.0 (the high is a ReDoS in EMOJI_REGEX, the moderate is flatten() throwing on inherited Object prototype keys in record() issue paths). npm's fix is the 0.5 -> 1.10.1 major, whose `isSemVerMajor` npm sets to true, and 1.10.1 is not the same call surface this repo anchors with (chain/Move.lock, published-version 1; item 17 and the AdminCap custody block), so the bump needs the executor's anchor path re-verified rather than `npm audit fix`. Review before the next chain slice."
+    },
+    {
+      "ghsa": "GHSA-4w7w-66w2-5vf9",
+      "package": "vite",
+      "severity": "moderate",
+      "range": "<=6.4.1",
+      "fix": "vitest@5.1.2-major",
+      "production_in": [],
+      "accept": "until-review",
+      "review_by": "2027-03-31",
+      "reason": "Dev tooling, and after the 2027-01-01 bumps it is only the two nested copies: `node_modules/vitest/node_modules/vite` and `node_modules/vite-node/node_modules/vite`, both 5.4.21, which vitest 2.1.9 pins. The hoisted vite is 6.4.6 and sits out of every flagged range. All 9 titles are dev-surface: 5 are the dev server (path traversal in optimized-deps `.map` handling, fs.deny bypass on Windows alternate paths, server.fs.allow scope, cross-origin script via custom middleware, and GHSA-p4f5-76q4-ffq7 network-exposed dev server RCE) and 4 are launch-editor (NTLMv2 hash disclosure over UNC paths, missing % escaping, editor flag misinterpretation, fs.existsSync bypass). None is reachable from `npm run build` output."
+    },
+    {
+      "ghsa": "GHSA-698v-4r3x-3vcv",
+      "package": "vite",
+      "severity": "moderate",
+      "range": "<=6.4.3",
+      "fix": "vitest@5.1.2-major",
+      "production_in": [],
+      "accept": "until-review",
+      "review_by": "2027-03-31",
+      "reason": "Dev tooling, and after the 2027-01-01 bumps it is only the two nested copies: `node_modules/vitest/node_modules/vite` and `node_modules/vite-node/node_modules/vite`, both 5.4.21, which vitest 2.1.9 pins. The hoisted vite is 6.4.6 and sits out of every flagged range. All 9 titles are dev-surface: 5 are the dev server (path traversal in optimized-deps `.map` handling, fs.deny bypass on Windows alternate paths, server.fs.allow scope, cross-origin script via custom middleware, and GHSA-p4f5-76q4-ffq7 network-exposed dev server RCE) and 4 are launch-editor (NTLMv2 hash disclosure over UNC paths, missing % escaping, editor flag misinterpretation, fs.existsSync bypass). None is reachable from `npm run build` output."
+    },
+    {
+      "ghsa": "GHSA-fx2h-pf6j-xcff",
+      "package": "vite",
+      "severity": "moderate",
+      "range": "<=6.4.2",
+      "fix": "vitest@5.1.2-major",
+      "production_in": [],
+      "accept": "until-review",
+      "review_by": "2027-03-31",
+      "reason": "Dev tooling, and after the 2027-01-01 bumps it is only the two nested copies: `node_modules/vitest/node_modules/vite` and `node_modules/vite-node/node_modules/vite`, both 5.4.21, which vitest 2.1.9 pins. The hoisted vite is 6.4.6 and sits out of every flagged range. All 9 titles are dev-surface: 5 are the dev server (path traversal in optimized-deps `.map` handling, fs.deny bypass on Windows alternate paths, server.fs.allow scope, cross-origin script via custom middleware, and GHSA-p4f5-76q4-ffq7 network-exposed dev server RCE) and 4 are launch-editor (NTLMv2 hash disclosure over UNC paths, missing % escaping, editor flag misinterpretation, fs.existsSync bypass). None is reachable from `npm run build` output."
+    },
+    {
+      "ghsa": "GHSA-r825-w8mm-5pxw",
+      "package": "vite",
+      "severity": "moderate",
+      "range": "<=6.4.3",
+      "fix": "vitest@5.1.2-major",
+      "production_in": [],
+      "accept": "until-review",
+      "review_by": "2027-03-31",
+      "reason": "Dev tooling, and after the 2027-01-01 bumps it is only the two nested copies: `node_modules/vitest/node_modules/vite` and `node_modules/vite-node/node_modules/vite`, both 5.4.21, which vitest 2.1.9 pins. The hoisted vite is 6.4.6 and sits out of every flagged range. All 9 titles are dev-surface: 5 are the dev server (path traversal in optimized-deps `.map` handling, fs.deny bypass on Windows alternate paths, server.fs.allow scope, cross-origin script via custom middleware, and GHSA-p4f5-76q4-ffq7 network-exposed dev server RCE) and 4 are launch-editor (NTLMv2 hash disclosure over UNC paths, missing % escaping, editor flag misinterpretation, fs.existsSync bypass). None is reachable from `npm run build` output."
+    },
+    {
+      "ghsa": "GHSA-rq7h-c2jc-7f22",
+      "package": "vite",
+      "severity": "moderate",
+      "range": "<=6.4.3",
+      "fix": "vitest@5.1.2-major",
+      "production_in": [],
+      "accept": "until-review",
+      "review_by": "2027-03-31",
+      "reason": "Dev tooling, and after the 2027-01-01 bumps it is only the two nested copies: `node_modules/vitest/node_modules/vite` and `node_modules/vite-node/node_modules/vite`, both 5.4.21, which vitest 2.1.9 pins. The hoisted vite is 6.4.6 and sits out of every flagged range. All 9 titles are dev-surface: 5 are the dev server (path traversal in optimized-deps `.map` handling, fs.deny bypass on Windows alternate paths, server.fs.allow scope, cross-origin script via custom middleware, and GHSA-p4f5-76q4-ffq7 network-exposed dev server RCE) and 4 are launch-editor (NTLMv2 hash disclosure over UNC paths, missing % escaping, editor flag misinterpretation, fs.existsSync bypass). None is reachable from `npm run build` output."
+    },
+    {
+      "ghsa": "GHSA-v6wh-96g9-6wx3",
+      "package": "vite",
+      "severity": "moderate",
+      "range": "<=6.4.2",
+      "fix": "vitest@5.1.2-major",
+      "production_in": [],
+      "accept": "until-review",
+      "review_by": "2027-03-31",
+      "reason": "Dev tooling, and after the 2027-01-01 bumps it is only the two nested copies: `node_modules/vitest/node_modules/vite` and `node_modules/vite-node/node_modules/vite`, both 5.4.21, which vitest 2.1.9 pins. The hoisted vite is 6.4.6 and sits out of every flagged range. All 9 titles are dev-surface: 5 are the dev server (path traversal in optimized-deps `.map` handling, fs.deny bypass on Windows alternate paths, server.fs.allow scope, cross-origin script via custom middleware, and GHSA-p4f5-76q4-ffq7 network-exposed dev server RCE) and 4 are launch-editor (NTLMv2 hash disclosure over UNC paths, missing % escaping, editor flag misinterpretation, fs.existsSync bypass). None is reachable from `npm run build` output."
+    },
+    {
+      "ghsa": "GHSA-82fw-gwwq-j7x9",
+      "package": "vitest",
+      "severity": "moderate",
+      "range": ">=2.1.0 <4.1.11",
+      "fix": "vitest@5.1.2-major",
+      "production_in": [],
+      "accept": "until-review",
+      "review_by": "2027-03-31",
+      "reason": "Test runner only. dev-only by the lock closure, and the fix is vitest 2.1.9 -> 5.1.2 (major), TODO.md item 21 Do (1)."
+    },
+    {
+      "ghsa": "GHSA-9jrq-w75r-8gcw",
+      "package": "vite",
+      "severity": "low",
+      "range": "<=6.4.3",
+      "fix": "vitest@5.1.2-major",
+      "production_in": [],
+      "accept": "until-review",
+      "review_by": "2027-03-31",
+      "reason": "Dev tooling, and after the 2027-01-01 bumps it is only the two nested copies: `node_modules/vitest/node_modules/vite` and `node_modules/vite-node/node_modules/vite`, both 5.4.21, which vitest 2.1.9 pins. The hoisted vite is 6.4.6 and sits out of every flagged range. All 9 titles are dev-surface: 5 are the dev server (path traversal in optimized-deps `.map` handling, fs.deny bypass on Windows alternate paths, server.fs.allow scope, cross-origin script via custom middleware, and GHSA-p4f5-76q4-ffq7 network-exposed dev server RCE) and 4 are launch-editor (NTLMv2 hash disclosure over UNC paths, missing % escaping, editor flag misinterpretation, fs.existsSync bypass). None is reachable from `npm run build` output."
+    }
+  ]
+}
