@@ -9,9 +9,9 @@
 #     whose "packages" map contains "" , "web" and "admin-dashboard". web/ and
 #     admin-dashboard/ have no lockfile of their own. Therefore `npm ci` must run at
 #     the repository root, and workspace installs inherit that single lockfile.
-#   * web/package.json scripts: dev, build ("tsc --noEmit && vite build"), typecheck,
+#   * web/package.json scripts: dev, build ("tsc --noEmit && vite build"), typecheck, lint,
 #     test ("vitest run"), test:watch.
-#   * admin-dashboard/package.json scripts: dev, build, typecheck, test.
+#   * admin-dashboard/package.json scripts: dev, build, typecheck, lint, test.
 #   * Both packages now have a lint script and a flat ESLint config (web/eslint.config.js,
 #     admin-dashboard/eslint.config.js), added 2027-01-01 with eslint 9.39.5, typescript-eslint
 #     8.79.0, eslint-plugin-react-hooks 5.2.0 and eslint-plugin-react-refresh 0.4.26. Both exit 0:
@@ -23,10 +23,10 @@
 #   4, src/components/RowAction.test.tsx 4). Both packages set `environment: 'jsdom'` and
 #   `setupFiles: ['./src/test/setup.ts']`, both setup files exist, and neither overrides
 #   vitest's `include`, so the default pattern is what discovers the .ts and .tsx specs.
-#   * The one root lockfile (lockfileVersion 3, 416 `packages` entries) was compared against
-#     all three workspace manifests: web 21 declared entries, admin-dashboard 13, executor 7
-#     — 0 missing, 0 unexpected, 0 version drift; `npm ci --dry-run` agrees (119 adds, 0
-#     removals, 0 changes, every add an optional platform binary). A hosted run is unproven.
+#   * The one root lockfile (lockfileVersion 3) was compared against all three workspace manifests
+#     twice: 416 entries (web 21, admin-dashboard 13, executor 7) up to `4dea249`, and 520 (web 27,
+#     admin-dashboard 19, executor 7) after the ESLint install above — 0 missing, 0 unexpected, 0 drift
+#     both times; `npm ci --dry-run` re-run 2027-01-01 agrees at 119 adds. A hosted run is unproven.
 #   * Item 21 (npm advisories), measured 2027-01-01 with npm 10.9.2 at the repository root:
 #     `npm audit --json --package-lock-only` -> 12 vulnerable packages, 4 moderate / 5 high / 3 critical,
 #     which is 25 distinct (GHSA, package) advisory pairs behind them. `scripts/check-npm-advisories.py`
