@@ -519,7 +519,7 @@ backend/
 │   ├── mrv/             # projects, plots, activities, project boundary
 │   ├── verification/    # verification requests ("in_review" is written at verification/service.go:655)
 │   ├── evidence/ proof/ # uploads, manifests, integrity, PDF/SVG rendering
-│   ├── satellite/       # pass window placeholder + NDVI tiles (9 test files)
+│   ├── satellite/       # pass window placeholder + NDVI tiles (10 test files)
 │   ├── market/ money/   # listings, retirement, decimal quantities
 │   ├── payments/        # M-Pesa / Stripe + sandbox
 │   ├── notifications/   # in-app feed + SMS/email log stubs (TODO item 7)
