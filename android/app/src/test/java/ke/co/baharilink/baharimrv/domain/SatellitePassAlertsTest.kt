@@ -46,4 +46,41 @@ class SatellitePassAlertsTest {
         assertEquals(R.string.notify_satellite_processed_title, alerts[0].titleId)
         assertEquals(listOf<Any>("Mida", "2026-12-29 10:15 UTC"), alerts[0].args)
     }
+
+    @Test
+    fun sandboxRowsNeverNotify() {
+        // The same instants that alert above, carrying the label the sandbox backend puts on them.
+        val alerts = selectSatelliteAlerts(
+            projectId = "p1",
+            projectName = "Mida",
+            passes = listOf(
+                SatellitePassWindow("predicted", "2026-12-29T15:00:00Z", "2026-12-29T15:15:00Z", "sandbox"),
+                SatellitePassWindow("processed", "2026-12-29T10:00:00Z", "2026-12-29T10:15:00Z", "Sandbox"),
+            ),
+            now = now,
+        )
+        assertTrue(alerts.isEmpty())
+    }
+
+    @Test
+    fun labelledLiveRowsStillNotifyAndSoDoesAnUnlabelledRow() {
+        // The filter must not swallow real notifications. Null adapterMode is the pre-existing contract.
+        val live = selectSatelliteAlerts(
+            projectId = "p1",
+            projectName = "Mida",
+            passes = listOf(
+                SatellitePassWindow("predicted", "2026-12-29T15:00:00Z", "2026-12-29T15:15:00Z", "live"),
+                SatellitePassWindow("processed", "2026-12-29T10:00:00Z", "2026-12-29T10:15:00Z", "live"),
+            ),
+            now = now,
+        )
+        assertEquals(2, live.size)
+        val unlabelled = selectSatelliteAlerts(
+            projectId = "p1",
+            projectName = "Mida",
+            passes = listOf(SatellitePassWindow("predicted", "2026-12-29T15:00:00Z", "2026-12-29T15:15:00Z")),
+            now = now,
+        )
+        assertEquals(1, unlabelled.size)
+    }
 }

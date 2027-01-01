@@ -10,6 +10,9 @@ data class SatellitePassWindow(
     val passType: String?,
     val windowStart: String?,
     val windowEnd: String?,
+    // The backend labels every row it invents. A sandbox `processed` row is a synthetic scene, and an
+    // unlabelled window would reach a farmer as a real acquisition, so the label travels with the row.
+    val adapterMode: String? = null,
 )
 
 /**
@@ -29,7 +32,9 @@ private val ALERT_TIME_FORMAT: DateTimeFormatter =
 
 /**
  * Selects pass notifications without treating orbit predictions as confirmed acquisitions
- * or unavailable-provider placeholders as real passes.
+ * or unavailable-provider placeholders as real passes. Rows the backend labels `sandbox`
+ * are synthetic twice over — an invented scene inside an invented window — so they never
+ * notify at all; a notification cannot carry a caveat that the data was demo data.
  */
 fun selectSatelliteAlerts(
     projectId: String,
@@ -41,6 +46,7 @@ fun selectSatelliteAlerts(
     val recentCutoff = now.minusSeconds(24 * 60 * 60)
     val alerts = LinkedHashMap<String, SatelliteAlert>()
     for (pass in passes) {
+        if (pass.adapterMode?.trim()?.lowercase() == "sandbox") continue
         when (pass.passType?.trim()?.lowercase()) {
             "predicted" -> {
                 val start = pass.windowStart?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: continue

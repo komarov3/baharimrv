@@ -50,7 +50,9 @@ class SatelliteNotificationWorker @AssistedInject constructor(
                 } catch (e: Exception) {
                     return@forEach
                 }
-                val windows = passes.map { SatellitePassWindow(it.passType, it.windowStart, it.windowEnd) }
+                val windows = passes.map {
+                    SatellitePassWindow(it.passType, it.windowStart, it.windowEnd, it.adapterMode)
+                }
                 for (alert in selectSatelliteAlerts(project.id, project.name, windows, now)) {
                     if (notified.add(alert.dedupeKey)) {
                         notify(
