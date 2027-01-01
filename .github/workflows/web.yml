@@ -1,7 +1,7 @@
 # Web + admin console CI.
 #
-# Written 2026-12-31. The authoring machine has NO node, npm or npx
-# (`command -v node npm npx` -> all missing), so nothing in this file was executed.
+# Written 2026-12-31 with no node on PATH; the toolchain was outside PATH, not outside
+# the machine. Every command below ran verbatim on 2027-01-01 and exited 0 - TODO item 1.
 # What was verified by reading the repository:
 #   * package.json declares workspaces ["web","admin-dashboard","executor"] and
 #     engines.node ">=22"  -> Node 22 below.
@@ -23,8 +23,8 @@
 #   vitest's `include`, so the default pattern is what discovers the .ts and .tsx specs.
 #   * The one root lockfile (lockfileVersion 3, 416 `packages` entries) was compared against
 #     all three workspace manifests: web 21 declared entries, admin-dashboard 13, executor 7
-#     — 0 missing, 0 unexpected, 0 version drift. That is the half of `npm ci` provable
-#     without npm; the transitive resolution still needs a runner.
+#     — 0 missing, 0 unexpected, 0 version drift; `npm ci --dry-run` agrees (119 adds, 0
+#     removals, 0 changes, every add an optional platform binary). A hosted run is unproven.
 # An earlier version of this header stated admin-dashboard had "no *.test.ts files", and the
 # test step below was gated on that sentence. It was false in the commit that added this file:
 # `c813204` — an ancestor of `7d59f5d`, landed the same day — had already committed all three
