@@ -511,7 +511,7 @@ backend/
 │   ├── auth/            # sessions, OIDC, Jahazi federation + silent refresh
 │   ├── config/          # env loading and the production refusals
 │   ├── database/        # gorm open + the migration runners
-│   │   └── migrations/  #   postgres/ (24 .sql) and sqlite/ (23 .sql)
+│   │   └── migrations/  #   postgres/ (26 .sql) and sqlite/ (25 .sql), paired 34d6119
 │   ├── models/          # gorm models
 │   ├── identity/        # DID provisioning over HTTP against the identity hub, not this chain package
 │   ├── chain/           # chain adapter + sandbox/iota modes
@@ -711,6 +711,35 @@ curl -H "Authorization: Bearer $TOKEN" \
 curl -H "Authorization: Bearer $TOKEN" \
   http://localhost:8080/api/v1/projects/{project-id}/dashboard
 ```
+
+
+### How a change gets verified here
+
+Three evidence gates run in CI and are the only verification machinery in this repository:
+`scripts/check-npm-advisories.py` with `scripts/npm-advisory-baseline.json` (the `advisories` job in
+`web.yml`), `scripts/check-migration-parity.py` (`go.yml`, and again in `repo-hygiene.yml`), and
+`scripts/check-tracked-artifacts.sh` (`repo-hygiene.yml`). ESLint runs through `npm run lint` in both web
+jobs. Everything else that certified a change here — a per-slice `/tmp/bmrv-<name>/{gen.py,apply.py,verify.sh,before/}`
+harness — lives on one laptop under `/tmp` and disappears on the next restart.
+
+That split is deliberate (TODO item 20). A verifier whose assertions compare a line count, a hash, a step
+census or a file's bytes to a working tree is true on the day it ran and silently false afterwards: when
+item 13's ESLint install and item 21's advisory job rewrote `TODO.md` and `web.yml`, six of those scripts
+reported failures in slices that had not changed. Checked in, they would read tomorrow as a passing test
+suite for a tree that no longer exists — worse than absent. What is durable is the measurement, so
+`TODO.md` publishes every figure with the commit it was taken at, and this file says plainly that the
+scripts behind those figures cannot be reproduced.
+
+Two rules make the next harness worth writing:
+
+1. Never replay a patch against the checkout once the slice has landed. Seed a copy —
+   `git archive <commit> | tar -x -C "$SEED"` — and run the patch with `BMRV_ROOT="$SEED"`, then assert that
+   `git status --porcelain` reports the same paths before and after. That last claim is the one that matters:
+   a verifier should not be able to edit the thing it is measuring.
+2. When a later slice invalidates a published figure, re-point the old assertion at the blob that carried it
+   (`git show <commit>:TODO.md`) and add the live equivalent next to it. Deleting the check, or widening its
+   equality to accept whatever the tree now says, destroys the only record of what was measured when.
+   If the blob cannot be found, degrade to a named SKIP that says what is unknown.
 
 ---
 
