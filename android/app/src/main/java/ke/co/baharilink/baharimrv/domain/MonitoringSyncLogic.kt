@@ -7,6 +7,7 @@ import java.time.Instant
 import ke.co.baharilink.baharimrv.data.local.EvidenceEntity
 import ke.co.baharilink.baharimrv.data.local.EvidenceUploadState
 import ke.co.baharilink.baharimrv.data.local.MonitoringRecordEntity
+import ke.co.baharilink.baharimrv.data.local.LEGACY_ATTESTED_STATEMENT
 import ke.co.baharilink.baharimrv.data.local.SyncState
 import ke.co.baharilink.baharimrv.data.remote.MonitoringRecordViewDto
 import ke.co.baharilink.baharimrv.data.remote.SyncResultDto
@@ -472,6 +473,10 @@ fun mergeServerHistoryRows(
                     observations = dto.observations ?: "",
                     coordinateSource = normalizeCoordinateSource(dto.coordinateSource),
                     locationMocked = dto.locationMocked,
+                    // The server's own words for this record, when it sent any: if the row is ever
+                    // re-queued, the commitment it computes has to be the one already published.
+                    attestedStatement = dto.attestationStatement?.takeIf { it.isNotBlank() }
+                        ?: LEGACY_ATTESTED_STATEMENT,
                     createdAtEpochMs = receipt,
                     updatedAtEpochMs = nowEpochMs,
                 ),

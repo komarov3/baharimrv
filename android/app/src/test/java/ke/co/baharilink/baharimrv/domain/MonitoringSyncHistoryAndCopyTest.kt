@@ -173,6 +173,35 @@ class MonitoringSyncHistoryAndCopyTest {
         )
         assertTrue(draft.locationMocked)
         assertEquals("mock-new", draft.clientId)
+        // The copy inherits the affirmation the monitor actually gave (data class copy, not a fresh
+        // default): re-recording the same testimony under a new id must not invent new words.
+        assertEquals(ATTESTATION_STATEMENT, draft.attestedStatement)
+    }
+
+    @Test
+    fun anInboundRowAdoptsTheStatementTheServerHolds() {
+        val swahili = "Niliandika uchunguzi huu kwenye kigawo na ninathibitisha kuwa unaeleza nilichopima."
+        val plan = mergeServerHistoryRows(
+            existing = emptyList(),
+            remote = listOf(
+                remote("srv-sw", "sw-cid").copy(attestationStatement = swahili),
+                remote("srv-nil", "nil-cid"),
+                remote("srv-blank", "blank-cid").copy(attestationStatement = "   "),
+            ),
+            currentUserId = "user-1",
+            projectId = "p1",
+            activityId = "act-1",
+            nowEpochMs = 5_000L,
+        )
+        val byServerId = plan.inserts.associateBy { it.serverId }
+        assertEquals(3, plan.inserts.size)
+        // A record is only ever as trustworthy as the sentence a monitor agreed to, so the phone keeps
+        // the server's words rather than substituting this build's.
+        assertEquals(swahili, byServerId.getValue("srv-sw").attestedStatement)
+        // Never blank: the server rejects an empty attestation, so a row whose statement did not reach
+        // the phone falls back to the constant instead of becoming unuploadable on the next retry.
+        assertEquals(ATTESTATION_STATEMENT, byServerId.getValue("srv-nil").attestedStatement)
+        assertEquals(ATTESTATION_STATEMENT, byServerId.getValue("srv-blank").attestedStatement)
     }
 
     @Test

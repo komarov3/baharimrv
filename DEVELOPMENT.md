@@ -562,7 +562,7 @@ go test ./internal/auth -v
 ```
 android/app/src/main/java/ke/co/baharilink/baharimrv/
 ├── data/
-│   ├── local/           # Room (baharimrv.db, MIGRATION_1_2 / MIGRATION_2_3), DataStore, per-account scoping
+│   ├── local/           # Room (baharimrv.db, MIGRATION_1_2 … MIGRATION_4_5), DataStore, per-account scoping
 │   ├── remote/          # Retrofit Api.kt + DTOs
 │   └── repository/      # ProjectRepository, MonitoringRepository, ...
 ├── domain/              # Pure functions the unit tests target (AnchorState, ListingEdit, ...)
@@ -771,8 +771,8 @@ basemap means the session or the tile route, not a missing key.
 
 **"Room migration error"**
 
-`Room.databaseBuilder` declares `addMigrations(MIGRATION_1_2, MIGRATION_2_3)` and **no**
-`fallbackToDestructiveMigration()` (`di/AppModule.kt:49-53`), so an unmigrated schema version throws
+`Room.databaseBuilder` declares all four migrations (`MIGRATION_1_2` through `MIGRATION_4_5`) and **no**
+`fallbackToDestructiveMigration()` (`di/AppModule.kt:50-54`), so an unmigrated schema version throws
 rather than silently wiping the database. That crash is the safety feature: unsynced field captures
 live only in this file.
 

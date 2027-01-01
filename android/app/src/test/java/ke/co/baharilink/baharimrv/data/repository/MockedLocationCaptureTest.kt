@@ -20,6 +20,7 @@ import ke.co.baharilink.baharimrv.domain.CanonicalMonitoring
 import ke.co.baharilink.baharimrv.domain.SyncPayloadFactory
 import ke.co.baharilink.baharimrv.domain.toSyncRecord
 import ke.co.baharilink.baharimrv.sync.SyncScheduler
+import ke.co.baharilink.baharimrv.ui.components.CopyFailure
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -75,7 +76,7 @@ class MockedLocationCaptureTest {
             .create(BahariMrvApi::class.java)
     }
 
-    private fun input(mocked: Boolean) = CaptureInput(
+    private fun input(mocked: Boolean, acknowledged: Boolean = true) = CaptureInput(
         projectId = "p1",
         plotId = "plot-1",
         activityId = "act-1",
@@ -91,6 +92,9 @@ class MockedLocationCaptureTest {
         observations = "",
         coordinateSource = "gps",
         locationMocked = mocked,
+        // The chain under test is what a confirmed capture does with the claim, so the confirmation is
+        // granted here; a refusal is its own test below.
+        coordinateAcknowledged = acknowledged,
     )
 
     @Test
@@ -147,6 +151,38 @@ class MockedLocationCaptureTest {
                 "{\"coordinateSource\":\"gps\"}",
                 MonitoringRecordViewDto::class.java,
             ).locationMocked)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun aFlaggedCaptureStaysOutOfTheQueueUntilTheMonitorConfirms() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, BahariMrvDatabase::class.java).build()
+        val owner = Owner("monitor-a")
+        try {
+            val repository = MonitoringRepository(
+                context, db, db.monitoringDao(), db.evidenceDao(), api, SyncScheduler(null), owner,
+                AuthRepository(api, Secrets(), owner),
+            )
+            val spoofedUnconfirmed = runCatching {
+                repository.saveCapture(input(mocked = true, acknowledged = false), emptyList())
+            }
+            assertTrue(spoofedUnconfirmed.exceptionOrNull() is CopyFailure)
+            // Refused before the write, not after: a queued record nobody confirmed cannot be undone.
+            assertTrue(db.monitoringDao().allRecords("monitor-a").isEmpty())
+
+            // Confirmation clears the gate without erasing the finding it was about.
+            val spoofed = repository.saveCapture(input(mocked = true), emptyList())
+            assertTrue(requireNotNull(db.monitoringDao().getRecord(spoofed, "monitor-a")).locationMocked)
+
+            // Accuracy past the warning threshold is refused the same way, and inside it nothing extra
+            // is asked: 12 m saves with the ordinary attestation tick alone.
+            val wide = input(mocked = false).copy(gpsAccuracyMeters = 250.0, coordinateAcknowledged = false)
+            assertTrue(runCatching { repository.saveCapture(wide, emptyList()) }.exceptionOrNull() is CopyFailure)
+            assertNotNull(repository.saveCapture(wide.copy(coordinateAcknowledged = true), emptyList()))
+            assertNotNull(repository.saveCapture(input(mocked = false), emptyList()))
+            assertEquals(3, db.monitoringDao().allRecords("monitor-a").size)
         } finally {
             db.close()
         }

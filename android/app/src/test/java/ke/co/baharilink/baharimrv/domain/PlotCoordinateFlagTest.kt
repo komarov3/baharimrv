@@ -173,4 +173,28 @@ class PlotCoordinateFlagTest {
         assertEquals("Inside surveyed plot boundary · GPS ±12 m", halfEven.label)
         assertEquals("Outside plot boundary", plotCoordinateFlagChipLabel(got))
     }
+
+    @Test
+    fun theSubmitGateCoversOnlyWhatTheDeviceItselfReports() {
+        assertEquals(
+            listOf(CoordinateAckReason.MOCKED_LOCATION),
+            captureCoordinateAckReasons(accuracyMeters = 12.0, locationMocked = true),
+        )
+        assertEquals(
+            listOf(CoordinateAckReason.LOW_ACCURACY),
+            captureCoordinateAckReasons(accuracyMeters = 100.1, locationMocked = false),
+        )
+        assertEquals(
+            listOf(CoordinateAckReason.MOCKED_LOCATION, CoordinateAckReason.LOW_ACCURACY),
+            captureCoordinateAckReasons(accuracyMeters = 400.0, locationMocked = true),
+        )
+        // The threshold is exclusive, so the gate and the warning agree: exactly 100 m is caution.
+        assertEquals(emptyList<CoordinateAckReason>(), captureCoordinateAckReasons(100.0, false))
+        // Unknown accuracy is a caution a reviewer reads, not a confirmation a monitor signs.
+        assertEquals(emptyList<CoordinateAckReason>(), captureCoordinateAckReasons(null, false))
+        assertEquals(
+            listOf(CoordinateAckReason.MOCKED_LOCATION),
+            captureCoordinateAckReasons(null, true),
+        )
+    }
 }

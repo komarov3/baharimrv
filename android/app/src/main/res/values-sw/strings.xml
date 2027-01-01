@@ -492,7 +492,7 @@
     <string name="mon_context_required">Inahitajika kabla ya kuhifadhi</string>
     <string name="mon_chip_set">Umewekwa</string>
     <string name="mon_chip_required">Inahitajika</string>
-    <string name="mon_attest_label">Ninathibitisha kuwa rekodi hii ya ufuatiliaji inaonyesha uchunguzi wangu wa uwandani.</string>
+    <string name="mon_attest_label">Niliandika uchunguzi huu kwenye kigawo na ninathibitisha kuwa unaeleza nilichopima.</string>
     <string name="mon_attest_note">Alama ya ahadi ya kifaa husawazishwa na rekodi yako</string>
     <string name="mon_role_blocked_note">Jukumu hili haliwezi kuwasilisha rekodi za ufuatiliaji. Seva huzikubali kutoka kwa mfuatiliaji aliyepelekwa kwenye kigawo, au kutoka kwa meneja wa mradi au msimamizi.</string>
     <string name="mon_action_saving">Inahifadhiwa kwenye kifaa…</string>
@@ -1820,4 +1820,11 @@
     <string name="home_notif_cd_unread">Araha, %1$s hazijasomwa</string>
     <string name="home_notif_cd_all_read">Fungua araha, hakuna ambazo hazijasomwa</string>
     <string name="repo_err_notification_ids_required">Hakuna kitambulisho cha araha kilichotolewa cha kuweka alama ya kusomwa.</string>
+    <string name="repo_err_coordinate_ack">Thibitisha onyo la viwianishi kabla ya kuhifadhi rekodi hii</string>
+    <string name="mon_coord_ack_title">Viwianishi hivi vimekewa alama</string>
+    <string name="mon_coord_ack_reason_mock">Kifaa kiliripoti mahali bandia</string>
+    <string name="mon_coord_ack_reason_accuracy">Usahihi wa mahali ni mbaya kuliko %1$d m</string>
+    <string name="mon_coord_ack_body">%1$s. Rekodi itabaki na alama hii na mkaguzi ataiiona. Uhesajili uchunguzi huu hata hivyo?</string>
+    <string name="mon_coord_ack_confirm">Thibitisha na uhifadhi</string>
+    <string name="mon_coord_ack_back">Rudi nyuma</string>
 </resources>

@@ -19,6 +19,7 @@ import androidx.room.TypeConverters
 import androidx.room.Update
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import ke.co.baharilink.baharimrv.domain.ATTESTATION_STATEMENT
 import kotlinx.coroutines.flow.Flow
 
 enum class SyncState {
@@ -41,6 +42,17 @@ enum class EvidenceUploadState { PENDING, UPLOADING, UPLOADED, FAILED }
  * invisible until a sign-in retags it — `claimUnowned` (TODO.md item 18) files it under that account.
  */
 const val UNOWNED_USER_ID = "__unowned__"
+
+/**
+ * What `attestedStatement` holds for a row written before schema 5, when the tick was collected and
+ * thrown away. Not blank and not "unknown": the commitment the server stored for such a record was
+ * computed over exactly these bytes, so a retry has to keep sending them. The sentence contains no
+ * apostrophe, which is what makes the quoted form below safe to interpolate into DDL.
+ */
+const val LEGACY_ATTESTED_STATEMENT = ATTESTATION_STATEMENT
+
+/** The same bytes as a SQL string literal: `@ColumnInfo` and `ALTER TABLE` must agree exactly. */
+const val LEGACY_ATTESTED_STATEMENT_SQL = "'" + LEGACY_ATTESTED_STATEMENT + "'"
 
 /**
  * The signed-in user's subject id (see [SessionMetadata.subject]) or null while nobody is
@@ -94,6 +106,16 @@ data class MonitoringRecordEntity(
     // Kept apart from coordinateSource: a spoofed GPS fix is still a fix the device called GPS.
     @ColumnInfo(defaultValue = "0")
     val locationMocked: Boolean = false,
+    // The sentence the monitor actually ticked, kept per record so what was affirmed can still be
+    // read after the app's copy of the text changes. Rows written before schema 5 keep the constant's
+    // bytes ([LEGACY_ATTESTED_STATEMENT]) because the server folded those into the commitment it
+    // stored; a re-upload with different words comes back a conflict.
+    @ColumnInfo(defaultValue = LEGACY_ATTESTED_STATEMENT_SQL)
+    val attestedStatement: String = LEGACY_ATTESTED_STATEMENT,
+    // 0 = no affirmation was timestamped on this device: a migrated row, or one pulled from the
+    // server, whose own affirmation time the phone never saw.
+    @ColumnInfo(defaultValue = "0")
+    val attestedAtEpochMs: Long = 0L,
 )
 
 @Entity(
@@ -359,9 +381,26 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // The affirmation becomes a fact about the record instead of a fact about the build. A legacy
+        // row is given the sentence this app has always sent for it, not a blank, so retrying an
+        // unsynced capture written before the upgrade still matches the commitment on the server. The
+        // timestamp defaults to 0 rather than to the migration moment: these rows were affirmed at an
+        // unknown time, and inventing one would put a date on a claim nobody recorded.
+        db.execSQL(
+            "ALTER TABLE monitoring_records ADD COLUMN `attestedStatement` TEXT NOT NULL DEFAULT " +
+                LEGACY_ATTESTED_STATEMENT_SQL
+        )
+        db.execSQL(
+            "ALTER TABLE monitoring_records ADD COLUMN `attestedAtEpochMs` INTEGER NOT NULL DEFAULT 0"
+        )
+    }
+}
+
 @Database(
     entities = [MonitoringRecordEntity::class, EvidenceEntity::class, ReferenceCacheEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(RoomConverters::class)

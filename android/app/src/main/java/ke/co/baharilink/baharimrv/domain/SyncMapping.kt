@@ -27,10 +27,12 @@ private const val SYNC_ACTION_TYPE = "monitoring_record"
  * (`commitment`) and on the server (`contentCommitment` in backend/internal/mrv/monitoring.go), so it
  * must stay byte-stable: rewording it changes the fingerprint of any record re-uploaded afterwards.
  *
- * It is NOT the sentence a monitor reads. The capture sheet shows `R.string.mon_attest_label`, and the
- * tick that gates the save (`MonitoringRepository.validate`) is neither stored nor sent, so every record
- * carries these words whether or not anyone agreed to exactly these. Making the affirmation per-record is
- * tracked in TODO.md item 18; until that lands, do not describe this constant as shown to the monitor.
+ * Since schema 5 the bytes a record sends are its own `attestedStatement` column, and this constant is
+ * only the default: what a pre-upgrade row migrates to (`LEGACY_ATTESTED_STATEMENT`) and what a row
+ * pulled from the server falls back to when its statement never reached the phone. The capture sheet
+ * renders `R.string.mon_attest_label`, which is exactly these characters in English — the test that
+ * pins them together is `AttestedStatementTest` — so the sentence a monitor ticks is the sentence the
+ * record carries, and a Swahili monitor's record carries the Swahili one.
  */
 const val ATTESTATION_STATEMENT =
     "I recorded these observations at the plot and attest they describe what I measured."
@@ -78,7 +80,7 @@ object CanonicalMonitoring {
             "averageHeightMetres" to quantity(record.averageHeightMeters).jsonString(),
             "species" to record.species.jsonString(),
             "observations" to record.observations.jsonString(),
-            "attestation" to ATTESTATION_STATEMENT.jsonString(),
+            "attestation" to record.attestedStatement.jsonString(),
             "evidenceManifest" to manifest,
         )
         return sha256(canonical)
@@ -157,7 +159,7 @@ fun MonitoringWithEvidence.toSyncRecord(): SyncRecordDto = SyncRecordDto(
     species = record.species,
     observations = record.observations,
     attestation = AttestationDto(
-        statement = ATTESTATION_STATEMENT,
+        statement = record.attestedStatement,
         identityDid = record.identityDid,
         signature = record.attestationSignature,
     ),

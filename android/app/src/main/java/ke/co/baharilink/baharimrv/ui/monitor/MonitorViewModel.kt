@@ -26,6 +26,9 @@ import ke.co.baharilink.baharimrv.domain.COORDINATE_SOURCE_MANUAL
 import ke.co.baharilink.baharimrv.domain.COORDINATE_SOURCE_NETWORK
 import ke.co.baharilink.baharimrv.domain.COORDINATE_SOURCE_UNRECORDED
 import ke.co.baharilink.baharimrv.domain.CacheClaim
+import ke.co.baharilink.baharimrv.domain.CoordinateAckReason
+import ke.co.baharilink.baharimrv.domain.LOW_ACCURACY_WARNING_METRES
+import ke.co.baharilink.baharimrv.domain.captureCoordinateAckReasons
 import ke.co.baharilink.baharimrv.domain.validateCaptureGeometry
 import ke.co.baharilink.baharimrv.location.DeviceLocationRepository
 import ke.co.baharilink.baharimrv.location.cleanupOldCaptureTempFiles
@@ -90,6 +93,10 @@ data class MonitorUiState(
     // Only ever set from LocationFix.isMock, so it describes a device-reported fix. Manual edits
     // clear it: hand-typed coordinates are a different problem and get flagged as one.
     val coordinateMocked: Boolean = false,
+    // Set only by the confirmation dialog, and cleared by every coordinate edit: a monitor who confirmed
+    // one fix has not confirmed the next one.
+    val coordinateAcknowledged: Boolean = false,
+    val coordinateAckPrompt: Boolean = false,
     val plantedCount: String = "",
     val aliveCount: String = "",
     val averageHeight: String = "",
@@ -376,6 +383,7 @@ class MonitorViewModel @Inject constructor(
                         // isMock was computed at capture time and read by nothing. It is the one
                         // coordinate problem a monitor can choose on purpose, so the record keeps it.
                         coordinateMocked = fix.isMock,
+                        coordinateAcknowledged = false,
                     )
                 }
             } catch (error: Exception) {
@@ -395,7 +403,12 @@ class MonitorViewModel @Inject constructor(
 
     private fun setCoordinate(transform: (MonitorUiState) -> MonitorUiState) =
         _state.update {
-            transform(it).copy(coordinateSource = CoordinateSource.MANUAL, coordinateMocked = false)
+            transform(it).copy(
+                coordinateSource = CoordinateSource.MANUAL,
+                coordinateMocked = false,
+                coordinateAcknowledged = false,
+                coordinateAckPrompt = false,
+            )
         }
 
     fun removeEvidence(index: Int) {
@@ -523,7 +536,12 @@ class MonitorViewModel @Inject constructor(
                     observations = current.observations,
                     coordinateSource = current.coordinateSource.toStorageValue(),
                     locationMocked = current.coordinateMocked,
+                    coordinateAcknowledged = current.coordinateAcknowledged,
                 )
+                if (coordinateAckReasons(current).isNotEmpty() && !current.coordinateAcknowledged) {
+                    _state.update { it.copy(saving = false, coordinateAckPrompt = true) }
+                    return@launch
+                }
                 val clientId = repository.saveCapture(input, current.evidence)
                 // Record bytes are now copied into filesDir; clean app-owned temp captures only.
                 withContext(Dispatchers.IO) {
@@ -545,6 +563,8 @@ class MonitorViewModel @Inject constructor(
                         gpsAccuracy = "",
                         coordinateSource = CoordinateSource.NONE,
                         coordinateMocked = false,
+                        coordinateAcknowledged = false,
+                        coordinateAckPrompt = false,
                         plantedCount = "",
                         aliveCount = "",
                         averageHeight = "",
@@ -560,4 +580,37 @@ class MonitorViewModel @Inject constructor(
             }
         }
     }
+
+    /** The findings the gate saw for the coordinates currently in the form. */
+    private fun coordinateAckReasons(state: MonitorUiState): List<CoordinateAckReason> =
+        captureCoordinateAckReasons(
+            accuracyMeters = state.gpsAccuracy.trim().toDoubleOrNull(),
+            locationMocked = state.coordinateMocked,
+        )
+
+    /**
+     * The dialog's reason line. Reads the form text, not the last fix: a monitor who typed a worse
+     * accuracy over a good one is asked about the number that gets stored.
+     */
+    fun coordinateAckBody(): UiText {
+        val reasons = coordinateAckReasons(_state.value).joinToString(" · ") { reason ->
+            when (reason) {
+                CoordinateAckReason.MOCKED_LOCATION -> context.getString(R.string.mon_coord_ack_reason_mock)
+                CoordinateAckReason.LOW_ACCURACY -> context.getString(
+                    R.string.mon_coord_ack_reason_accuracy,
+                    LOW_ACCURACY_WARNING_METRES.toInt(),
+                )
+            }
+        }
+        return UiText(R.string.mon_coord_ack_body, listOf(reasons))
+    }
+
+    fun confirmCoordinateAcknowledgement() {
+        _state.update { it.copy(coordinateAcknowledged = true, coordinateAckPrompt = false) }
+        save()
+    }
+
+    /** Backing out leaves every field as it was; nothing has been written yet. */
+    fun dismissCoordinateAcknowledgement() =
+        _state.update { it.copy(coordinateAckPrompt = false) }
 }

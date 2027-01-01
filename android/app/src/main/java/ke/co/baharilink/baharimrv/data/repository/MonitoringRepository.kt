@@ -44,6 +44,7 @@ import ke.co.baharilink.baharimrv.domain.batchHttpFailureDecision
 import ke.co.baharilink.baharimrv.domain.buildDraftCopy
 import ke.co.baharilink.baharimrv.domain.canCopyAsNewDraft
 import ke.co.baharilink.baharimrv.domain.canDiscardLocalDraft
+import ke.co.baharilink.baharimrv.domain.captureCoordinateAckReasons
 import ke.co.baharilink.baharimrv.domain.captureGeometryBoundsError
 import ke.co.baharilink.baharimrv.domain.deviceTimestamp
 import ke.co.baharilink.baharimrv.domain.isAutoSyncCandidate
@@ -94,6 +95,10 @@ data class CaptureInput(
     val species: String,
     val methodologyVersion: String,
     val attested: Boolean,
+    // No default: a caller has to say whether the monitor confirmed a flagged coordinate. A gate that
+    // defaults to "not confirmed" would fail closed, but only for captures that happen to be flagged,
+    // which is exactly the case a future caller would forget.
+    val coordinateAcknowledged: Boolean,
     val observations: String = "",
     val coordinateSource: String = "unrecorded",
     val locationMocked: Boolean = false,
@@ -260,6 +265,12 @@ class MonitoringRepository @Inject constructor(
                 observations = input.observations,
                 coordinateSource = normalizeCoordinateSource(input.coordinateSource),
                 locationMocked = input.locationMocked,
+                // Resolved at the moment of the tick, in the language the monitor is reading, and then
+                // frozen: later copy changes cannot rewrite what this record claimed. A Swahili monitor's
+                // record carries the Swahili sentence and a re-upload stays byte-identical to the
+                // commitment computed here.
+                attestedStatement = context.getString(R.string.mon_attest_label),
+                attestedAtEpochMs = now,
             )
             val record = unsignedRecord.copy(
                 contentCommitment = CanonicalMonitoring.commitment(unsignedRecord, evidence),
@@ -737,6 +748,15 @@ class MonitoringRepository @Inject constructor(
         // each other or from the server that will judge the record on sync.
         captureGeometryBoundsError(input.latitude, input.longitude, input.gpsAccuracyMeters)
             ?.let { throw CopyFailure(it) }
+        // Out of range is a broken record; merely low quality is a decision. The sheet draws the flag
+        // from the same function and the monitor has to say they still mean it. The confirmation itself
+        // is not stored: the record keeps the underlying facts (locationMocked, gpsAccuracyMeters,
+        // coordinateSource), which a reviewer can read without trusting this device's checkbox.
+        if (captureCoordinateAckReasons(input.gpsAccuracyMeters, input.locationMocked).isNotEmpty() &&
+            !input.coordinateAcknowledged
+        ) {
+            throw CopyFailure(UiText(R.string.repo_err_coordinate_ack))
+        }
         if (!(input.plantedCount > 0 && input.aliveCount >= 0 && input.aliveCount <= input.plantedCount)) {
             throw CopyFailure(UiText(R.string.repo_err_alive_count_range))
         }

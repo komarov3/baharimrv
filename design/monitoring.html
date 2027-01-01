@@ -1150,7 +1150,15 @@
       <p>The UI checkbox reads <i>“I attest that this monitoring record reflects my field observation.”</i> while
         <code>SyncMapping.ATTESTATION_STATEMENT</code> sends <i>“I recorded these observations at the plot and
         attest they describe what I measured.”</i> with the record. A user should not sign a shorter sentence than
-        the one that is stored and hashed.</p></div>
+        the one that is stored and hashed.</p>
+      <p style="margin-top:8px"><b>Closed 2027-01-01.</b> There is now one sentence, and it is per record
+        rather than per build: <code>mon_attest_label</code> carries the attesting sentence in both locales
+        (<code>values/strings.xml:513</code>, <code>values-sw/strings.xml:495</code>), and what the monitor
+        read is what the row stores — <code>MonitoringRecordEntity.attestedStatement</code> (schema 5, added
+        by <code>MIGRATION_4_5</code>) is the value <code>SyncMapping</code> hashes and sends. Rows written
+        before the upgrade default to the old constant's exact bytes, because the server folds the statement
+        into both <code>AttestationHash</code> and <code>contentCommitment</code> and a migrated sentence
+        would read as a conflict on every retry. The paragraph above is kept as the finding was written.</p></div>
     <div class="find"><h5>Unassigning has no confirmation and no refresh</h5>
       <p><i>“Unassign”</i> fires the same PATCH as assign with an empty string, is always enabled, and the list is
         never reloaded afterwards; the only feedback is a message line that <code>load()</code> clears. Compare

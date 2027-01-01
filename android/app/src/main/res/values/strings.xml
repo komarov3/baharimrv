@@ -510,7 +510,7 @@
     <string name="mon_context_required">Required before saving</string>
     <string name="mon_chip_set">Set</string>
     <string name="mon_chip_required">Required</string>
-    <string name="mon_attest_label">I attest that this monitoring record reflects my field observation.</string>
+    <string name="mon_attest_label">I recorded these observations at the plot and attest they describe what I measured.</string>
     <string name="mon_attest_note">Local commitment fingerprint syncs with your record</string>
     <string name="mon_role_blocked_note">This role cannot submit monitoring records. The server accepts them from the monitor assigned to the plot, or from a project manager or administrator.</string>
     <string name="mon_action_saving">Saving on device…</string>
@@ -1841,4 +1841,11 @@
     <string name="home_notif_cd_unread">Notifications, %1$s unread</string>
     <string name="home_notif_cd_all_read">Open notifications, none unread</string>
     <string name="repo_err_notification_ids_required">No notification id was given to mark as read.</string>
+    <string name="repo_err_coordinate_ack">Confirm the coordinate warning before saving this capture</string>
+    <string name="mon_coord_ack_title">These coordinates are flagged</string>
+    <string name="mon_coord_ack_reason_mock">The device reported a mock location</string>
+    <string name="mon_coord_ack_reason_accuracy">Accuracy is worse than %1$d m</string>
+    <string name="mon_coord_ack_body">%1$s. The record keeps this flag and a reviewer sees it. Save these observations anyway?</string>
+    <string name="mon_coord_ack_confirm">Confirm and save</string>
+    <string name="mon_coord_ack_back">Go back</string>
 </resources>

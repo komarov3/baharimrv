@@ -31,7 +31,8 @@ const val BASIS_ESTIMATED_CELL = "estimated_cell"
 const val BASIS_NONE = "none"
 
 private const val MIN_CELL_SIDE_METRES = 30.0
-private const val LOW_ACCURACY_WARNING_METRES = 100.0
+/** The submit gate below quotes this number to the monitor, so it is public. */
+const val LOW_ACCURACY_WARNING_METRES = 100.0
 private const val GOOD_GPS_ACCURACY_METRES = 30.0
 
 /** Ring vertices are (lon, lat) pairs, closed (first == last). */
@@ -232,6 +233,30 @@ fun withMockLocationFinding(flag: PlotCoordinateFlag): PlotCoordinateFlag {
     }
     val level = if (flag.level == COORDINATE_FLAG_WARNING) flag.level else COORDINATE_FLAG_WARNING
     return flag.copy(level = level, label = label)
+}
+
+/**
+ * Why a capture has to be confirmed before it may be stored, as findings rather than sentences, so
+ * the gate and the dialog cannot disagree about what was shown.
+ *
+ * Device-side only: no Go counterpart, checked 2027-01-01. The server flags `lowAccuracy` at the same
+ * 100 m after the fact (backend/internal/mrv/monitoring.go:32) but nothing stops a submission there —
+ * the confirmation is a promise to the person holding the phone, not a claim a reviewer can verify.
+ * Only the two findings the phone itself reports qualify: a mocked fix, and accuracy past the warning
+ * threshold. Unknown accuracy and manual entry stay caution-grade, as they do in the flag above, and
+ * plot containment needs the plot ring, which `CaptureInput` does not carry — so containment stays a
+ * sheet-side notice and the repository never asks about it.
+ */
+enum class CoordinateAckReason { MOCKED_LOCATION, LOW_ACCURACY }
+
+fun captureCoordinateAckReasons(
+    accuracyMeters: Double?,
+    locationMocked: Boolean,
+): List<CoordinateAckReason> = buildList {
+    if (locationMocked) add(CoordinateAckReason.MOCKED_LOCATION)
+    if (accuracyMeters != null && accuracyMeters > LOW_ACCURACY_WARNING_METRES) {
+        add(CoordinateAckReason.LOW_ACCURACY)
+    }
 }
 
 fun plotCoordinateFlagChipLabel(flag: PlotCoordinateFlag): String =

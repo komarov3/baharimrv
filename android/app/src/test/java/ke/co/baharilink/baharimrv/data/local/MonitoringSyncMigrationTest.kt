@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import ke.co.baharilink.baharimrv.domain.ATTESTATION_STATEMENT
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -92,7 +93,9 @@ class MonitoringSyncMigrationTest {
     fun migrationFromV1PreservesDataWithHonestDefaultsAndNonDestructiveUpgrade() = runBlocking {
         createV1Database()
         val db = Room.databaseBuilder(context, BahariMrvDatabase::class.java, DB_NAME)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            // Every step has to be named: Room will not invent how a version-1 table reaches the
+            // current schema, and an unnamed gap fails here rather than on a phone with a queue full.
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .build()
         try {
             val migrated = db.monitoringDao().getRecord("legacy-1", UNOWNED_USER_ID)
@@ -125,7 +128,7 @@ class MonitoringSyncMigrationTest {
     fun migrationFromV2BackfillsUnownedUserIdWithoutDeletingLegacyRows() = runBlocking {
         createV2Database()
         val db = Room.databaseBuilder(context, BahariMrvDatabase::class.java, DB_NAME)
-            .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .build()
         try {
             val record = db.monitoringDao().getRecord("v2-1", UNOWNED_USER_ID)
@@ -151,7 +154,7 @@ class MonitoringSyncMigrationTest {
         createV3Database()
         val file = context.getDatabasePath(DB_NAME)
         val db = Room.databaseBuilder(context, BahariMrvDatabase::class.java, DB_NAME)
-            .addMigrations(MIGRATION_3_4)
+            .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
             .build()
         try {
             // Reading through the DAO is the proof the column exists: a migration that forgot it
@@ -198,6 +201,83 @@ class MonitoringSyncMigrationTest {
         }
         assertEquals("the column must be NOT NULL, matching the entity", 1, notNull)
         assertEquals("a legacy row defaults to unclaimed", "0", defaultValue)
+    }
+
+    @Test
+    fun migrationFromV4GivesLegacyRowsTheSentenceTheServerAlreadyHashed() = runBlocking {
+        createV3Database(mockColumn = true)
+        val db = Room.databaseBuilder(context, BahariMrvDatabase::class.java, DB_NAME)
+            .addMigrations(MIGRATION_4_5)
+            .build()
+        // Opening at all is half the proof: Room refuses a migration whose resulting table does not
+        // match the entity and its declared defaults, column for column.
+        try {
+            val legacy = requireNotNull(db.monitoringDao().getRecord("v3-1", "monitor-1"))
+            // Not blank and not this build's copy of the sentence: the commitment stored on the server
+            // was computed over these bytes, so a retry of an unsynced pre-upgrade capture still matches.
+            assertEquals(ATTESTATION_STATEMENT, legacy.attestedStatement)
+            // The migration cannot know when these were affirmed. Inventing a date would stamp a
+            // timestamp onto a claim nobody ever recorded one for.
+            assertEquals(0L, legacy.attestedAtEpochMs)
+
+            db.monitoringDao().insert(
+                rec("v5-sw", "monitor-1", SyncState.ON_DEVICE).copy(
+                    attestedStatement = "Niliandika uchunguzi huu kwenye kigawo",
+                    attestedAtEpochMs = 1_730_000_000_500L,
+                ),
+            )
+            val fresh = requireNotNull(db.monitoringDao().getRecord("v5-sw", "monitor-1"))
+            assertEquals("Niliandika uchunguzi huu kwenye kigawo", fresh.attestedStatement)
+            assertEquals(1_730_000_000_500L, fresh.attestedAtEpochMs)
+            // Two affirmations in one table, each its own: the upgrade does not homogenise them.
+            assertEquals(
+                ATTESTATION_STATEMENT,
+                requireNotNull(db.monitoringDao().getRecord("v3-1", "monitor-1")).attestedStatement,
+            )
+        } finally {
+            db.close()
+        }
+
+        val shape = columnShape("attestedStatement", "attestedAtEpochMs")
+        assertEquals(
+            "TEXT NOT NULL defaulting to the legacy sentence, as the entity declares",
+            1 to "'$ATTESTATION_STATEMENT'",
+            shape["attestedStatement"],
+        )
+        assertEquals(1 to "0", shape["attestedAtEpochMs"])
+        // Removed before the next test runs: Robolectric reuses this data directory, and the file on
+        // disk is a v5 database the following test would not expect.
+        val cleaned = context.deleteDatabase(DB_NAME)
+        assertTrue("the migrated database was removed", cleaned)
+    }
+
+    /** `PRAGMA table_info` for the named columns: the NOT NULL flag and the default as SQLite kept it. */
+    private fun columnShape(vararg names: String): Map<String, Pair<Int, String?>> {
+        val out = mutableMapOf<String, Pair<Int, String?>>()
+        val sqlite = android.database.sqlite.SQLiteDatabase.openDatabase(
+            context.getDatabasePath(DB_NAME).absolutePath, null,
+            android.database.sqlite.SQLiteDatabase.OPEN_READONLY,
+        )
+        try {
+            val info = sqlite.rawQuery("PRAGMA table_info(monitoring_records)", null)
+            try {
+                val nameIdx = info.getColumnIndexOrThrow("name")
+                val notNullIdx = info.getColumnIndexOrThrow("notnull")
+                val defaultIdx = info.getColumnIndexOrThrow("dflt_value")
+                while (info.moveToNext()) {
+                    val name = info.getString(nameIdx)
+                    if (name in names) {
+                        out[name] = info.getInt(notNullIdx) to
+                            (if (info.isNull(defaultIdx)) null else info.getString(defaultIdx))
+                    }
+                }
+            } finally {
+                info.close()
+            }
+        } finally {
+            sqlite.close()
+        }
+        return out
     }
 
     @Test
@@ -376,8 +456,12 @@ class MonitoringSyncMigrationTest {
         uploadRetryable = retryable,
     )
 
-    /** Builds the owner-scoped database the way Room 2.6.1 would have written version 3. */
-    private fun createV3Database() {
+    /**
+     * Builds the owner-scoped database the way Room 2.6.1 would have written version 3, or version 4
+     * when [mockColumn] is set. Schema 4 is exactly schema 3 plus the one column `MIGRATION_3_4` adds,
+     * and writing it that way keeps the two snapshots from drifting apart.
+     */
+    private fun createV3Database(mockColumn: Boolean = false) {
         val file = context.getDatabasePath(DB_NAME)
         file.parentFile?.mkdirs()
         context.deleteDatabase(DB_NAME)
@@ -395,6 +479,7 @@ class MonitoringSyncMigrationTest {
                     "`lastError` TEXT, `createdAtEpochMs` INTEGER NOT NULL, `updatedAtEpochMs` INTEGER NOT NULL, " +
                     "`observations` TEXT NOT NULL DEFAULT '', `coordinateSource` TEXT NOT NULL DEFAULT 'unrecorded', " +
                     "`identityDid` TEXT, `attestationSignature` TEXT, `retryableFailure` INTEGER NOT NULL DEFAULT 1, " +
+                    (if (mockColumn) "`locationMocked` INTEGER NOT NULL DEFAULT 0, " else "") +
                     "PRIMARY KEY(`clientId`))"
             )
             sqlite.execSQL(
@@ -420,7 +505,10 @@ class MonitoringSyncMigrationTest {
             sqlite.execSQL("CREATE INDEX IF NOT EXISTS `index_evidence_objects_sha256` ON `evidence_objects` (`sha256`)")
             sqlite.execSQL("CREATE INDEX IF NOT EXISTS `index_evidence_objects_userId` ON `evidence_objects` (`userId`)")
             sqlite.execSQL("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)")
-            sqlite.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '$V3_IDENTITY_HASH')")
+            sqlite.execSQL(
+                "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, " +
+                    "'" + (if (mockColumn) V4_IDENTITY_HASH else V3_IDENTITY_HASH) + "')"
+            )
             sqlite.execSQL(
                 "INSERT INTO monitoring_records (clientId, userId, projectId, plotId, activityId, latitude, longitude, " +
                     "gpsAccuracyMeters, plantedCount, aliveCount, averageHeightMeters, species, deviceCapturedAtEpochMs, " +
@@ -430,7 +518,7 @@ class MonitoringSyncMigrationTest {
                     "1730000000000, '1.0', 1, 'SUBMITTED', 'abc123', 'IDENTITY_SIGNATURE_PENDING', 1, " +
                     "'gps', 1730000000000, 1730000000000)"
             )
-            sqlite.version = 3
+            sqlite.version = if (mockColumn) 4 else 3
         } finally {
             sqlite.close()
         }
@@ -502,5 +590,7 @@ class MonitoringSyncMigrationTest {
         private const val DB_NAME = "monitoring-migration-test.db"
         private const val V2_IDENTITY_HASH = "5a1d70fffe9f1bf071e024cfd7532af0"
         private const val V3_IDENTITY_HASH = "14eb5b269d74e9514b0d521570aa45ed"
+        // schemas/.../4.json, as exported by Room 2.6.1 for the entity set at version 4.
+        private const val V4_IDENTITY_HASH = "7f5e5b370cda23f232c9f03e2c756385"
     }
 }

@@ -290,6 +290,26 @@ fun MonitorScreen(
         )
     }
 
+    if (state.coordinateAckPrompt) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissCoordinateAcknowledgement,
+            title = { Text(stringResource(R.string.mon_coord_ack_title)) },
+            text = {
+                Text(viewModel.coordinateAckBody().resolve(), style = MaterialTheme.typography.bodyMedium)
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::confirmCoordinateAcknowledgement) {
+                    Text(stringResource(R.string.mon_coord_ack_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissCoordinateAcknowledgement) {
+                    Text(stringResource(R.string.mon_coord_ack_back))
+                }
+            },
+        )
+    }
+
 
     // Head line 1 = the two things that can be wrong, head line 2 = the metadata they belong to.
     val (gpsLabel, gpsTone) = when (state.coordinateSource) {

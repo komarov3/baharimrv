@@ -9,6 +9,7 @@ import ke.co.baharilink.baharimrv.ui.components.CopyFailure
 import ke.co.baharilink.baharimrv.ui.UiText
 import ke.co.baharilink.baharimrv.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -73,6 +74,26 @@ class SyncMappingTest {
         assertEquals(ATTESTATION_STATEMENT, syncRecord.attestation.statement)
         assertNull(syncRecord.attestation.identityDid)
         assertNull(syncRecord.attestation.signature)
+    }
+
+    @Test
+    fun theAttestationSentIsTheRecordsOwnSentenceNotTheBuildsDefault() {
+        val swahili = "Niliandika uchunguzi huu kwenye kigawo na ninathibitisha kuwa unaeleza nilichopima."
+        val affirmed = record().copy(attestedStatement = swahili, attestedAtEpochMs = 1_730_000_000_456L)
+        assertEquals(swahili, MonitoringWithEvidence(affirmed, emptyList()).toSyncRecord().attestation.statement)
+        // A row this build never wrote — schema 4 or earlier — keeps sending the bytes the server
+        // hashed, because any other sentence would come back a conflict on retry.
+        assertEquals(ATTESTATION_STATEMENT, record().attestedStatement)
+        // The sentence is inside the commitment, so a record cannot be re-labelled after the fact:
+        // changing what was affirmed changes the fingerprint a reviewer checks.
+        assertNotEquals(
+            CanonicalMonitoring.commitment(affirmed, emptyList()),
+            CanonicalMonitoring.commitment(affirmed.copy(attestedStatement = ATTESTATION_STATEMENT), emptyList()),
+        )
+        assertEquals(
+            CanonicalMonitoring.commitment(affirmed, emptyList()),
+            CanonicalMonitoring.commitment(affirmed.copy(attestedAtEpochMs = 999L), emptyList()),
+        )
     }
 
     @Test
