@@ -15,7 +15,7 @@
 #   Every file under android/app/src/test/ is a JVM unit test (JUnit4 + Robolectric) and runs
 #   without a device. Re-measure this rather than trusting it: `find android/app/src/test
 #   -name '*.kt' | wc -l` — 46 files / 48 test classes / 331 `@Test` methods at `0725e45`, all
-#   executed by the two commands below with 0 failures, 0 errors, 0 skipped. (Written as "35
+#   executed by the test command below with 0 failures, 0 errors, 0 skipped. (Written as "35
 #   files" when the tree already held 37.) Adding a generic CI emulator would only produce a
 #   green job that executes nothing. Gap recorded in TODO.md.
 #
@@ -49,7 +49,7 @@ jobs:
     # confirmed against the Ubuntu 24.04 image inventory (android-35 rev 2 and
     # build-tools 35.0.0 are preinstalled). Pinning the OS keeps that assumption
     # from silently changing under us.
-    name: assembleDebug + unit tests
+    name: assembleDebug + assembleRelease + unit tests
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -77,6 +77,17 @@ jobs:
       # developer build.
       - name: Assemble debug APK
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+
+      # The release variant is the only one that runs R8 (`minifyReleaseWithR8`) and
+      # `lintVitalRelease`, and both were broken in ways a debug build cannot see: an
+      # `allowstorage` keep modifier made R8 refuse app/proguard-rules.pro outright, and the
+      # merged manifest still carried androidx.work's default WorkManagerInitializer, which
+      # lintVitalRelease refuses to build over. Neither task is in the debug chain, so both
+      # sat there since the file was written. See TODO item 15; first green run 2027-01-01.
+      # No artifact for mapping.txt: R8 wrote 215 MB of it locally, and the unsigned APK in
+      # app/build/outputs/apk/release/ cannot be installed anyway.
+      - name: Assemble release APK (R8 + lintVitalRelease)
+        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease
 
       - name: Unit tests (testDebugUnitTest)
         run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest

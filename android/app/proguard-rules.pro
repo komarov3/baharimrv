@@ -9,10 +9,6 @@
 -keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations
 -keepattributes *Annotation*
 
--keepclassmembers,allowstorage class * {
-  @com.google.gson.annotations.SerializedName <fields>;
-}
-
 -keep,allowobfuscation,allowshrinking interface retrofit2.Call
 -keep,allowobfuscation,allowshrinking class retrofit2.Response
 -keep,allowobfuscation,allowshrinking class kotlin.coroutines.Continuation
@@ -50,16 +46,21 @@
 # Keep all data transfer objects used with Retrofit/Gson
 -keep class ke.co.baharilink.baharimrv.data.remote.** { *; }
 
-# Keep Room entities and their fields
--keep class ke.co.baharilink.baharimrv.data.local.entity.** { *; }
-
-# Keep domain models
--keep class ke.co.baharilink.baharimrv.domain.model.** { *; }
+# Two rules used to sit here: `-keep class …data.local.entity.** { *; }` and
+# `…domain.model.** { *; }`. Neither package exists in this module, so neither ever matched a
+# class, and deleting them changed the release dex not at all. Room is protected by the
+# @Entity/@Dao/RoomDatabase rules above, which do fire: all three entities, all three DAOs and
+# BahariMrvDatabase_Impl keep their names in the release APK.
 
 # ============================================================================
 # Gson
 # ============================================================================
 
+# An identical `-keepclassmembers,allowstorage` block used to sit in the Retrofit section
+# above. `allowstorage` is not a keep modifier, and R8 refused the whole file for it, which is
+# the first proof that no release build ever parsed these rules. No field in this app carries
+# @SerializedName, so this rule matches nothing either; the package keeps above are what protect
+# Gson field-name deserialisation, and they are verified against the release dex.
 -keepclassmembers,allowobfuscation class * {
   @com.google.gson.annotations.SerializedName <fields>;
 }

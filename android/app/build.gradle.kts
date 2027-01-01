@@ -60,7 +60,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Never exercised before 2027-01-01: with minify off, nothing in
+            // app/proguard-rules.pro was ever read by a compiler, so every rule in it was an
+            // untested assumption about a release build. Turning it on makes R8 validate them.
+            // Resource shrinking stays off because it cannot be checked without a device.
+            isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -46,6 +47,22 @@
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- BahariMrvApplication implements Configuration.Provider with a HiltWorkerFactory,
+             but `androidx.work:runtime` merges its own androidx.startup initializer (it is at
+             :91-96 of the merged release manifest), and that initializer installs the default
+             Configuration. So the injected factory was never used and both @HiltWorker classes,
+             SyncWorker and SatelliteNotificationWorker, would fail to instantiate on a device.
+             Removing only this meta-data leaves the rest of androidx.startup untouched. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                tools:node="remove" />
         </provider>
     </application>
 </manifest>
