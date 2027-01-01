@@ -148,7 +148,10 @@ func Load() (Config, error) {
 			return Config{}, fmt.Errorf("wildcard CORS origins are forbidden")
 		}
 	}
-	publicURL := value("PUBLIC_BASE_URL", "http://localhost:8080")
+	// Trimmed because the Daraja callback defaults below concatenate this value
+	// with a path, and gin does not route the double slash a trailing slash
+	// would leave behind.
+	publicURL := strings.TrimRight(value("PUBLIC_BASE_URL", "http://localhost:8080"), "/")
 	paymentMode := value("PAYMENT_MODE", "sandbox")
 	if environment == "production" {
 		if paymentMode != "live" {

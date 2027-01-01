@@ -156,6 +156,15 @@ DEMO_SEED_PASSWORD=demo123
 # No OIDC signing key required for local development
 ```
 
+Those are development values, and production is not this list with the labels changed. Thirteen sites in
+`backend/internal/config/config.go:111-179` refuse to return a production config: `CHAIN_MODE=iota`, a
+`postgres`-schemed `DATABASE_URL` that does not disable SSL, a base64 32-byte `KMS_KEK`, non-wildcard
+`CORS_ORIGINS`, `PAYMENT_MODE=live`, an HTTPS `PUBLIC_BASE_URL`, and both OIDC signing values.
+`backend/internal/config/config_test.go` pins the payment guard, the order the guards fire in, and the
+inference that makes an unpinned `MPESA_ENVIRONMENT` mean production; the 28 payment variables are
+documented in `backend/.env.example`. A deployment with no provider credentials still boots fine outside
+production — the rail simply answers `ErrUnavailable` when an order needs it, and nothing settles.
+
 ### 4. Run the Server
 
 ```bash
@@ -179,7 +188,7 @@ can see in the logs**; export jobs and anchors only advance while this process r
 item 4 of `TODO.md` needs a worker tick rather than a request.
 
 Demo accounts are whatever `backend/internal/seed/seed.go` creates; the password is the value of
-`DEMO_SEED_PASSWORD` (`backend/internal/config/config.go:175-176` refuses to boot seeding with it
+`DEMO_SEED_PASSWORD` (`backend/internal/config/config.go:178-179` refuses to boot seeding with it
 empty — `demo123` below is only an example):
 
 | Login (all `@demo.baharimrv.local`) | Role code the API returns | Display name | `seed.go` |
@@ -211,7 +220,7 @@ whichever account the seeder has not written yet, and a boot with no log noise c
 Poll a demo login rather than trusting `/healthz`.
 
 The same script then hits the second limit: auth routes are IP-throttled at `AUTH_RATE_PER_MINUTE`,
-which defaults to **10** (`config.go:247`), and the throttle answers `429 rate_limited` with
+which defaults to **10** (`config.go:250`), and the throttle answers `429 rate_limited` with
 `Retry-After: 60` (`internal/httpx/middleware.go:132-133`). Signing in as all ten demo accounts in one
 minute is already ten requests — measured as requests 1-10 returning 200 and 11-14 returning 429. Raise `AUTH_RATE_PER_MINUTE` for a test harness; do not raise it in a
 deployment, because it is the only thing between a script and the password hasher.
@@ -477,7 +486,7 @@ is unverified from this machine: there is no Docker daemon here**, so the replac
 to exist, not to run.
 `navikt/mock-oauth2-server` serves tokens under a per-realm path, hence `/default` in the issuer.
 
-Point the backend at it with `OIDC_ISSUER=http://localhost:8080/default` — `config.go:243` defaults
+Point the backend at it with `OIDC_ISSUER=http://localhost:8080/default` — `config.go:246` defaults
 the issuer to `PUBLIC_BASE_URL` when unset, which is why a tunnel without it silently issues tokens
 against the wrong host. On the handset, all four of `BAHARIMRV_API_BASE_URL`, `JAHAZI_ISSUER_URL`,
 `JAHAZI_CLIENT_ID`, `JAHAZI_REDIRECT_URI` must be non-blank for `BuildConfig.AUTH_CONFIGURED`
@@ -508,7 +517,7 @@ backend/
 │   ├── chain/           # chain adapter + sandbox/iota modes
 │   ├── provenance/      # anchors, attempts, revocation run loop, canRetry
 │   ├── mrv/             # projects, plots, activities, project boundary
-│   ├── verification/    # verification requests ("in_review" is written at service.go:655)
+│   ├── verification/    # verification requests ("in_review" is written at verification/service.go:655)
 │   ├── evidence/ proof/ # uploads, manifests, integrity, PDF/SVG rendering
 │   ├── satellite/       # pass window placeholder + NDVI tiles (9 test files)
 │   ├── market/ money/   # listings, retirement, decimal quantities
