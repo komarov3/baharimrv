@@ -31,6 +31,13 @@ backend/data/
 /data/evidence/
 backend/baharimrv-local.db-shm
 backend/baharimrv-local.db-wal
+# Item 19 untracked backend/tmp-mrv-server and left the rest of the class behind: a second
+# 26 MB Mach-O build output at backend/server, eight dev SQLite databases (38 tables each,
+# including key_references wrapped keys), and 17 byte-identical 1x1 PNG evidence
+# placeholders under backend/tmp-*-evidence/. Untracking them on 2027-01-01 (item 22) is
+# what these rules were always meant to cover; they had no ignore entry at all before.
+backend/server
+backend/tmp-*
 android/.gradle/
 android/local.properties
 android/**/build/

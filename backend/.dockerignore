@@ -25,6 +25,9 @@ bin/
 baharimrv-server
 mrv-server
 tmp-mrv-server
+# The Mach-O `go build` output a developer leaves beside the module. Without this
+# rule `docker build` ships 26 MB of context that the image never reads.
+server
 
 # Config
 .env

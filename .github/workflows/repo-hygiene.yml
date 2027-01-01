@@ -1,0 +1,56 @@
+# Repository hygiene gate (TODO.md item 22).
+#
+# Added 2027-01-01. Nothing in this workflow has run on a GitHub runner; item 1 is still
+# open, so "verified" below means verified on the macOS arm64 machine that wrote it.
+# What was run, verbatim, against this repository:
+#   bash scripts/check-tracked-artifacts.sh  -> exit 0, "ALL CLEAN (647 tracked files)"
+# It was also run against a `git archive a5002e0^` tree, where it exits 1 and names
+# backend/tmp-mrv-server as tracked-but-ignored - the exact silent no-op TODO item 19
+# describes - plus backend/server (26,302,834 bytes), which item 19 left behind.
+# And against three injected regressions (a tracked .db, a 6 MB tracked file, a tracked
+# path matching a new ignore rule), each of which it fails.
+#
+# `git check-ignore` is index-aware by default: it answers "would an untracked path be
+# ignored?" and therefore reports a tracked file as not ignored. The script passes
+# --no-index so the overlap case is visible at all. `actions/checkout` populates the index
+# from HEAD, so the same flag is what makes a tracked-but-ignored file appear here.
+name: Repo hygiene
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hygiene-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tracked-artifacts:
+    name: no build output, dev databases or dead ignore rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: check tracked files
+        shell: bash
+        # pipefail is required: GitHub's default `bash -e {0}` leaves the pipeline's status as
+        # tee's, which would turn a failing gate into a green check - the same reason go.yml:74-79
+        run: |
+          set -euo pipefail
+          bash scripts/check-tracked-artifacts.sh | tee "$RUNNER_TEMP/hygiene.txt"
+
+      - name: publish the census
+        shell: bash
+        if: always()
+        run: |
+          {
+            echo "## Repo hygiene"
+            echo '```'
+            cat "$RUNNER_TEMP/hygiene.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
