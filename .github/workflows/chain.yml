@@ -1,25 +1,61 @@
 # Move / smart-contract CI for chain/conservation_chain.
 #
 # WHAT THIS CAN AND CANNOT PROVE, stated plainly:
-#   * It CAN prove chain/Move.toml no longer depends on an absolute path from one
-#     laptop, that the pinned framework revision really exists, and that the
-#     package compiles.
-#   * It CANNOT run `iota move test` yet, because tests/conservation_chain_tests.move
-#     uses bahari_identity::identity and that package has no reproducible source pin.
-#     See chain/Move.toml for the evidence and the two-step fix. The move-test job
-#     below fails loudly on a schedule instead of reporting a false pass.
+#   * It CAN prove chain/Move.toml no longer depends on an absolute path from one laptop, that the
+#     pinned framework revision really exists, that the vendored identity source still has the content
+#     hash that was checked against the deployment, that the package compiles, and that its Move unit
+#     tests pass. The move-test step is in the build job now that deps/ resolves without a laptop.
+#   * It CANNOT prove anything about a network: no job publishes, signs, or reads chain state. The
+#     on-chain comparison of the identity module was made by hand from this machine, not here.
+#   * Nothing in this file has ever run on a runner. Treat every "exit 0" below as a local measurement
+#     with the command that produced it, not as a green check. See TODO.md item 1.
 #
-# Local verification actually performed on 2026-12-31 with the IOTA CLI
-# (/tmp/bmrv-toolchain/iota-cli/iota --version -> iota 1.38.2-90f5b492aa34), on
-# throwaway copies of chain/ where only the Iota dependency SOURCE was substituted
-# (git -> an already-cloned framework) so no ~1 GB clone was needed here:
-#   iota move build  -> exit 0 (warnings only: duplicate_alias / unused alias)
-#   iota move test   -> exit 1, "Invalid 'use'. Unbound module:
-#                       'bahari_identity::identity'"  <-- this is why the job below
-#                                                       exists rather than passing.
-#   with a working dev-dependency added -> "Test result: OK. Total tests: 15;
-#                                           passed: 15; failed: 0"
-# The git-pinned form of the Iota dependency was verified structurally, not fetched:
+# Local verification performed on 2027-01-01 with BOTH IOTA CLIs on this machine —
+# /tmp/bmrv-toolchain/iota-1191/iota -> iota 1.19.1-fa39361cc638, the version the build job installs
+# below, and /tmp/bmrv-toolchain/iota-cli/iota -> iota 1.38.2-90f5b492aa34 — on throwaway copies of
+# chain/ carrying the committed git-pinned Iota dependency (resolved from the ~/.move cache, so no
+# ~1 GB clone was needed here). Warning counts are `grep -c 'warning\[W'` over the command's whole
+# output: that is the token the compiler writes exactly once per diagnostic. Counting the bare word
+# doubles the figure, because every warning is followed by a "This warning can be suppressed" line.
+# Every figure below is identical for both CLIs unless a line says otherwise.
+#   iota move build                     -> exit 0, 65 warnings (duplicate_alias / unused alias)
+#   iota move test                      -> exit 0, 66 warnings,
+#                                          "Test result: OK. Total tests: 15; passed: 15; failed: 0"
+#   iota move test --skip-fetch-latest-git-deps
+#                                       -> exit 0, the same 15/15 under 1.19.1. The flag is accepted by
+#                                          both CLIs; the build job below runs the plain form so a
+#                                          retagged framework fails the job instead of a stale cache.
+#   iota move test in chain/deps/bahari_identity
+#                                       -> exit 0, "Total tests: 17; passed: 17; failed: 0", 14 warnings
+#   iota move build in chain/deps/bahari_identity
+#                                       -> exit 0, 12 warnings
+#   chain/deps/bahari_identity/Move.lock is tracked (26 lines) and carries compiler-version 1.19.1 at :24.
+#     Under 1.19.1 both commands above leave it byte-for-byte unchanged; under 1.38.2 `move build` rewrites
+#     that single line and `move test` leaves it alone — the same behaviour as the parent package below.
+#     Two traps when re-running the on-chain comparison: line 5, manifest_digest, is the uppercase sha256
+#     of the Move.toml bytes, so the lock is regenerated after the last manifest edit rather than before;
+#     and `move test` overwrites build/bahari_identity/bytecode_modules/identity.mv with the
+#     test-instrumented module, 2138 bytes. The deployed 1715-byte module comes from a clean `move build`.
+#   either command with chain/deps not copied
+#                                       -> exit 1, "Failed to build Move modules: Failed to resolve
+#                                          dependencies for package 'conservation_chain'" / "0: Parsing
+#                                          manifest for 'bahari_identity': No such file or directory
+#                                          (os error 2)" — measured with the deps directory removed
+#     dev-dependencies are resolved by `move build` too, so every copy step below takes chain/deps with it.
+#   chain/Move.lock survives both commands under 1.19.1 byte-for-byte (`move build` and `move test`), and
+#     `move test` leaves it unchanged under 1.38.2 too. `iota move build` under 1.38.2 rewrites exactly
+#     one line — compiler-version at Move.lock:35 — so the committed file carries 1.19.1, which is what
+#     this workflow installs. TODO.md item 1 records the same mismatch from the runner's side.
+# The identity snapshot was checked against the deployment rather than trusted: `iota move build` in
+# chain/deps/bahari_identity writes build/bahari_identity/bytecode_modules/identity.mv at 1715 bytes with
+# sha256 d0bce137fbd30c5c1ff2f9440699e5c530984e06fbf2f5f5100bfd703d155cc6 under either CLI, and that hash
+# equals the `identity` module read back from https://api.testnet.iota.cafe on 2027-01-01 (POST
+# iota_getObject on 0x931ed065a3b38921008d7be033d84605b58db10dfb9bb687ed4d3f8fbda8acf9 with showBcs, whose
+# result.data.bcs.moduleMap.identity decodes to the same 1715 bytes; version "1", digest
+# 2L97zXj9neHRoY4dtKwX2cQXBof3M6EyUjUaEJExCHi2). What this workflow re-asserts is the two *source* hashes
+# below; rebuilding them and re-comparing against the chain stays a manual step, documented in
+# chain/deps/bahari_identity/Move.toml.
+# The git-pinned Iota dependency was verified structurally, not fetched by this workflow before 2026-12-31:
 # `git ls-remote` resolved tag v1.19.1 to fa39361cc6382e962c3ca059e773d76d19373b85 and
 # raw.githubusercontent.com served the framework Move.toml at that tag.
 name: Move contracts
@@ -35,7 +71,7 @@ on:
       - "chain/**"
       - ".github/workflows/chain.yml"
   schedule:
-    # Weekly, so the missing bahari_identity pin cannot quietly stay missing.
+    # Weekly, so a deleted or retargeted framework tag cannot quietly break the build.
     - cron: "30 3 * * 1"
   workflow_dispatch:
 
@@ -59,24 +95,32 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: No absolute filesystem paths in the manifest
+      - name: No absolute filesystem paths in any manifest
         working-directory: chain
         run: |
           set -euo pipefail
-          # Comments are stripped first: this manifest documents the old absolute
+          # Comments are stripped first: these manifests document the old absolute
           # paths on purpose, and those lines must not trip the gate.
-          eff=$(grep -vE '^[[:space:]]*#' Move.toml || true)
-          echo "--- effective dependency lines ---"
-          echo "$eff" | grep -nE '=[[:space:]]*\{' || true
-          if echo "$eff" | grep -nE '=[[:space:]]*"(Users|home|private|tmp)/|=[[:space:]]*/'; then
-            echo "::error ::chain/Move.toml pins a dependency to an absolute path; the package cannot build off this machine."
-            exit 1
-          fi
-          if echo "$eff" | grep -nE '^[[:space:]]*Iota[[:space:]]*=[[:space:]]*\{[[:space:]]*local'; then
-            echo "::error ::Iota must be a git dependency, not a local path."
-            exit 1
-          fi
-          echo "OK: no absolute-path dependencies."
+          for m in Move.toml deps/*/Move.toml; do
+            [ -f "$m" ] || continue
+            eff=$(grep -vE '^[[:space:]]*#' "$m" || true)
+            echo "--- $m: effective dependency lines ---"
+            echo "$eff" | grep -nE '=[[:space:]]*\{' || true
+            # The quote has to come before the slash: a machine-local path in a manifest is
+            # `= "/Users/..."`, and the version of this pattern shipped in `7d59f5d` matched
+            # `= "Users/...`, which no manifest ever contains. Measured against chain/Move.toml at
+            # 58f3f53, the commit that introduced the defect, the old pattern exits 1 (gate green on a
+            # broken manifest) and this one exits 0 on both absolute-path lines.
+            if echo "$eff" | grep -nE '=[[:space:]]*"/(Users|home|private|tmp)/|=[[:space:]]*/'; then
+              echo "::error ::chain/$m pins a dependency to an absolute path; the package cannot build off this machine."
+              exit 1
+            fi
+            if echo "$eff" | grep -nE '^[[:space:]]*Iota[[:space:]]*=[[:space:]]*\{[[:space:]]*local'; then
+              echo "::error ::Iota must be a git dependency, not a local path (in $m)."
+              exit 1
+            fi
+          done
+          echo "OK: no absolute-path dependencies in chain/Move.toml or chain/deps/*/Move.toml."
 
       - name: Framework pin is a git dependency at a real revision
         run: |
@@ -94,23 +138,44 @@ jobs:
           test "$code" = "200" || { echo "::error ::framework package missing at ${IOTA_FRAMEWORK_REV} (HTTP $code)"; exit 1; }
           echo "Framework package present at ${IOTA_FRAMEWORK_REV}."
 
-      - name: Identity dependency state is explicit, not silent
+      - name: Vendored identity snapshot is the content that was checked on chain
         working-directory: chain
         run: |
           set -euo pipefail
-          # Either bahari_identity is a real dependency, or it is commented out with a
-          # reason. An uncommented dev-dependency pointing outside the repo is banned.
-          active=$(grep -cE '^[[:space:]]*bahari_identity[[:space:]]*=[[:space:]]*\{' Move.toml || true)
-          if [ "$active" -gt 0 ]; then
-            if grep -qE '^[[:space:]]*bahari_identity[[:space:]]*=[[:space:]]*\{[[:space:]]*local[[:space:]]*=[[:space:]]*"(/|\.\./\.\./)' Move.toml; then
-              echo "::error ::bahari_identity is an active local dependency outside the repo."
-              exit 1
-            fi
-            echo "bahari_identity dependency is active: $active line(s)."
-          else
-            echo "bahari_identity is NOT an active dependency (test-only; see chain/Move.toml)."
-            echo "::notice ::move test cannot run until bahari_identity has a reproducible pin."
+          # bahari_identity must be an active dependency, and it must point inside the repo.
+          if ! grep -qE '^[[:space:]]*bahari_identity[[:space:]]*=[[:space:]]*\{' Move.toml; then
+            echo "::error ::bahari_identity is not an active dependency; move test cannot resolve it."
+            exit 1
           fi
+          if grep -qE '^[[:space:]]*bahari_identity[[:space:]]*=[[:space:]]*\{[[:space:]]*local[[:space:]]*=[[:space:]]*"(/|\.\./)' Move.toml; then
+            echo "::error ::bahari_identity points outside the repository."
+            exit 1
+          fi
+          # The snapshot is a pin by content hash: these are the bytes whose compiled module was
+          # compared byte-for-byte with the package published at 0x931ed065...acf9 on testnet.
+          # If one of these lines fails, the vendored source has drifted from what was verified.
+          # Re-run the comparison in chain/deps/bahari_identity/Move.toml and update the hashes
+          # there and here together; never edit a hash to make this step pass.
+          drift=0
+          while read -r want path; do
+            [ -n "$want" ] || continue
+            got=$(sha256sum "$path" | awk '{print $1}')
+            if [ "$got" != "$want" ]; then
+              echo "::error ::chain/$path is $got, expected $want."
+              echo "The vendored source no longer matches the copy whose compiled module was compared"
+              echo "byte-for-byte with the deployed package. Re-run that comparison and update the"
+              echo "hashes in chain/deps/bahari_identity/Move.toml and here together."
+              drift=1
+            fi
+          done <<'SNAPSHOT_SHA256'
+          fb43ba66721b5d43ffd1d0fcabe2d7d467b18d66da8b1b23667fc09cbcd797e7 deps/bahari_identity/sources/identity.move
+          de5f6217798b6e408a2c365aef4cb45a6209153dab1e95bf56c3919355ebd732 deps/bahari_identity/tests/identity_tests.move
+          SNAPSHOT_SHA256
+          [ "$drift" -eq 0 ] || exit 1
+          # The address the tests link against must be the deployment address in both manifests.
+          grep -q 'bahari_identity = "0x931ed065a3b38921008d7be033d84605b58db10dfb9bb687ed4d3f8fbda8acf9"' Move.toml
+          grep -q 'bahari_identity = "0x931ed065a3b38921008d7be033d84605b58db10dfb9bb687ed4d3f8fbda8acf9"' deps/bahari_identity/Move.toml
+          echo "OK: identity snapshot and deployment addresses are intact."
 
   build:
     name: iota move build
@@ -129,17 +194,17 @@ jobs:
           echo "/tmp/iota-cli" >> "$GITHUB_PATH"
           /tmp/iota-cli/iota --version
 
-      # Build in a copy so the compiler cannot rewrite the tracked chain/Move.lock, and so no
-      # lock at all can mask a resolution problem. The claim this step used to make — that the
-      # committed lock still records /Users/... sources — is false: `7d59f5d` rewrote it to the
-      # v1.19.1 git dependency and it holds zero `source = { local = "` lines. It does hold
-      # compiler-version 1.38.2 (chain/Move.lock:24) against the 1.19.1 installed below, which
-      # is the reason to force resolution from Move.toml alone rather than argue about it.
+      # Build in a copy so the compiler cannot rewrite the tracked chain/Move.lock. The lock the
+      # compiler wants here lists bahari_identity as `source = { local = "deps/bahari_identity" }`,
+      # a repo-relative path, so the machine-local check below is about absolute paths only.
+      # chain/Move.lock carries compiler-version 1.19.1 to match the CLI installed above; a runner
+      # on a different CLI rewrites that line inside this copy, which is harmless and is the point
+      # of building off Move.toml rather than trusting the committed lock.
       - name: Build conservation_chain
         run: |
           set -euo pipefail
           rm -rf /tmp/chain-build && mkdir -p /tmp/chain-build
-          cp -R chain/sources chain/tests chain/Move.toml /tmp/chain-build/
+          cp -R chain/sources chain/tests chain/deps chain/Move.toml /tmp/chain-build/
           cd /tmp/chain-build
           # First run clones iotaledger/iota into ~/.move for the pinned tag; expect
           # a few minutes. No --skip-dependency-verification: the framework must
@@ -156,44 +221,32 @@ jobs:
           fi
           echo "OK: resolved sources are reproducible."
 
-  # Runs on the weekly schedule and on manual dispatch. It is NOT wired into
-  # pull_request because it is currently guaranteed to fail, and a permanently red
-  # required check is how teams end up ignoring CI. The failure is intentional and
-  # must stay loud: it is the only place that records that contract tests are not
-  # being executed anywhere. Remove this job when chain/Move.toml gains a
-  # bahari_identity pin, and move `iota move test` into the build job.
-  move-test:
-    name: iota move test (BLOCKED - see job log)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-24.04
-    needs: build
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Attempt Move tests
+      - name: Move unit tests
+        working-directory: /tmp/chain-build
         run: |
           set -euo pipefail
-          url="https://github.com/iotaledger/iota/releases/download/v${IOTA_CLI_VERSION}/iota-v${IOTA_CLI_VERSION}-linux-x86_64.tgz"
-          curl -sSLf --retry 3 -o /tmp/iota.tgz "$url"
-          echo "${IOTA_CLI_SHA256_LINUX_X86_64}  /tmp/iota.tgz" | sha256sum -c -
-          mkdir -p /tmp/iota-cli && tar -xzf /tmp/iota.tgz -C /tmp/iota-cli
-          rm -rf /tmp/chain-test && mkdir -p /tmp/chain-test
-          cp -R chain/sources chain/tests chain/Move.toml /tmp/chain-test/
-          cd /tmp/chain-test
-          set +e
-          /tmp/iota-cli/iota move test 2>&1 | tee /tmp/move-test.log
-          status=${PIPESTATUS[0]}
-          set -e
-          if [ "$status" -ne 0 ]; then
-            {
-              echo "## Move tests are NOT running in CI"
-              echo '```'
-              grep -aE "Unbound module|Failed to resolve|error\[" /tmp/move-test.log | head -5
-              echo '```'
-              echo "tests/conservation_chain_tests.move needs \`bahari_identity\`, which has"
-              echo "no reproducible source pin yet. See chain/Move.toml and TODO.md."
-            } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error ::move test failed (exit $status) — bahari_identity dependency is unresolved, tests are not covered by CI."
-            exit "$status"
-          fi
-          echo "Move tests passed; the blocking note in chain/Move.toml is now stale — wire this into the build job."
+          # The copy from the build step, so this runs against the same resolution. Failure is a real
+          # failure now: it means a contract test broke, not that a dependency is missing.
+          iota move test 2>&1 | tee /tmp/move-test.log
+          grep -E "Test result: OK\. Total tests: [0-9]+; passed: [0-9]+; failed: 0" /tmp/move-test.log
+          {
+            echo "## Move tests ran"
+            echo '```'
+            grep -a "Test result" /tmp/move-test.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Vendored identity snapshot tests
+        working-directory: /tmp/chain-build/deps/bahari_identity
+        run: |
+          set -euo pipefail
+          # These 17 tests belong to the snapshot rather than to conservation_chain; they keep the
+          # vendored module honest if it is ever re-copied from upstream. A failure here is upstream's
+          # test suite failing, not this repository's.
+          iota move test 2>&1 | tee /tmp/identity-test.log
+          grep -E "Test result: OK\. Total tests: [0-9]+; passed: [0-9]+; failed: 0" /tmp/identity-test.log
+
+  # Move tests live in the build job now. They used to be a schedule-only job that was guaranteed to
+  # fail, because chain/tests/conservation_chain_tests.move uses bahari_identity::identity and that
+  # package had no reproducible source pin; the vendored snapshot under chain/deps/ is the pin, and the
+  # suite was measured green locally (15 passed, 0 failed) before this step replaced that job.

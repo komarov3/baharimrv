@@ -11,54 +11,68 @@ edition = "2024"
 #     from the sibling directory, which also exists at the tag.
 # The previous value was
 #   Iota = { local = "/Users/Komarov/.move/https___github_com_iotaledger_iota_git_testnet/..." }
-# and that directory does not exist on this machine either (~/.move is absent), so
-# `iota move build` could not resolve this manifest anywhere outside the original
+# and that path does not exist on this machine either. Re-measured 2027-01-01 rather than inherited:
+# `/Users/Komarov/.move` resolves fine — the boot volume is case-insensitive, so the capital K is not
+# what made the old pin unresolvable — but `ls ~/.move` holds exactly
+# `https___github_com_iotaledger_iota_git_v1.19.1` (63 MB, directory dated 2026-12-31T21:50 local, i.e.
+# created by resolving this manifest's own git pin) plus its `.lock`, and no `_testnet` entry, so the
+# manifest was pinned to a branch-named cache directory that nothing on this machine produces any more.
+# `iota move build` could therefore not resolve it anywhere outside the original
 # laptop. scripts/setup-deps.sh was written to populate it; it never ran here.
 [dependencies]
 Iota = { git = "https://github.com/iotaledger/iota.git", subdir = "crates/iota-framework/packages/iota-framework", rev = "v1.19.1" }
 
 # ---------------------------------------------------------------------------
-# bahari_identity — TEST ONLY, and deliberately not pinned yet.
+# bahari_identity — a dev-dependency, vendored under deps/ so the tests resolve anywhere.
 # ---------------------------------------------------------------------------
-# The only references in the whole package are in the dev test file:
+# The only references in the whole package are in the dev test file — all five, measured 2027-01-01 by
+# `grep -n 'bahari_identity\|identity::create_and_share' tests/conservation_chain_tests.move`:
 #   tests/conservation_chain_tests.move:10   use bahari_identity::identity::{Self, IdentityRegistry};
+#   tests/conservation_chain_tests.move:211  identity::create_and_share_registry_for_testing(ctx(&mut scenario));
 #   tests/conservation_chain_tests.move:239  #[expected_failure(abort_code = bahari_identity::identity::EDuplicateUserId)]
-# Nothing in sources/ uses it, so the on-chain conservation_chain package does not
-# depend on it. Compiler-verified with the IOTA Move CLI (1.38.2) on copies of this
-# package: without this dependency `iota move build` exits 0, and `iota move test`
-# exits 1 with "Invalid 'use'. Unbound module: 'bahari_identity::identity'".
+#   tests/conservation_chain_tests.move:245  identity::create_and_share_registry_for_testing(ctx(&mut scenario));
+#   tests/conservation_chain_tests.move:564  identity::create_and_share_registry_for_testing(ctx(&mut scenario));
+# Lines 104, 141, 173 and 565 call a helper of the same name through `notary::`, which is this package's
+# own module and has nothing to do with the dependency; a comment here once listed only :10, :211 and
+# :239, which is why the error text names 245 and 564 as well.
+# Nothing in sources/ uses it, so the on-chain conservation_chain package does not depend on it — but
+# `iota move build` resolves dev-dependencies too, so both commands need deps/ present. Measured: with
+# deps/ absent, build and test both exit 1 with "Failed to resolve dependencies for package
+# 'conservation_chain' / Parsing manifest for 'bahari_identity' / No such file or directory (os error 2)".
+# Any step that copies this package somewhere must copy chain/deps/ with it, which is why the CI jobs do.
 #
-# Why it is commented out rather than pinned: there is no reproducible source for it.
-#   * Deployed on IOTA Rebased Testnet as
-#     0x931ed065a3b38921008d7be033d84605b58db10dfb9bb687ed4d3f8fbda8acf9
-#     (chain-id 2304aa97, published-version "1") — recorded in
-#     bahari_identity/Move.lock and in executor/.env.example:31 of this repo.
-#   * Its git source https://github.com/komarov3/bahari-identity.git (HEAD
-#     5da6f8f3e1979d864c71400ccc48d71285998b30, pushed) still declares
-#     `Iota = { local = "/Users/Komarov/.move/..." }` and `bahari_identity = "0x0"`
-#     in its own Move.toml, and the identity.move that was actually published has
-#     uncommitted changes in the local checkout. A git dependency on that commit
-#     therefore fails dependency resolution on any other machine.
+# deps/bahari_identity/ is a content-hashed snapshot of the identity package deployed as
+# 0x931ed065a3b38921008d7be033d84605b58db10dfb9bb687ed4d3f8fbda8acf9 (chain-id 2304aa97,
+# published-version 1). It is not merely a package with a similar API: `iota move build` of
+# deps/bahari_identity/sources/identity.move emits an `identity` module whose sha256 equals the BCS
+# of the deployed module read back over JSON-RPC, 1715 bytes, d0bce137fbd30c5c1ff2f9440699e5c530984e06fbf2f5f5100bfd703d155cc6.
+# deps/bahari_identity/Move.toml records that comparison and the limits of what it shows.
 #
-# TO RESOLVE (do this before re-enabling `move test` in CI):
-#   1. Commit the deployed sources/identity.move to bahari-identity and give that
-#      repo's Move.toml a git-pinned Iota dependency, or vendor the deployed
-#      identity.move under chain/deps/bahari_identity/.
-#   2. Uncomment the block below and use the 40-character commit SHA (never a branch).
-#      Both of these shapes were compiled and run successfully on 2026-12-31; the
-#      relative one executed all 15 Move tests:
-#
-# [dev-dependencies]
-# bahari_identity = { git = "https://github.com/komarov3/bahari-identity.git", rev = "<full commit sha>" }
-# bahari_identity = { local = "../deps/bahari_identity" }
-#
-# A local path must be relative to this file and must not be committed if it points
-# outside the repository.
+# A vendored snapshot is used rather than a git pin because there is no commit to pin. Upstream
+# https://github.com/komarov3/bahari-identity.git at its pushed HEAD 5da6f8f3e1979d864c71400ccc48d71285998b30
+# declares `Iota = { local = "/Users/Komarov/.move/..." }` and `bahari_identity = "0x0"` — the
+# deploy script rewrites that file before publishing — and the shared-registry test helper this
+# package's tests call is an *uncommitted* edit in that checkout. A git dependency on any commit
+# reachable upstream therefore fails dependency resolution. The second failure mode is measured rather
+# than assumed: with the committed blob in place of this file's sources/identity.move, `iota move test`
+# exits 1 with error[E03003]: unbound module member — "Unbound function
+# 'create_and_share_registry_for_testing' in module 'bahari_identity::identity'" at tests/ lines 211,
+# 245 and 564. `7d59f5d` is the commit that left this dependency commented out for those two reasons;
+# vendoring the deployed source is what removes them.
+
+[dev-dependencies]
+bahari_identity = { local = "deps/bahari_identity" }
 
 [addresses]
 conservation_chain = "0x0"
-# Real testnet address of the shared identity package, kept so that re-enabling the
-# dev-dependency above resolves against the deployment instead of a placeholder 0x0.
+# The dev-dependency above declares this same name and address, so this line is not what makes the
+# tests resolve: on a throwaway copy with this line deleted, `iota move test` under CLI 1.19.1 still
+# reports "Total tests: 15; passed: 15; failed: 0" with the identical 66 warnings. It is kept because
+# it is where this manifest records which deployment the tests are linked against, and it has to stay
+# equal to the address in deps/bahari_identity/Move.toml. Divergence fails loudly rather than quietly:
+# with 0xdead0000… here and the deployment address in the vendored manifest, `iota move test` exits 1
+# with "Conflicting assignments for address 'bahari_identity'" under
+# "Processing dependency 'bahari_identity' of 'conservation_chain'".
 bahari_identity = "0x931ed065a3b38921008d7be033d84605b58db10dfb9bb687ed4d3f8fbda8acf9"
 
 [dev-addresses]

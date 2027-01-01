@@ -24,7 +24,10 @@ echo "Deploying conservation_chain from: $CHAIN_DIR"
 # is now reproducible on its own, so the script validates instead of rewriting.
 echo "Checking chain/Move.toml is reproducible (no machine-local dependencies)..."
 effective=$(grep -vE '^[[:space:]]*#' "$CHAIN_DIR/Move.toml" || true)
-if printf '%s\n' "$effective" | grep -nE '=[[:space:]]*"(Users|home|private|tmp)/|=[[:space:]]*/'; then
+# The quote has to come before the slash: a machine-local path reads `= "/Users/..."`. The pattern
+# this script and .github/workflows/chain.yml both carried from `7d59f5d` matched `= "Users/..."`,
+# which no manifest ever contains, so it passed the manifest at 58f3f53 that it exists to reject.
+if printf '%s\n' "$effective" | grep -nE '=[[:space:]]*"/(Users|home|private|tmp)/|=[[:space:]]*/'; then
   echo "ERROR: Move.toml pins a dependency to an absolute path; fix it before publishing." >&2
   exit 1
 fi
@@ -37,9 +40,14 @@ printf '%s\n' "$effective" | grep -q 'Iota = { git = "https://github.com/iotaled
 echo "Move.toml OK:"
 printf '%s\n' "$effective" | grep -E '^[[:space:]]*[A-Za-z_]+[[:space:]]*=[[:space:]]*\{' | sed 's/^/  /'
 if ! printf '%s\n' "$effective" | grep -qE '^[[:space:]]*bahari_identity[[:space:]]*=[[:space:]]*\{'; then
-  echo "note: bahari_identity is not an active dependency, so 'iota move test' will fail" >&2
-  echo "      (tests/conservation_chain_tests.move uses it). Publishing is unaffected:" >&2
-  echo "      nothing in sources/ uses it. See chain/Move.toml for the pin to restore." >&2
+  echo "ERROR: bahari_identity is not an active dev-dependency, so 'iota move test' below cannot" >&2
+  echo "       resolve bahari_identity::identity. Restore the [dev-dependencies] block in chain/Move.toml." >&2
+  exit 1
+fi
+# `iota move build` resolves dev-dependencies too, so a missing deps/ breaks both commands.
+if [ ! -f "$CHAIN_DIR/deps/bahari_identity/sources/identity.move" ] || [ ! -f "$CHAIN_DIR/deps/bahari_identity/Move.toml" ]; then
+  echo "ERROR: deps/bahari_identity is incomplete; the vendored identity snapshot must be published with." >&2
+  exit 1
 fi
 
 # Build first to catch any errors

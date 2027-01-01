@@ -2,10 +2,13 @@
 
 [move]
 version = 3
-manifest_digest = "B569BF9B6B3607CF4BA94BFF740717CADC51FFC3FDE71EEE73ED15EE48392B20"
-deps_digest = "F8BBB0CCB2491CA29A3DF03D6F92277A4F3574266507ACD77214D37ECA3F3082"
+manifest_digest = "0C962D4FFD00107E9003476DC17204DD861BDB617DA754A0AFD06C56BFA96766"
+deps_digest = "3C4103934B1E040BB6B23F1D610B4EF9F2F1166A50A104EADCF77467C004C600"
 dependencies = [
   { id = "Iota", name = "Iota" },
+]
+dev-dependencies = [
+  { id = "bahari_identity", name = "bahari_identity" },
 ]
 
 [[move.package]]
@@ -20,8 +23,16 @@ dependencies = [
 id = "MoveStdlib"
 source = { git = "https://github.com/iotaledger/iota.git", rev = "v1.19.1", subdir = "crates/iota-framework/packages/move-stdlib" }
 
+[[move.package]]
+id = "bahari_identity"
+source = { local = "deps/bahari_identity" }
+
+dependencies = [
+  { id = "Iota", name = "Iota" },
+]
+
 [move.toolchain-version]
-compiler-version = "1.38.2"
+compiler-version = "1.19.1"
 edition = "2024"
 flavor = "iota"
 

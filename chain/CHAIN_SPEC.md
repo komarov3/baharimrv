@@ -2,7 +2,8 @@
 # BahariMRV IOTA Rebased Testnet Package
 
 **Status:** ✅ Implemented — November 2026  
-**Test result:** 15/15 Move unit tests passing  
+**Test result:** 15/15 Move unit tests passing on the committed manifest, plus 17/17 in the vendored
+`chain/deps/bahari_identity` snapshot (§12) — both CLIs, 2027-01-01  
 **Build:** `iota move build --skip-fetch-latest-git-deps` clean
 
 ---
@@ -388,24 +389,31 @@ iotaLedgerObjectId  String?  // IOTA ProjectImpactLedger object ID
 
 ---
 
-## 12. Test coverage — 15 written, 15 passing locally, 0 covered by CI
+## 12. Test coverage — 15 in the package, 17 in the vendored identity snapshot, both run by CI
 
 All tests are in `tests/conservation_chain_tests.move`, and the 15 names in the table
-below are exactly the 15 `fun test_*` in that file (checked 2026-12-31).
+below are exactly the 15 `fun test_*` in that file (checked 2026-12-31). The vendored snapshot at
+`chain/deps/bahari_identity/` carries 17 more of its own in `tests/identity_tests.move`, and the
+`chain.yml` workflow runs each suite as its own step for the same reason: a failure in the identity
+package should not look like a failure in this one.
 
-What "passing" means here, because it is not what it looks like: the run needs the
-`bahari_identity` dev-dependency, and that dependency is commented out in the
-committed `chain/Move.toml`. On the committed manifest the command below exits 1 with
-"Invalid 'use'. Unbound module: 'bahari_identity::identity'". The 15/15 result was
-produced on a copy of this package with the dependency restored from a local path
-(see `chain/Move.toml`), and no CI job runs it — `.github/workflows/chain.yml` has a
-job literally named `iota move test (BLOCKED - see job log)` that is gated to
-schedule/dispatch and reports the failure instead of pretending otherwise.
+What changed on 2027-01-01 is that the committed manifest is now the tree that passes. The paragraph
+this one replaces recorded the 15/15 result as coming from a copy with the `bahari_identity`
+dev-dependency restored by hand, on a manifest where it was commented out, and pointed at a CI job
+literally named `iota move test (BLOCKED - see job log)`. `chain/deps/bahari_identity/` is that pin now,
+the BLOCKED job is gone, and both suites run inside the `build` job.
 
 ```bash
-iota move test --skip-fetch-latest-git-deps
-# On a copy with bahari_identity pinned: OK. Total tests: 15; passed: 15; failed: 0
+iota move test
+# OK. Total tests: 15; passed: 15; failed: 0   — iota 1.19.1-fa39361cc638 and 1.38.2-90f5b492aa34, 2027-01-01
+(cd deps/bahari_identity && iota move test)
+# OK. Total tests: 17; passed: 17; failed: 0   — same two CLIs, same day
 ```
+
+`--skip-fetch-latest-git-deps` is accepted by both CLIs and gives the identical 15/15 offline; CI runs
+the plain form deliberately, so a retargeted framework tag fails the job rather than passing on a stale
+cache. "Covered by CI" still carries the caveat it always has: no workflow in this repository has run on
+a GitHub-hosted runner, so what CI *will* report is read from the YAML, not observed (TODO.md item 1).
 
 | Test | Description | Status |
 |---|---|---|
@@ -464,7 +472,8 @@ curl -s -X POST https://api.testnet.iota.cafe -H 'Content-Type: application/json
 }'
 ```
 
-Result at 2026-12-31T20:40Z (chain-id `2304aa97` per `chain/Move.lock:31`):
+Result at 2026-12-31T20:40Z (chain-id `2304aa97` per `chain/Move.lock:42`, which moved off `:31` when
+the lock was regenerated with CLI 1.19.1 on 2027-01-01 — item 3):
 
 | Object | Package | Counters |
 |---|---|---|

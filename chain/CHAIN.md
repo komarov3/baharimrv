@@ -6,9 +6,10 @@ soul-bound conservation certificates for tourist contributors.
 
 IOTA Identity DID provisioning is not in this package. It lives in the separate
 `bahari_identity` package, published on testnet as
-`0x931ed065a3b38921008d7be033d84605b58db10dfb9bb687ed4d3f8fbda8acf9`. See
-`chain/Move.toml` for why it is not a dependency here, and why `iota move test`
-therefore fails on this manifest.
+`0x931ed065a3b38921008d7be033d84605b58db10dfb9bb687ed4d3f8fbda8acf9`. This package's tests use it
+through a vendored snapshot at `chain/deps/bahari_identity/`, pinned by content hash and checked
+byte-for-byte against what is deployed. `chain/Move.toml` and
+`chain/deps/bahari_identity/Move.toml` record what that pin proves and what it does not.
 
 ## Modules
 
@@ -127,23 +128,44 @@ CARBON_CREDIT_REGISTRY_OBJECT_ID=<object ID>   # created by this package
 IDENTITY_REGISTRY_OBJECT_ID=<object ID>        # from the bahari_identity publish tx
 ```
 
-## Local development version mismatch
+## Running the Move tests locally
 
-The test runner (`iota move test`) fails with `MISSING_DEPENDENCY: tx_context`
-if the cached framework version (in `~/.move/`) doesn't match the installed CLI.
+`iota move test` passes on the committed manifest: 15 tests in `chain/tests`, and the vendored
+`chain/deps/bahari_identity` package carries 17 of its own. Measured 2027-01-01 with
+`iota 1.19.1-fa39361cc638` — the CLI `.github/workflows/chain.yml` installs — and with
+`iota 1.38.2-90f5b492aa34`; both report `Test result: OK. Total tests: 15; passed: 15; failed: 0`, and
+the whole package needs no local path outside the repository.
 
-**Fix:**
-```bash
-# Option A — update CLI to match the cached framework
-brew upgrade iota
+Two environment facts that bite, both checked on the machine that wrote them:
 
-# Option B — clear the cache and refetch
-rm -rf ~/.move/https___github_com_iotaledger_iota_git_testnet
-iota move test   # will fetch the correct version for the current CLI
-```
+- **The framework cache is keyed by the pinned tag.** `chain/Move.toml` pins `Iota` to tag `v1.19.1`,
+  which `iota` materialises as `~/.move/https___github_com_iotaledger_iota_git_v1.19.1` (63 MB here,
+  with a `.lock` beside it). Clearing a *different* name fixes nothing: the version of this section
+  before 2027-01-01 told you to delete `~/.move/https___github_com_iotaledger_iota_git_testnet`, and no
+  such directory exists here — `ls ~/.move` returns exactly the `v1.19.1` entry and its lock. That
+  instruction predates the git pin, when the manifest named a branch.
+- **`chain/deps/` has to be present.** `move build` resolves `[dev-dependencies]` as well as
+  `[dependencies]`, so a copy of `chain/` without `chain/deps/` fails at
+  `Parsing manifest for 'bahari_identity'` → `No such file or directory (os error 2)` and never
+  compiles. The CI copy steps carry `chain/deps` for that reason.
 
-The contract sources compile cleanly (`iota move build` succeeds with zero errors).
-The test failures are an environment issue, not a code bug.
+The vendored package has its own tracked `chain/deps/bahari_identity/Move.lock` — 26 lines, `compiler-version
+= "1.19.1"` at `:24` — written by the CLI CI installs. Under 1.19.1, `move build` there (12 warnings) and
+`move test` (17/17, 14 warnings) both leave it untouched; under 1.38.2 only `move build` rewrites that one
+line, exactly as it does in the parent package. Two things about that lock are worth knowing before you
+"just delete it to see what happens": its line 5 `manifest_digest` is the uppercase sha256 of the
+`Move.toml` bytes, so a manifest edit — comments included — has to be followed by a regeneration; and
+`move test` overwrites `build/bahari_identity/bytecode_modules/identity.mv` with the test-instrumented
+module (2138 bytes), so the 1715-byte module that matches the deployment only ever comes out of a clean
+`move build`.
+
+`brew upgrade iota` is not the fix on this machine either: there is no `iota` binary in
+`/opt/homebrew/bin` and `brew list --versions iota` names no installed formula. The CLIs used for every
+measurement in this repository live under `/tmp/bmrv-toolchain/`.
+
+The compiler is noisy about style but not about correctness: 65 warnings on `iota move build` and 66 on
+`iota move test`, counted as `grep -c 'warning\[W'` — `duplicate_alias` and unused aliases in the
+sources, identical under both CLIs, and none of them an error.
 
 ## Executor service contract
 

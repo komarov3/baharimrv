@@ -1,0 +1,64 @@
+[package]
+name = "bahari_identity"
+edition = "2024"
+# AUTHORS: Mirasi Provisions
+# PURPOSE: Vendored snapshot of the identity package deployed on IOTA Rebased Testnet, so
+#          `iota move test` in ../.. resolves bahari_identity::identity on any machine instead of
+#          only on the laptop that published it.
+#
+# PROVENANCE — copied from, and verified against, the deployment on 2027-01-01:
+#   Upstream: https://github.com/komarov3/bahari-identity.git, local checkout HEAD
+#             5da6f8f3e1979d864c71400ccc48d71285998b30 (pushed to origin).
+#   sources/identity.move       sha256 fb43ba66721b5d43ffd1d0fcabe2d7d467b18d66da8b1b23667fc09cbcd797e7  (315 lines)
+#   tests/identity_tests.move   sha256 de5f6217798b6e408a2c365aef4cb45a6209153dab1e95bf56c3919355ebd732  (525 lines)
+#   Both are the *working-tree* bytes of that checkout rather than its committed blobs. Upstream had
+#   uncommitted edits, and chain/tests/conservation_chain_tests.move:211, :245 and :564 call
+#   identity::create_and_share_registry_for_testing, which exists only in that delta. The whole source
+#   delta is 8 lines of #[test_only], and `iota move build` of the committed blob and of this file
+#   produce the identical module: sha256 d0bce137fbd30c5c1ff2f9440699e5c530984e06fbf2f5f5100bfd703d155cc6.
+#
+#   This manifest differs from upstream's Move.toml in the two ways that made upstream unbuildable off
+#   the publishing laptop: its `Iota` was an absolute /Users/Komarov/.move/... cache path, and its
+#   [addresses] said 0x0 — deploy/deploy.sh rewrites that file before `iota client publish`, which is
+#   how the package reached the address below.
+#
+# VERIFIED, NOT ASSUMED — `iota move build` here, then iota_getObject on https://api.testnet.iota.cafe
+# for 0x931ed065a3b38921008d7be033d84605b58db10dfb9bb687ed4d3f8fbda8acf9 (chain-id 2304aa97,
+# published-version 1, object version 1, digest 2L97zXj9neHRoY4dtKwX2cQXBof3M6EyUjUaEJExCHi2):
+#   the deployed package holds one module, `identity`, whose BCS is 1715 bytes with sha256
+#   d0bce137fbd30c5c1ff2f9440699e5c530984e06fbf2f5f5100bfd703d155cc6 — byte-for-byte the module this
+#   source compiles to. So this is not "a package with the same API as the deployment": the vendored
+#   source reproduces the deployed bytecode exactly, under compiler 1.38.2, for a package the
+#   deployment built with 1.35.1-rc.
+#   `iota move test` in this directory: 17 tests, 17 passed, 0 failed.
+#   Move.lock in this directory is tracked, 26 lines, and declares compiler-version 1.19.1 at :24 — the
+#   same CLI chain/Move.lock and .github/workflows/chain.yml pin. Its line 5, manifest_digest, is the
+#   uppercase sha256 of this Move.toml's own bytes, so editing even a comment here changes the lock: the
+#   lock is regenerated after the last manifest edit, never before. No sha256 of the lock is published in
+#   this file for that reason — writing it here would move the digest the lock is derived from. The lock's
+#   digest is published in TODO.md item 3 and asserted by /tmp/bmrv-chaindep/verify.sh.
+#   Measured 2027-01-01 from clean copies, as is the parent package: under 1.19.1 `move build` (12 warnings)
+#   and `move test` (14 warnings, 17/17) both leave the lock byte-for-byte unchanged; under 1.38.2 `move
+#   build` rewrites exactly the compiler-version line and `move test` leaves the lock alone.
+#   One trap in re-running the comparison above: `move test` overwrites build/bahari_identity/
+#   bytecode_modules/identity.mv with the test-instrumented module, which is 2138 bytes and hashes to
+#   something else under either CLI. The 1715-byte d0bce137… is what a *clean* `move build` writes, so
+#   delete build/ (or use a fresh copy) before comparing against the chain.
+#
+# WHAT THAT DOES NOT PROVE: equality of *source* is not implied — a different .move file could compile
+# to these bytes — and the reproduction was checked with the one compiler available here, not on a CI
+# runner. No transaction digest for the publish itself is recorded upstream, so the linkage between this
+# address and this repository rests on the module hash matching, which is the stronger half of that
+# evidence anyway.
+#
+# REFRESH RULE: this is a pin by content hash, not by git revision. If bahari_identity is republished,
+# re-copy from the commit that produced the new module, re-run the hash comparison above, and update
+# both sha256 lines and the module hash. Do not "fix" a hash to make a check pass.
+
+[dependencies]
+Iota = { git = "https://github.com/iotaledger/iota.git", subdir = "crates/iota-framework/packages/iota-framework", rev = "v1.19.1" }
+
+[addresses]
+bahari_identity = "0x931ed065a3b38921008d7be033d84605b58db10dfb9bb687ed4d3f8fbda8acf9"
+
+[dev-addresses]

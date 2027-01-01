@@ -65,10 +65,12 @@ check_prereqs() {
 run_tests() {
     banner "Running conservation_chain tests"
     cd "${CHAIN_DIR}"
-    # Known blocker, and it must keep gating publish: tests/conservation_chain_tests.move
-    # uses bahari_identity::identity, which has no reproducible source pin yet, so this
-    # exits 1 with "Unbound module" before anything is published. Publishing an
-    # untested package is the failure mode worth keeping. See chain/Move.toml.
+    # This used to be a known-failing gate: tests/conservation_chain_tests.move uses
+    # bahari_identity::identity, which had no reproducible source pin, so the run exited 1 with
+    # "Unbound module" before anything was published. chain/deps/bahari_identity is that pin now,
+    # and the suite is measured green: 15 passed, 0 failed, on iota 1.19.1 and 1.38.2 alike.
+    # It still gates publish, and it must: publishing an untested package is the failure mode
+    # worth keeping. See chain/Move.toml.
     iota move test
     success "All tests passed"
 }
